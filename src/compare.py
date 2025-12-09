@@ -28,6 +28,7 @@ EXEC_GLOBALS = {
     "Mult": lambda x, y: x * y,
     "Sub": lambda x, y: x - y,
     "NotEq": lambda x, y: x != y,
+    "Neg": lambda x: -x,
 }
 
 

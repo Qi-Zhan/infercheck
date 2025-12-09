@@ -88,6 +88,8 @@ def resolve_type(s: str, env, sym_default: int = 2) -> Any:
             torch_dt = torch.int32
         elif dt == "bf16":
             torch_dt = getattr(torch, "bfloat16", torch.float32)
+        elif dt == "f16" or dt == "float16":
+            torch_dt = torch.float16
         elif dt in ("b8", "bool"):
             torch_dt = torch.bool
         else:

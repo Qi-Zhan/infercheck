@@ -119,7 +119,12 @@ class Converter(ast.NodeVisitor):
         return node
 
     def visit_Name(self, node: ast.Name):
+        if node.id == "Ellipsis":
+            return ...
         return self.stacks[-1][node.id]
+
+    def visit_Attribute(self, node):
+        return eval(ast.unparse(node), EXEC_GLOBALS)
 
     def visit_Call(self, node: ast.Call):
         func_str = ast.unparse(node.func)
@@ -197,8 +202,16 @@ class Converter(ast.NodeVisitor):
     def visit_UnaryOp(self, node):
         value = self.visit(node.operand)
         if isinstance(node.op, ast.USub):
-            assert isinstance(value, int)
-            return -value
+            if isinstance(value, int):
+                return -value
+            else:
+                return Node(
+                    name=None,
+                    op="Neg",
+                    args=[value],
+                    kwargs={},
+                    is_method=False,
+                )
         else:
             raise NotImplementedError(f"Unary op {type(node.op)} not implemented")
 
