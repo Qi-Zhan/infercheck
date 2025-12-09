@@ -53,8 +53,8 @@ with FakeTensorMode():
     torch._dynamo.mark_dynamic(inputs_ids, 1)
     torch._dynamo.mark_dynamic(position_ids, 1)
     optimized_mod(
-        input_ids=inputs_ids,
-        position_ids=position_ids,
+        inputs_ids,
+        position_ids,
         output_hidden_states=False,
         output_attentions=False,
         use_cache=False,

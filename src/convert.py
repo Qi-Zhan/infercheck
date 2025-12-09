@@ -141,7 +141,7 @@ class Converter(ast.NodeVisitor):
                 if isinstance(arg.value, ast.Name) and arg.value.id in self.stacks[-1]:
                     kwargs[arg.arg] = self.stacks[-1][arg.value.id]
                 else:
-                    kwargs[arg.arg] = eval(ast.unparse(arg.value), globals=EXEC_GLOBALS)
+                    kwargs[arg.arg] = eval(ast.unparse(arg.value), EXEC_GLOBALS)
             if isinstance(
                 node.func, ast.Name
             ):  # position_embeds.to(device(type='cpu'))
