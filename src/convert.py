@@ -1,6 +1,6 @@
 import ast
 import torch
-from utils import resolve_type
+from dtype import resolve_type
 from graph import Graph, Node
 
 EXEC_GLOBALS = {"torch": torch, "device": torch.device}
@@ -85,7 +85,8 @@ class Converter(ast.NodeVisitor):
                 self.stacks[-1][target.id] = value
                 if isinstance(value, Node):
                     value.name = target.id  # give the node a name
-                    value.src = ast.unparse(node.value)  # give the node a source code
+                    if "submod_" not in ast.unparse(node.value):
+                        value.src = ast.unparse(node.value)  # give the node a source code
 
     # assign with annotation
     def visit_AnnAssign(self, node: ast.AnnAssign):
