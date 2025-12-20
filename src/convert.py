@@ -2,6 +2,7 @@ import ast
 import torch
 from dtype import resolve_type
 from graph import Graph, Node
+from config import DEVICE
 
 EXEC_GLOBALS = {"torch": torch, "device": torch.device}
 
@@ -19,10 +20,10 @@ class Converter(ast.NodeVisitor):
         converter = Converter(path)
         with open(path, "r") as f:
             source_code = f.read()
-        # we prefer cuda device for performance
         source_code = source_code.replace("cpu", "cuda")
-        source_code = source_code.replace("cuda", "cpu")
+        source_code = source_code.replace("cuda", DEVICE.type)
         tree = ast.parse(source_code)
+        tree = inplace_rewrite(tree)
         converter.visit(tree)
         return converter.graph
 
@@ -77,7 +78,9 @@ class Converter(ast.NodeVisitor):
             assert isinstance(node.value, ast.Constant)
             for target in node.targets:
                 assert isinstance(target, ast.Name)
-                self.stacks[-1].pop(target.id)
+                # inplace_rewrite may cause this
+                if target.id in self.stacks[-1]:
+                    self.stacks[-1].pop(target.id)
         else:
             assert isinstance(value, Node) or isinstance(value, list)
             for target in node.targets:
@@ -86,7 +89,9 @@ class Converter(ast.NodeVisitor):
                 if isinstance(value, Node):
                     value.name = target.id  # give the node a name
                     if "submod_" not in ast.unparse(node.value):
-                        value.src = ast.unparse(node.value)  # give the node a source code
+                        value.src = ast.unparse(
+                            node.value
+                        )  # give the node a source code
 
     # assign with annotation
     def visit_AnnAssign(self, node: ast.AnnAssign):
@@ -218,3 +223,184 @@ class Converter(ast.NodeVisitor):
 
     def visit_Constant(self, node):
         return node.value
+
+
+class EffectfulSubmodCollector(ast.NodeVisitor):
+    def __init__(self):
+        self.effectful = set()
+
+    def visit_ClassDef(self, node: ast.ClassDef):
+        is_module = any(
+            isinstance(b, ast.Attribute)
+            and b.attr == "Module"
+            or isinstance(b, ast.Name)
+            and b.id == "Module"
+            for b in node.bases
+        )
+        if not is_module:
+            return
+
+        for stmt in node.body:
+            if isinstance(stmt, ast.FunctionDef) and stmt.name == "forward":
+                if self._is_effectful_forward(stmt):
+                    self.effectful.add(node.name)
+
+        # 继续找 nested class
+        self.generic_visit(node)
+
+    def _is_effectful_forward(self, fn: ast.FunctionDef):
+        saw_kernel = False
+        for stmt in fn.body:
+            if (
+                isinstance(stmt, ast.Assign)
+                and isinstance(stmt.value, ast.Call)
+                and self._is_unified_attention(stmt.value)
+            ):
+                saw_kernel = True
+
+            if isinstance(stmt, ast.Return):
+                if isinstance(stmt.value, ast.Name):
+                    return saw_kernel
+                if isinstance(stmt.value, ast.Tuple) and len(stmt.value.elts) == 0:
+                    return saw_kernel
+        return False
+
+    def _is_unified_attention(self, call: ast.Call):
+        f = call.func
+        return (
+            isinstance(f, ast.Attribute)
+            and f.attr == "unified_attention_with_output"
+            and isinstance(f.value, ast.Attribute)
+            and f.value.attr == "vllm"
+            and isinstance(f.value.value, ast.Attribute)
+            and f.value.value.attr == "ops"
+            and isinstance(f.value.value.value, ast.Name)
+            and f.value.value.value.id == "torch"
+        )
+
+
+class EffectfulRewriter(ast.NodeTransformer):
+    def __init__(self, effectful_submods: set[str]):
+        self.effectful = effectful_submods
+
+    # ---------- rewrite submod forward ----------
+
+    def visit_ClassDef(self, node: ast.ClassDef):
+        if node.name in self.effectful:
+            for stmt in node.body:
+                if isinstance(stmt, ast.FunctionDef) and stmt.name == "forward":
+                    self._rewrite_forward(stmt)
+        self.generic_visit(node)
+        return node
+
+    def _rewrite_forward(self, fn: ast.FunctionDef):
+        ret_var = None
+        new_body = []
+
+        for stmt in fn.body:
+            if (
+                isinstance(stmt, ast.Assign)
+                and isinstance(stmt.value, ast.Call)
+                and self._is_unified_attention(stmt.value)
+            ):
+                ret_var = stmt.targets[0].id
+                stmt.value.args.pop(-2)  # remove output buffer argument
+                new_body.append(stmt)
+                continue
+
+            if isinstance(stmt, ast.Assign):
+                # remove ret_var from cleanup
+                stmt.targets = [
+                    t
+                    for t in stmt.targets
+                    if not (isinstance(t, ast.Name) and t.id == ret_var)
+                ]
+                if stmt.targets:
+                    new_body.append(stmt)
+                continue
+
+            if isinstance(stmt, ast.Return):
+                stmt.value = ast.Name(id=ret_var, ctx=ast.Load())
+                new_body.append(stmt)
+                continue
+
+            new_body.append(stmt)
+
+        fn.body = new_body
+
+    # ---------- rewrite call site ----------
+
+    def visit_Assign(self, node: ast.Assign):
+        self.generic_visit(node)
+
+        if not isinstance(node.value, ast.Call):
+            return node
+
+        call = node.value
+        if not (
+            isinstance(call.func, ast.Attribute)
+            and isinstance(call.func.value, ast.Name)
+            and call.func.attr in self.effectful
+        ):
+            return node
+
+        # last argument is output buffer
+        out = call.args[-1]
+        if isinstance(out, ast.Name):
+            node.targets = [ast.Name(id=out.id, ctx=ast.Store())]
+
+        return node
+
+    def _is_unified_attention(self, call: ast.Call):
+        f = call.func
+        return (
+            isinstance(f, ast.Attribute)
+            and f.attr == "unified_attention_with_output"
+            and isinstance(f.value, ast.Attribute)
+            and f.value.attr == "vllm"
+            and isinstance(f.value.value, ast.Attribute)
+            and f.value.value.attr == "ops"
+            and isinstance(f.value.value.value, ast.Name)
+            and f.value.value.value.id == "torch"
+        )
+
+
+def inplace_rewrite(tree: ast.AST) -> ast.AST:
+
+    collector = EffectfulSubmodCollector()
+    collector.visit(tree)
+    rewriter = EffectfulRewriter(collector.effectful)
+    tree = rewriter.visit(tree)
+    ast.fix_missing_locations(tree)
+    return tree
+
+
+if __name__ == "__main__":
+    # example usage
+    source = """
+import torch
+
+class Model(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.submod_1 = submod_1()
+
+    def forward(self, getitem, s72, getitem_1, getitem_2, getitem_3):
+        submod_1 = self.submod_1(getitem, s72, getitem_1, getitem_2, getitem_3)
+        return getitem_3
+
+    class submod_1(torch.nn.Module):
+        def forward(self, query, s72, key, value, output_1):
+            unified_attention_with_output = (
+                torch.ops.vllm.unified_attention_with_output(
+                    query, key, value, output_1, "transformer.h.0.attn.attn"
+                )
+            )
+            query = key = value = output_1 = unified_attention_with_output = None
+            return ()
+"""
+
+    tree = ast.parse(source)
+
+    tree = inplace_rewrite(tree)
+    print(ast.unparse(tree))
