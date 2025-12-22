@@ -1,0 +1,242 @@
+from typing import Any
+from math import prod
+from config import DEVICE
+
+import torch
+
+
+class DType:
+    def __init__(
+        self, dtype: torch.dtype, shape: tuple | None, is_scalar: bool = False
+    ):
+        self.dtype = dtype
+        self.shape = None if shape is None else tuple(shape)
+        self.is_scalar = is_scalar
+
+    def materialize(self):
+        raise NotImplementedError(f"Implement in subclass {self.__class__.__name__}")
+
+    def transpose(self):
+        raise NotImplementedError(f"Implement in subclass {self.__class__.__name__}")
+
+    def size(self) -> None | int:
+        return None
+
+    @classmethod
+    def infer(cls, value: Any) -> "DType":
+        if value is None:
+            return NoneType
+        if isinstance(value, torch.Tensor):
+            return TensorType(dtype=value.dtype, shape=tuple(value.shape))
+        elif isinstance(value, (int, float, bool)):
+            return ScalarType(dtype=type(value))
+        elif isinstance(value, list):
+            elem_types = [DType.infer(elem) for elem in value]
+            return ListType(elem_type=elem_types)
+        elif isinstance(value, tuple):
+            elem_types = [DType.infer(elem) for elem in value]
+            return TupleType(elem_type=elem_types)
+        else:
+            raise ValueError(f"Cannot infer DType from value: {value}")
+
+
+class ScalarType(DType):
+    def __init__(self, dtype: torch.dtype):
+        self.dtype = dtype
+        self.shape = ()
+        self.is_scalar = True
+
+    def size(self) -> int:
+        return 1
+
+    def materialize(self):
+        if self.dtype == torch.bool:
+            return True  # scalar placeholder value
+        return 2  # scalar placeholder value
+
+
+class TensorType(DType):
+    def __init__(self, dtype: torch.dtype, shape: tuple):
+        self.dtype = dtype
+        self.shape = tuple(shape)
+        self._size = prod(self.shape)
+
+    def size(self) -> int:
+        return self._size
+
+    def materialize(self):
+        if (
+            self.dtype == torch.long
+            or self.dtype == torch.int64
+            or self.dtype == torch.int32
+        ):
+            return torch.randint(0, 10, self.shape, dtype=self.dtype, device=DEVICE)
+        elif self.dtype == torch.bool:
+            return torch.randint(0, 2, self.shape, dtype=self.dtype, device=DEVICE)
+        else:
+            return torch.randn(self.shape, dtype=self.dtype, device=DEVICE)
+
+    def transpose(self):
+        if len(self.shape) != 2:
+            raise ValueError("Can only transpose 2D shapes")
+        return DType(
+            dtype=self.dtype,
+            shape=(self.shape[1], self.shape[0]),
+        )
+
+
+class ListType(DType):
+    def __init__(self, elem_type: list[DType]):
+        self.elem_type = elem_type
+
+    def materialize(self):
+        return [elem.materialize() for elem in self.elem_type]
+
+
+class TupleType(DType):
+    def __init__(self, elem_type: list[DType]):
+        self.elem_type = elem_type
+
+    def materialize(self):
+        return tuple(elem.materialize() for elem in self.elem_type)
+
+
+class SymbolType(DType):
+    def __init__(self):
+        self.shape = (1,)
+
+    def materialize(self):
+        return 2
+
+
+class NoneType(DType):
+    def __init__(self):
+        self.shape = None
+
+    def materialize(self):
+        return None
+
+
+NoneType = NoneType()
+
+
+def resolve_type(s: str, env, sym_default: int = 2) -> DType:
+    """Resolve a type annotation string into a concrete value or TypePlaceholder."""
+    # parse annotations like "f32[1, s72, 512]" or "Sym(s72)" or "i64[1, s72]" or "bf16[50304, 512]"
+
+    if s is None:
+        raise ValueError("Annotation string is required")
+
+    s = s.strip()
+    # Symbolic size like Sym(s72)
+    if s.startswith("Sym("):
+        inside = s[s.find("(") + 1 : s.rfind(")")]
+        sym = inside
+        assert sym.startswith("s")
+        env[sym] = env.get(sym, sym_default)
+        return SymbolType()
+
+    # dtype with shape like "f32[1, s72, 512]" or scalar like "f32[]"
+    if "[" in s and "]" in s:
+        dtype_str, shape_str = s.split("[", 1)
+        shape_str = shape_str.rstrip("]")
+        dims = [d.strip() for d in shape_str.split(",") if d.strip() != ""]
+        parsed_dims: list[int] = []
+        for d in dims:
+            if d.startswith("s"):
+                parsed_dims.append(env.get(d, sym_default))
+            else:
+                di = int(d)
+                parsed_dims.append(di)
+
+        # normalize dtype string and map to real torch dtype
+        dt = dtype_str.strip().lower()
+        if dt in ("f32", "float32"):
+            torch_dt = torch.float32
+        elif dt in ("f64", "float64"):
+            torch_dt = torch.float64
+        elif dt in ("i64", "int64"):
+            torch_dt = torch.int64
+        elif dt in ("i32", "int32"):
+            torch_dt = torch.int32
+        elif dt == "bf16":
+            torch_dt = getattr(torch, "bfloat16", torch.float32)
+        elif dt == "f16" or dt == "float16":
+            torch_dt = torch.float16
+        elif dt in ("b8", "bool"):
+            torch_dt = torch.bool
+        else:
+            raise ValueError(f"Unknown dtype in annotation: {dt}")
+
+        # Return a lightweight placeholder (don't allocate real tensors here)
+        if len(parsed_dims) == 0:
+            return ScalarType(dtype=torch_dt)
+        return TensorType(dtype=torch_dt, shape=tuple(parsed_dims))
+
+    # fallback: unknown annotation -> raise
+    raise ValueError(f"Unknown type annotation: {s}")
+
+
+def naive_attention(
+    query: torch.Tensor,
+    key: torch.Tensor,
+    value: torch.Tensor,
+    name: str,
+):
+    """
+    query/key/value: [seq, n_heads, head_dim]
+    """
+    assert (
+        query.shape == key.shape == value.shape
+    ), f"Query, key, and value must have the same shape, got {query.shape}, {key.shape}, {value.shape}"
+    sdpa_query = query.transpose(1, 0).contiguous()
+    sdpa_key = key.transpose(1, 0).contiguous()
+    sdpa_value = value.transpose(1, 0).contiguous()
+
+    sdpa_attn_output = torch._C._nn.scaled_dot_product_attention(
+        sdpa_query,
+        sdpa_key,
+        sdpa_value,
+        attn_mask=None,
+        dropout_p=0.0,
+        scale=None,
+        is_causal=False,
+    )
+    attn_output = sdpa_attn_output.transpose(1, 0).contiguous()
+    return attn_output
+
+
+# patch in place
+torch.ops.vllm.unified_attention_with_output = naive_attention
+
+
+if __name__ == "__main__":
+    # simple test
+    shape = (2, 8, 64)
+    q, k, v = (
+        torch.randn(shape),
+        torch.randn(shape),
+        torch.randn(shape),
+    )
+    ua_output = torch.zeros_like(q)
+    torch.ops.vllm.unified_attention_with_output(
+        q, k, v, ua_output, "test_unified_attention"
+    )
+
+    sdpa_q = q.transpose(1, 0).contiguous().reshape((1, 8, 2, 64))
+    sdpa_k = k.transpose(1, 0).contiguous().reshape((1, 8, 2, 64))
+    sdpa_v = v.transpose(1, 0).contiguous().reshape((1, 8, 2, 64))
+
+    sdpa_attn_output = torch._C._nn.scaled_dot_product_attention(
+        sdpa_q,
+        sdpa_k,
+        sdpa_v,
+        attn_mask=None,
+        dropout_p=0.0,
+        scale=None,
+        is_causal=False,
+    )
+
+    attn_output = sdpa_attn_output.reshape((8, 2, 64)).transpose(0, 1).contiguous()
+
+    print(torch.allclose(attn_output, ua_output, atol=1e-1, rtol=1e-2))

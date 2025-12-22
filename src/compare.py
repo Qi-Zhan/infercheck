@@ -1,25 +1,24 @@
 from graph import Graph, Node
 from convert import Converter
-from utils import equal, align_values
+from dtype import DType
+from relation import try_relate, Relation
+from egraph import EGraph
 from uf import UnionFind
+from rule import Rule, learn_from_match
+from validate import validate
+from config import setup_logging
 
 
 import torch
-from itertools import zip_longest
-import logging, os
-import colorlog
+import itertools
+import sys
+import logging
+from torch._C._functorch import is_batchedtensor  # type: ignore
 
-handler = colorlog.StreamHandler()
-handler.setFormatter(
-    colorlog.ColoredFormatter(
-        "%(log_color)s[%(levelname)-8s]%(reset)s "
-        "%(cyan)s%(filename)s:%(lineno)d%(reset)s "
-        "- %(message)s",
-    )
-)
-logger = colorlog.getLogger()
-logger.addHandler(handler)
-logger.setLevel(logging.__getattribute__(os.getenv("LOGLEVEL", "INFO").upper()))
+setup_logging()
+
+logger = logging.getLogger(__name__)
+
 
 EXEC_GLOBALS = {
     "torch": torch,
@@ -32,229 +31,126 @@ EXEC_GLOBALS = {
 }
 
 
-class Environment:
-    def __init__(self):
-        self.values: dict[int, torch.Tensor] = {}
-
-    def get_or_call(self, i: int, default) -> torch.Tensor:
-        if i not in self.values:
-            self.values[i] = default()
-        return self.values[i]
-
-    def __getitem__(self, i: int) -> torch.Tensor:
-        return self.values[i]
-
-    def __setitem__(self, i: int, v: torch.Tensor):
-        self.values[i] = v
-
-    def clean_unused(self, gs: list[Graph]):
-        raise NotImplementedError("todo!")
-
-
-def compare(f_path, g_path) -> bool:
+def compare(f_path: str, g_path: str) -> bool:
     f = Converter.convert(f_path)
     g = Converter.convert(g_path)
-    graphs = [f, g]
-    # set up environments
-    uf = UnionFind(sum(len(g.nodes) for g in graphs))
-    env = Environment()
-
-    build_equivalence_on_parameters(uf, env, f, g)
-
-    f_index, g_index = len(f.inputs), len(g.inputs)  # skip inputs
-    for nodes in zip_longest(f.nodes[f_index:], g.nodes[g_index:]):
-        # fileter out None
-        nodes = [n for n in nodes if n is not None]
-        result = build_equivalences(nodes, graphs, uf, env)
-
-    return summary(uf, graphs)
-
-
-def align_nodes(f_node: Node, g_node: Node, uf: UnionFind, env: Environment):
-    f_value = env.get_or_call(f_node.id, f_node.type.materialize)
-    g_value = env.get_or_call(g_node.id, g_node.type.materialize)
-    f_value, g_value = align_values(f_value, g_value)
-    env.values[f_node.id] = f_value
-    env.values[g_node.id] = g_value
-    uf.union(f_node.id, g_node.id)
-
-
-def transpose_case(f_node: Node, g_node: Node, uf: UnionFind, env: Environment) -> bool:
-    """Handle the case where one parameter is transposed compared to the other.
-
-    Args:
-        f_node: Node from first graph
-        g_node: Node from second graph
-        uf: UnionFind structure
-        env: Environment containing values
-
-    Returns:
-        True if transpose case was handled, False otherwise
-    """
-    if (
-        len(f_node.type.shape) != 2
-        or len(g_node.type.shape) != 2
-        or f_node.type.transpose().shape != g_node.type.shape
-    ):
-        return False
-
-    transpose_node = Node(
-        name=f"transpose_for_{g_node.name}",
-        op="torch.transpose",
-        args=[f_node, 0, 1],
-        kwargs={},
-        is_method=False,
-    )
-    transpose_node.type = f_node.type.transpose()
-    nid = uf.mkset()
-    assert nid == transpose_node.id
-    align_nodes(transpose_node, g_node, uf, env)
-    env.values[f_node.id] = env.values[transpose_node.id].transpose(0, 1)
-    return True
-
-
-def padding_nodes(f_node: Node, g_node: Node, uf: UnionFind, env: Environment):
-    """Handle the case where one parameter is padded compared to the other."""
-    f_shape = f_node.type.shape
-    g_shape = g_node.type.shape
-
-    # Check if shapes differ only in one dimension
-    diff_dims = [i for i in range(len(f_shape)) if f_shape[i] != g_shape[i]]
-
-    if len(diff_dims) != 1:
-        return False
-
-    dim_idx = diff_dims[0]
-
-    # Check if all other dimensions are the same
-    if not all(f_shape[i] == g_shape[i] for i in range(len(f_shape)) if i != dim_idx):
-        return False
-
-    # This is a padding case - determine which one is padded
-    if f_shape[dim_idx] < g_shape[dim_idx]:
-        # g is padded, slice g to match f
-        slice_node = Node(
-            name=f"slice_for_{f_node.name}",
-            op="torch.narrow",
-            args=[g_node, dim_idx, 0, f_shape[dim_idx]],
-            kwargs={},
-            is_method=False,
-        )
-        slice_node.type = f_node.type
-        nid = uf.mkset()
-        assert nid == slice_node.id
-        uf.union(f_node.id, slice_node.id)
-        g_value = env.get_or_call(g_node.id, g_node.type.materialize)
-        f_value = g_value.narrow(dim_idx, 0, f_shape[dim_idx]).to(f_node.type.dtype)
-        env.values[f_node.id] = f_value
-        env.values[slice_node.id] = f_value
-        env.values[g_node.id] = g_value
-    elif f_shape[dim_idx] > g_shape[dim_idx]:
-        # f is padded, slice f to match g
-        slice_node = Node(
-            name=f"slice_for_{g_node.name}",
-            op="torch.narrow",
-            args=[f_node, dim_idx, 0, g_shape[dim_idx]],
-            kwargs={},
-            is_method=False,
-        )
-        slice_node.type = g_node.type
-        nid = uf.mkset()
-        assert nid == slice_node.id
-        uf.union(g_node.id, slice_node.id)
-        f_value = env.get_or_call(f_node.id, f_node.type.materialize)
-        g_value = f_value.narrow(dim_idx, 0, g_shape[dim_idx])
-        g_value = g_value.to(g_node.type.dtype)
-        env.values[slice_node.id] = g_value
-        env.values[f_node.id] = f_value
-        env.values[g_node.id] = g_value
-
-    return True
-
-
-def build_equivalence_on_parameters(
-    uf: UnionFind, env: Environment, f_graph: Graph, g_graph: Graph
-):
-    f_names = set(n.name for n in f_graph.inputs)
-    g_names = set(n.name for n in g_graph.inputs)
+    f_names = set(n.name for n in f.inputs)
+    g_names = set(n.name for n in g.inputs)
     f_only, g_only = f_names - g_names, g_names - f_names
+    gs = [f, g]
     if f_only or g_only:
         logging.warning(
             f"Input parameter names do not match, f_only={f_only}, g_only={g_only}"
         )
 
-    for g_node in g_graph.inputs:
-        for f_node in f_graph.inputs:
-            # consider different type of relation
-            if f_node.name == g_node.name:
-                # We consider transpose first becasuse we believe shape=[T, T] is more likely transposed
-                # TODO: we have to resort to external hints if the assumption above does not hold
-                if transpose_case(f_node, g_node, uf, env):
-                    pass  # Already handled in the function
-                elif f_node.type.shape == g_node.type.shape:
-                    align_nodes(f_node, g_node, uf, env)
-                elif padding_nodes(f_node, g_node, uf, env):
-                    pass  # Already handled in the function
-                else:
-                    # Different number of dimensions
-                    raise ValueError(
-                        f"Input parameter shape mismatch: {f_node.type.shape} vs {g_node.type.shape}"
-                    )
-                break
+    egraph = EGraph.from_graphs(f, g, analysis=execute)
+    bad_id = set()
+    for i, value in enumerate(egraph.uf.data):
+        if isinstance(value, torch.Tensor) and is_batchedtensor(value):
+            bad_id.add(i)
 
-
-def find_node(id: int, gs: list[Graph]) -> Node:
-    for g in gs:
-        for node in g.nodes:
-            if node.id == id:
-                return node
-    raise ValueError(f"Node id {id} not found in any graph")
+    # here, we check the equivalence of parameters by simple heuristics
+    egraph.build_equivalence_on_parameters()
+    egraph.rebuild()
+    rules: list[Rule] = []
+    for i in range(100):
+        logger.info(f"=== Iteration {i} ===")
+        # rewrite by rules
+        matches = []
+        for rule in rules:
+            matches.extend(egraph.match(rule))
+        for node1, node2 in matches:
+            logger.info(f"By Rule: {node1.name} <-> {node2.name}")
+            egraph.merge(node1.id, node2.id)
+        egraph.rebuild()
+        candidates = find_matches(egraph, bad_id, gs, i)
+        for candidate in candidates:
+            a, b = candidate
+            # we already know they are equivalent
+            if egraph.find(a.id) == egraph.find(b.id):
+                continue
+            a_value = egraph.uf.data[egraph.find(a.id)]
+            b_value = egraph.uf.data[egraph.find(b.id)]
+            # oh no, they are not equivalent
+            if try_relate(a_value, b_value) != Relation.Equal:
+                continue
+            if rule := learn_from_match(a, b, egraph, rules):
+                if validate(rule):
+                    rules.append(rule)
+                    logging.info(f"Learned new rule: {rule}")
+                    egraph.merge(a.id, b.id)
+                    # TODO: can we rebuild outside the loop?
+                    egraph.rebuild()
+        if match_output(rules, egraph, gs):
+            return True
+    else:
+        logging.error("Failed to prove equivalence within iteration limit.")
+        return False
 
 
 # determine which graph each node belongs to
 def graph_index_of(n: Node, gs: list[Graph]) -> int:
     for i, g in enumerate(gs):
-        if n in g.nodes:
+        if n.id in g.id2node:
             return i
-    raise ValueError(f"Node {n.name} not found in any graph")
+    return -1  # new_added nodes
 
 
-def build_equivalences(
-    nodes: list[Node], gs: list[Graph], uf: UnionFind, env: Environment
-):
-    """Try to establish equivalence between variables in different graphs.
-    We only consider `new` variables created in this step and compare them against all other variables.
-    """
-    for node in nodes:
-        env.values[node.id] = execute(node, env, gs)
-    for node in nodes:
-        value, nid = env[node.id], node.id
-        if "BatchedTensor" in str(value) or not isinstance(value, torch.Tensor):
-            continue  # skip batched tensors and only compare tensors for now
-        n_root = uf.find(nid)
-        for exist_id, exist_value in env.values.items():
-            if "BatchedTensor" in str(exist_value) or not isinstance(
-                exist_value, torch.Tensor
-            ):
-                continue  # skip batched tensors for now
-            # same node already in the same equivalence class
-            if nid == exist_id or uf.find(exist_id) == n_root:
-                continue
-            if equal(value, exist_value):
-                exist_node = find_node(exist_id, gs)
-                if graph_index_of(exist_node, gs) != graph_index_of(node, gs):
-                    # logging.info(f"{exist_node.name} = {exist_node.src} <-> {node.name} = {node.src}")
-                    logging.info(f"{exist_node.name} <-> {node.name}")
-                align_nodes(exist_node, node, uf, env)
+def find_matches(egraph: EGraph, bad_id: set, gs, iteration: int):
+    """Try to establish equivalence between eclass."""
+    roots = set(egraph.uf.parent)
+    candidates = []
+    # TODO: we only need to consider eclasses that could possibly match
+    for a, b in itertools.combinations(roots, 2):
+        if a in bad_id or b in bad_id:
+            continue
+        a_node = egraph.G.id2node[a]
+        b_node = egraph.G.id2node[b]
+        if a_node.type.size() != b_node.type.size():
+            continue
+        a_value = egraph.uf.data[a]
+        b_value = egraph.uf.data[b]
+        match try_relate(a_value, b_value):
+            case Relation.Equal | Relation.Reshape:
+                if graph_index_of(a_node, gs) != graph_index_of(b_node, gs):
+                    logging.info(f"{a_node.name} <-> {b_node.name}")
+                    candidates.append((a_node, b_node))
+                # case Relation.Reshape:
+                #     if graph_index_of(a_node, gs) != graph_index_of(b_node, gs):
+                #         matched = True
+                #         no_match_count = 0
+                #         logging.info(f"{a_node.name} <-R-> {b_node.name}")
+                #         candidates.append((reshape_node, b_node))
+                # # # create reshape node
+                # reshape_node = Node(
+                #     name=f"reshape_for_{a_node.name}",
+                #     op="torch.reshape",
+                #     args=[a_node, b_node.type.shape],
+                #     kwargs={},
+                #     is_method=False,
+                # )
+                # reshape_node.type = b_node.type
+                # egraph.add(reshape_node)
+            case Relation.UnRelated:
+                pass
+    return candidates
 
 
-def execute(node: Node, env: Environment, gs: list[Graph]):
+def execute(node: Node, env, G: Graph, uf: UnionFind):
     def get_arg(parameter):
         if isinstance(parameter, Node):
-            if parameter.id not in env.values:
-                logging.warning(f"materializing {parameter.src} for execution")
-                env.values[parameter.id] = parameter.type.materialize()
-            return env[parameter.id]
+            pid = uf.find(parameter.id)
+            value = env[pid]
+            if isinstance(value, torch.Tensor):
+                if is_batchedtensor(value):
+                    return value
+                try:
+                    t = parameter.type
+                    value = value.to(t.dtype).reshape(t.shape)
+                except Exception as e:
+                    print(e)
+                    breakpoint()
+            return value
         elif isinstance(parameter, (list, tuple)):
             return parameter.__class__(get_arg(p) for p in parameter)
         elif isinstance(parameter, slice):
@@ -266,13 +162,18 @@ def execute(node: Node, env: Environment, gs: list[Graph]):
         else:
             return parameter
 
-    assert node.op != "input"
+    nid = uf.find(node.id)
+    assert nid == node.id  # we only execute root nodes
+    if isinstance(env[nid], torch.Tensor) and is_batchedtensor(env[nid]):
+        return env[nid]
+    if node.op == "input":
+        return env[nid]
     code = node.src
-    assert code is not None
-    logging.info(f"execute {node.name} = {code}")
+    logging.debug(f"execute {node.name} = {code}")
     try:
         args = [get_arg(arg) for arg in node.args]
         kwargs = {k: get_arg(v) for k, v in node.kwargs.items()}
+        # TODO: fix this
         kwargs.pop("attn_mask", None)
     except KeyError as e:
         logging.error(f"Missing value for node id {e.args[0]} when executing: {code}")
@@ -289,49 +190,45 @@ def execute(node: Node, env: Environment, gs: list[Graph]):
             logging.error(f"Error when executing: {code} -> {e}")
             breakpoint()
     logging.debug("%s", value)
-    # if node.op == "torch.ops.vllm.unified_attention_with_output":
-    #     print(node.id)
-    #     print(args[3])
-    # if node.op == "torch._C._nn.scaled_dot_product_attention":
-    #     print(value[0].transpose(1, 0))
-    #     # breakpoint()
+    if node.type is None:  # some nodes may not have type info in source graph
+        node.type = DType.infer(value)
     return value
 
 
-def summary(uf: UnionFind, graphs: list[Graph]) -> bool:
-    flag = True
-    logging.info("# SUMMARY")
+def match_output(rules: list[Rule], egraph: EGraph, graphs: list[Graph]) -> bool:
     # Find all equivalence classes
-    classes: dict[int, list[Node]] = {}
-    for g in graphs:
-        for node in g.nodes:
-            leader = uf.find(node.id)
-            if leader not in classes:
-                classes[leader] = []
-            classes[leader].append(node)
-
+    classes: list[list[int]] = egraph.uf.comp
     for g in graphs:
         logging.info(f"Graph: {g.path}")
-        #
         for output in g.outputs:
-            eq_class = classes[uf.find(output.id)]
             # Check if equivalence class has nodes from different graphs
+            eq_class = classes[egraph.find(output.id)]
+            eq_class = [find_node(n, egraph.G) for n in eq_class]
             graphs_in_class = set(graph_index_of(n, graphs) for n in eq_class)
-
             if len(graphs_in_class) > 1:
                 logging.info("Equivalent outputs from different graphs:")
                 for n in eq_class:
                     logging.info(f"  {n.name} = {n.src}")
                 logging.info("")
             else:
-                flag = False
                 logging.info("No cross-graph equivalent outputs found for:")
                 logging.info(f"  {output.name} = {output.src}")
                 logging.info("")
+                return False
     logging.info("Comparison completed.\n")
-    return flag
+    logging.info("# Learned Rules:")
+    for i, rule in enumerate(rules):
+        logging.info(f"Rule {i}: {rule}")
+    return True
 
 
+def find_node(id: int, G: Graph) -> Node:
+    if id in G.id2node:
+        return G.id2node[id]
+    raise ValueError(f"Node id {id} not found in graph")
+
+
+# for debug only
 def find_node_by_name(name: str, gs: list[Graph]) -> Node:
     for g in gs:
         for node in g.nodes:

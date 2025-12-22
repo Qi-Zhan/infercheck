@@ -1,0 +1,264 @@
+from graph import Node, Graph
+from uf import UnionFind
+from relation import try_relate, Relation
+
+from itertools import chain, combinations, product
+import logging
+
+logger = logging.getLogger(__name__)
+
+
+class EGraph:
+    """Specialized egraph for our use"""
+
+    def __init__(self):
+        self.G = Graph("<egraph>")
+        self.uf = UnionFind(0)
+        self.worklist = []
+        self.analysis = lambda node, data, G, uf: None
+        self.parent = []
+
+    @classmethod
+    def from_graphs(cls, f: Graph, g: Graph, analysis):
+        obj = cls()
+        obj.G = f.union(g)
+        obj.worklist = []
+
+        n = len(obj.G.nodes)
+        obj.uf = UnionFind(n)
+
+        obj.analysis = analysis
+        obj.parent = [dict() for _ in range(n)]
+
+        obj.initialize_parents()
+        obj.initialize_eclass_data()
+        return obj
+
+    def initialize_parents(self):
+        for node in self.G.nodes:
+            index = node.id
+            self.parent[index] = {p.id: self.find(p.id) for p in node.users}
+
+    def initialize_eclass_data(self):
+        uf = self.uf
+        G = self.G
+        data = uf.data
+        for node in G.nodes:
+            if node.op == "input":
+                data[node.id] = node.type.materialize()
+            else:
+                data[node.id] = self.analysis(node, uf.data, G, uf)
+
+    def merge(self, eclass1, eclass2):
+        # eclass-data and parents update is resolved in uf union
+        root = self.uf.union(eclass1, eclass2, self.parent)
+        self.worklist.append(root)
+        return root
+
+    def match(self, rule) -> list:
+        l = []
+        for eclass1, eclass2 in combinations(set(self.uf.parent), 2):
+            node1, node2 = self.G.id2node[eclass1], self.G.id2node[eclass2]
+            if rule.match(node1, node2, self.uf):
+                l.append((node1, node2))
+        return l
+
+    def find(self, eclass):
+        return self.uf.find(eclass)
+
+    def rebuild(self):
+        while len(self.worklist) > 0:
+            worklist = self.worklist
+            self.worklist = []
+            todo = {self.find(eclass) for eclass in worklist}
+            for eclass in todo:
+                self.repair(eclass)
+
+    def repair(self, eclass):
+        # two things to do:
+        # 1. maintain congruence closure for parents
+        parents = self.parent[eclass].copy()
+        new_parents = {}
+        for p_node, p_eclass in parents.items():
+            unique = True
+            merge_root = []
+            for n_node, n_eclass in new_parents.items():
+                if self.congruence(p_node, n_node):
+                    self.merge(p_eclass, n_eclass)
+                    merge_root.append(n_node)
+                    unique = False
+            if unique:
+                new_parents[p_node] = self.find(p_eclass)
+            else:
+                [new_parents.pop(mr) for mr in merge_root]
+                new_parents[p_node] = self.find(p_eclass)
+        self.parent[eclass] = new_parents
+        # 2. update eclass data
+        for p_node, p_eclass in self.parent[eclass].items():
+            new_data = self.analysis(
+                self.G.id2node[p_eclass], self.uf.data, self.G, self.uf
+            )
+            old_data = self.uf.data[p_eclass]
+            if try_relate(new_data, old_data, atol=1e-5, rtol=1e-8) != Relation.Equal:
+                self.uf.data[p_eclass] = new_data
+                self.worklist.append(p_eclass)
+
+    def add(self, node: Node, initialize_parent=True):
+        # TODO: assume the node is unique?
+        self.G.add_node(node)
+        nid = self.uf.mkset()
+        if initialize_parent:
+            self.parent.append({p.id: self.find(p.id) for p in node.users})
+        else:
+            self.parent.append({})
+        self.uf.data[nid] = self.analysis(node, self.uf.data, self.G, self.uf)
+        assert nid == node.id
+
+    def build_equivalence_on_parameters(self):
+        G = self.G
+        for g_node in G.inputs:
+            for f_node in G.inputs:
+                if f_node.name == g_node.name and f_node.id < g_node.id:
+                    # We consider transpose first becasuse we believe shape=[T, T] is more likely transposed
+                    # TODO: we have to resort to external hints or value inference
+                    if self.transpose_case(f_node, g_node):
+                        pass  # Already handled in the function
+                    elif f_node.type.shape == g_node.type.shape:
+                        self.merge(f_node.id, g_node.id)
+                    elif self.padding_nodes(f_node, g_node):
+                        pass  # Already handled in the function
+                    else:
+                        # Different number of dimensions
+                        raise ValueError(
+                            f"Input parameter shape mismatch: {f_node.type.shape} vs {g_node.type.shape}"
+                        )
+
+    def transpose_case(self, f_node: Node, g_node: Node) -> bool:
+        """Handle the case where one parameter is transposed compared to the other.
+
+        Args:
+            f_node: Node from first graph
+            g_node: Node from second graph
+
+        Returns:
+            True if transpose case was handled, False otherwise
+        """
+        if (
+            len(f_node.type.shape) != 2
+            or len(g_node.type.shape) != 2
+            or f_node.type.transpose().shape != g_node.type.shape
+        ):
+            return False
+
+        transpose_node = Node(
+            name=f"transpose_for_{g_node.name}",
+            op="torch.transpose",
+            args=[f_node, 0, 1],
+            kwargs={},
+            is_method=False,
+        )
+        transpose_node.type = f_node.type.transpose()
+        self.add(transpose_node)
+        # TODO: hack to make sure
+        self.uf.data[g_node.id] = self.uf.data[transpose_node.id]
+        self.merge(transpose_node.id, g_node.id)
+        return True
+
+    def padding_nodes(self, f_node: Node, g_node: Node):
+        """Handle the case where one parameter is padded compared to the other."""
+        f_shape = f_node.type.shape
+        g_shape = g_node.type.shape
+
+        # Check if shapes differ only in one dimension
+        diff_dims = [i for i in range(len(f_shape)) if f_shape[i] != g_shape[i]]
+
+        if len(diff_dims) != 1:
+            return False
+
+        dim_idx = diff_dims[0]
+
+        # Check if all other dimensions are the same
+        if not all(
+            f_shape[i] == g_shape[i] for i in range(len(f_shape)) if i != dim_idx
+        ):
+            return False
+
+        # This is a padding case - determine which one is padded
+        if f_shape[dim_idx] < g_shape[dim_idx]:
+            # g is padded, slice g to match f
+            slice_node = Node(
+                name=f"slice_for_{f_node.name}",
+                op="torch.narrow",
+                args=[g_node, dim_idx, 0, f_shape[dim_idx]],
+                kwargs={},
+                is_method=False,
+            )
+            slice_node.type = f_node.type
+            self.add(slice_node)
+            self.merge(slice_node.id, f_node.id)
+            # TODO: hack to make sure data
+            self.uf.data[f_node.id] = self.uf.data[slice_node.id]
+        elif f_shape[dim_idx] > g_shape[dim_idx]:
+            # f is padded, slice f to match g
+            slice_node = Node(
+                name=f"slice_for_{g_node.name}",
+                op="torch.narrow",
+                args=[f_node, dim_idx, 0, g_shape[dim_idx]],
+                kwargs={},
+                is_method=False,
+            )
+            slice_node.type = g_node.type
+            self.add(slice_node)
+            self.merge(slice_node.id, g_node.id)
+            self.uf.data[g_node.id] = self.uf.data[slice_node.id]
+        return True
+
+    def congruence(self, a, b) -> bool:
+        def congruence_list(a_list, b_list) -> bool:
+            if len(a_list) != len(b_list):
+                return False
+            for a_item, b_item in zip(a_list, b_list):
+                if isinstance(a_item, Node) and isinstance(b_item, Node):
+                    if self.find(a_item.id) != self.find(b_item.id):
+                        return False
+                elif isinstance(a_item, (list, tuple)) and isinstance(
+                    b_item, (list, tuple)
+                ):
+                    if not congruence_list(a_item, b_item):
+                        return False
+                else:
+                    try:
+                        return a_item == b_item
+                    except:
+                        return False
+            return True
+
+        a_node = self.G.id2node[a]
+        b_node = self.G.id2node[b]
+        if a_node.op != b_node.op:
+            return False
+        if not congruence_list(a_node.args, b_node.args):
+            return False
+        if set(a_node.kwargs.keys()) != set(b_node.kwargs.keys()):
+            return False
+        a_kwargs = [a_node.kwargs[k] for k in sorted(a_node.kwargs.keys())]
+        b_kwargs = [b_node.kwargs[k] for k in sorted(b_node.kwargs.keys())]
+        if not congruence_list(a_kwargs, b_kwargs):
+            return False
+        logger.info(f"By Congruence: {a_node.name} <-> {b_node.name}")
+        return True
+
+    def _append_arg_nodes(self, nodes: list[Node], arg):
+        if isinstance(arg, Node):
+            nodes.append(arg)
+        elif isinstance(arg, (list, tuple)):
+            for item in arg:
+                self._append_arg_nodes(nodes, item)
+
+    def _check_equal(self, l1: list[Node], l2: list[Node]) -> bool:
+        return set(self.find(n.id) for n in l1) == set(self.find(n.id) for n in l2)
+
+
+def powerset(s):
+    "powerset([1,2,3]) --> (), (1,) (2,) (3,) (1,2) (1,3) (2,3) (1,2,3)"
+    return chain.from_iterable(combinations(s, r) for r in range(0, len(s) + 1))
