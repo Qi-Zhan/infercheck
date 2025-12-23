@@ -63,6 +63,7 @@ def compare(f_path: str, g_path: str) -> bool:
             logger.info(f"By Rule: {node1.name} <-> {node2.name}")
             egraph.merge(node1.id, node2.id)
         egraph.rebuild()
+        # candidates = find_matches(egraph, bad_id, gs, i, atol, rtol)
         candidates = find_matches(egraph, bad_id, gs, i)
         for candidate in candidates:
             a, b = candidate

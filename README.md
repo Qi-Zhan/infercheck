@@ -8,5 +8,5 @@ pip install colorlog
 ## Run
 
 ```
-python ./src/compare.py ./dataset/gpt2/cg_transformers.py ./dataset/gpt2/cg_vllm.py 
+python ./src/main.py ./dataset/gpt2/cg_transformers.py ./dataset/gpt2/cg_vllm.py 
 ```
