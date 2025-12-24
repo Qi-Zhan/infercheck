@@ -129,7 +129,6 @@ class EGraph:
             elif r.kind == "padding":
                 left_node = r.left[0]
                 right_node = r.right[0]
-                print(left_node.name, right_node.name)
                 assert self.padding_nodes(left_node, right_node)
             elif r.kind == "merge":
                 left_nodes = r.left

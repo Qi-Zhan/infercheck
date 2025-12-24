@@ -33,6 +33,17 @@ class AtomPattern(Pattern):
     def __str__(self):
         return self.name
 
+    def eq(self, other, mapping: dict[str, str]):
+        if not isinstance(other, AtomPattern):
+            return False
+        if mapping is not None:
+            if self.name in mapping:
+                return mapping[self.name] == other.name
+            else:
+                mapping[self.name] = other.name
+                return True
+        return self.name == other.name
+
 
 @dataclass
 class ConstPattern(Pattern):
@@ -41,6 +52,9 @@ class ConstPattern(Pattern):
     def match(self, node, binding: dict, uf: UnionFind):
         # assuming constants are stored in kwargs with key 'value'
         return self.value == node
+
+    def eq(self, other, mapping: dict[str, str]):
+        return isinstance(other, ConstPattern) and self.value == other.value
 
     def __repr__(self):
         return self.__str__()
@@ -53,6 +67,9 @@ class ConstPattern(Pattern):
 class WildcardPattern(Pattern):
     def match(self, node, binding: dict, uf: UnionFind):
         return True
+
+    def eq(self, other, mapping: dict[str, str]):
+        return isinstance(other, WildcardPattern)
 
     def __repr__(self):
         return self.__str__()
@@ -98,9 +115,41 @@ class OpPattern(Pattern):
     def __str__(self):
         return f"{self.op}({', '.join(str(arg) for arg in self.args)})"
 
+    def eq(self, other, mapping: dict[str, str] = None):
+        def _eq_recursive(p1, p2, mapping):
+            if isinstance(p1, (list, tuple)) and isinstance(p2, (list, tuple)):
+                if len(p1) != len(p2):
+                    return False
+                for item1, item2 in zip(p1, p2):
+                    if not _eq_recursive(item1, item2, mapping):
+                        return False
+                return True
+            elif isinstance(p1, Pattern) and isinstance(p2, Pattern):
+                return p1.eq(p2, mapping)
+            else:
+                return False
+
+        if not isinstance(other, OpPattern):
+            return False
+        if self.op != other.op:
+            return False
+        if len(self.args) != len(other.args):
+            return False
+        for a1, a2 in zip(self.args, other.args):
+            if not _eq_recursive(a1, a2, mapping):
+                return False
+        self_kwargs = self.kwargs or {}
+        other_kwargs = other.kwargs or {}
+        if self_kwargs.keys() != other_kwargs.keys():
+            return False
+        for key in self_kwargs.keys():
+            if not _eq_recursive(self_kwargs[key], other_kwargs[key], mapping):
+                return False
+        return True
+
 
 class Rule:
-    def __init__(self, lhs, rhs):
+    def __init__(self, lhs: Pattern, rhs: Pattern):
         self.lhs = lhs
         self.rhs = rhs
         # TODO: add conditions later
@@ -123,6 +172,12 @@ class Rule:
 
     def __str__(self):
         return f"{self.lhs} <-> {self.rhs}"
+
+    def __eq__(self, other):
+        if not isinstance(other, Rule):
+            return False
+        mapping = {}
+        return self.lhs.eq(other.lhs, mapping) and self.rhs.eq(other.rhs, mapping)
 
 
 def build_pattern(node, uf: UnionFind, root_map: dict[int, str]) -> Pattern:
@@ -185,9 +240,7 @@ def find_bases(node1, node2_ids: set[int], s: set[int], egraph: EGraph) -> bool:
         return True  # constant, we don't care
 
 
-def learn_from_match(
-    node1: Node, node2: Node, egraph: EGraph, rules: list[Rule]
-) -> Rule | None:
+def learn_from_match(node1: Node, node2: Node, egraph: EGraph) -> Rule | None:
     """Learn rules from equivalent nodes to simplify future comparisons."""
 
     assert egraph.find(node1.id) != egraph.find(node2.id)
@@ -211,6 +264,60 @@ def learn_from_match(
     return Rule(pattern1, pattern2)
 
 
+def make_linear_rule(bias: str, weight: str, matrix: str) -> Rule:
+    transpose = OpPattern(
+        op="torch.transpose",
+        args=[AtomPattern(matrix), ConstPattern(0), ConstPattern(1)],
+        kwargs={},
+    )
+    lhs = OpPattern(
+        op="torch.addmm",
+        args=[AtomPattern(bias), AtomPattern(weight), transpose],
+        kwargs={},
+    )
+    rhs = OpPattern(
+        op="torch._C._nn.linear",
+        args=[AtomPattern(weight), AtomPattern(matrix), AtomPattern(bias)],
+        kwargs={},
+    )
+    return Rule(lhs, rhs)
+
+
+def test_rule_equivalence_permutations():
+    rule_175 = make_linear_rule(bias="c", weight="a", matrix="b")
+    rule_176 = make_linear_rule(bias="b", weight="a", matrix="c")
+    rule_177 = make_linear_rule(bias="b", weight="c", matrix="a")
+
+    assert rule_175 == rule_176
+    assert rule_175 == rule_177
+    assert rule_176 == rule_177
+    # symmetry check
+    assert rule_176 == rule_175
+
+
+def test_rule_not_equivalent_with_different_transpose():
+    base_rule = make_linear_rule(bias="c", weight="a", matrix="b")
+    swapped_transpose = OpPattern(
+        op="torch.transpose",
+        args=[AtomPattern("b"), ConstPattern(1), ConstPattern(0)],
+        kwargs={},
+    )
+    different_rule = Rule(
+        lhs=OpPattern(
+            op="torch.addmm",
+            args=[AtomPattern("c"), AtomPattern("a"), swapped_transpose],
+            kwargs={},
+        ),
+        rhs=OpPattern(
+            op="torch._C._nn.linear",
+            args=[AtomPattern("a"), AtomPattern("b"), AtomPattern("c")],
+            kwargs={},
+        ),
+    )
+
+    assert base_rule != different_rule
+
+
 if __name__ == "__main__":
     rules = []
     egraph = EGraph()
@@ -222,7 +329,7 @@ if __name__ == "__main__":
     egraph.add(node_b, initialize_parent=False)
     egraph.add(node_c, initialize_parent=False)
     egraph.add(node_d, initialize_parent=False)
-    rule = learn_from_match(node_c, node_d, egraph, rules)
+    rule = learn_from_match(node_c, node_d, egraph)
     assert rule is not None
     print(rule)
 
@@ -243,7 +350,7 @@ if __name__ == "__main__":
     egraph.add(node_g, initialize_parent=False)
     egraph.merge(node_a.id, node_c.id)  # a = c
     egraph.merge(node_b.id, node_d.id)  # b = d
-    rule = learn_from_match(node_f, node_g, egraph, rules)
+    rule = learn_from_match(node_f, node_g, egraph)
     assert rule is not None
     print(rule)
 
@@ -259,6 +366,8 @@ if __name__ == "__main__":
     egraph.add(node_transpose, initialize_parent=False)
     egraph.add(node_d, initialize_parent=False)
     egraph.add(node_e, initialize_parent=False)
-    rule = learn_from_match(node_d, node_e, egraph, rules)
+    rule = learn_from_match(node_d, node_e, egraph)
     assert rule is not None
     print(rule)
+    test_rule_equivalence_permutations()
+    test_rule_not_equivalent_with_different_transpose()

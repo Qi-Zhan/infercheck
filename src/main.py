@@ -70,10 +70,12 @@ def compare(f_path: str, g_path: str) -> bool:
             # oh no, they are not equivalent
             if try_relate(a_value, b_value) != Relation.Equal:
                 continue
-            if rule := learn_from_match(a, b, egraph, rules):
+            if rule := learn_from_match(a, b, egraph):
                 if validate(rule):
-                    rules.append(rule)
-                    logging.info(f"Learned new rule: {rule}")
+                    if rule not in rules:
+                        rules.append(rule)
+                        logging.info(f"Learned new rule: {rule}")
+                    # we already merged in learn_from_match
                     egraph.merge(a.id, b.id)
                     # TODO: can we rebuild outside the loop?
                     egraph.rebuild()
