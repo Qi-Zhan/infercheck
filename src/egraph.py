@@ -1,8 +1,9 @@
 from graph import Node, Graph
 from uf import UnionFind
 from relation import try_relate, Relation
+from infer_input import InputRelation
 
-from itertools import chain, combinations, product
+from itertools import chain, combinations
 import logging
 
 logger = logging.getLogger(__name__)
@@ -114,24 +115,39 @@ class EGraph:
         self.uf.data[nid] = self.analysis(node, self.uf.data, self.G, self.uf)
         assert nid == node.id
 
-    def build_equivalence_on_parameters(self):
-        G = self.G
-        for g_node in G.inputs:
-            for f_node in G.inputs:
-                if f_node.name == g_node.name and f_node.id < g_node.id:
-                    # We consider transpose first becasuse we believe shape=[T, T] is more likely transposed
-                    # TODO: we have to resort to external hints or value inference
-                    if self.transpose_case(f_node, g_node):
-                        pass  # Already handled in the function
-                    elif f_node.type.shape == g_node.type.shape:
-                        self.merge(f_node.id, g_node.id)
-                    elif self.padding_nodes(f_node, g_node):
-                        pass  # Already handled in the function
-                    else:
-                        # Different number of dimensions
-                        raise ValueError(
-                            f"Input parameter shape mismatch: {f_node.type.shape} vs {g_node.type.shape}"
-                        )
+    def build_equivalence_on_parameters(self, input_relations: list[InputRelation]):
+        relations = input_relations
+        for r in relations:
+            if r.kind == "eq":
+                left_node = r.left[0]
+                right_node = r.right[0]
+                self.merge(left_node.id, right_node.id)
+            elif r.kind == "transpose":
+                left_node = r.left[0]
+                right_node = r.right[0]
+                assert self.transpose_case(right_node, left_node)
+            elif r.kind == "padding":
+                left_node = r.left[0]
+                right_node = r.right[0]
+                print(left_node.name, right_node.name)
+                assert self.padding_nodes(left_node, right_node)
+            elif r.kind == "merge":
+                left_nodes = r.left
+                right_node = r.right[0]
+                # TODO: check if correct
+                concat_node = Node(
+                    name=f"concat_for_{right_node.name}",
+                    op="torch.cat",
+                    args=[ln for ln in left_nodes],
+                    kwargs={"dim": 0},
+                    is_method=False,
+                )
+                concat_node.type = right_node.type
+                self.add(concat_node)
+                self.uf.data[right_node.id] = self.uf.data[concat_node.id]
+                self.merge(concat_node.id, right_node.id)
+            else:
+                raise NotImplementedError(f"Unknown relation kind: {r.kind}")
 
     def transpose_case(self, f_node: Node, g_node: Node) -> bool:
         """Handle the case where one parameter is transposed compared to the other.
@@ -143,12 +159,10 @@ class EGraph:
         Returns:
             True if transpose case was handled, False otherwise
         """
-        if (
-            len(f_node.type.shape) != 2
-            or len(g_node.type.shape) != 2
-            or f_node.type.transpose().shape != g_node.type.shape
-        ):
-            return False
+        assert (
+            len(f_node.type.shape) == len(g_node.type.shape) == 2
+            and f_node.type.shape == g_node.type.transpose().shape
+        )
 
         transpose_node = Node(
             name=f"transpose_for_{g_node.name}",

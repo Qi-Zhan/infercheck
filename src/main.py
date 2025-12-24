@@ -7,6 +7,7 @@ from uf import UnionFind
 from rule import Rule, learn_from_match
 from validate import validate
 from config import setup_logging
+from infer_input import infer_input_relations
 
 
 import torch
@@ -34,23 +35,17 @@ EXEC_GLOBALS = {
 def compare(f_path: str, g_path: str) -> bool:
     f = Converter.convert(f_path)
     g = Converter.convert(g_path)
-    f_names = set(n.name for n in f.inputs)
-    g_names = set(n.name for n in g.inputs)
-    f_only, g_only = f_names - g_names, g_names - f_names
     gs = [f, g]
-    if f_only or g_only:
-        logging.warning(
-            f"Input parameter names do not match, f_only={f_only}, g_only={g_only}"
-        )
 
+    # build e-graph
     egraph = EGraph.from_graphs(f, g, analysis=execute)
     bad_id = set()
     for i, value in enumerate(egraph.uf.data):
         if isinstance(value, torch.Tensor) and is_batchedtensor(value):
             bad_id.add(i)
 
-    # here, we check the equivalence of parameters by simple heuristics
-    egraph.build_equivalence_on_parameters()
+    input_relations = infer_input_relations(f.inputs, g.inputs)
+    egraph.build_equivalence_on_parameters(input_relations)
     egraph.rebuild()
     rules: list[Rule] = []
     for i in range(100):
