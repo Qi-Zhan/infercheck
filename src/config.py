@@ -3,7 +3,7 @@ import os
 import colorlog
 import torch
 
-DEVICE = torch.device("cpu")
+DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
 def setup_logging():
