@@ -4,6 +4,7 @@ import colorlog
 import torch
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+SHAPE_DIV = int(os.environ.get("SHAPE_DIV", "1"))
 
 
 def setup_logging():

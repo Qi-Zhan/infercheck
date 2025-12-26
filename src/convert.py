@@ -2,7 +2,7 @@ import ast
 import torch
 from dtype import resolve_type
 from graph import Graph, Node
-from config import DEVICE
+from config import DEVICE, SHAPE_DIV
 
 EXEC_GLOBALS = {"torch": torch, "device": torch.device}
 
@@ -24,6 +24,9 @@ class Converter(ast.NodeVisitor):
         source_code = source_code.replace("cuda", DEVICE.type)
         tree = ast.parse(source_code)
         tree = inplace_rewrite(tree)
+        if SHAPE_DIV > 1:
+            tree = ScaleConstTransformer(SHAPE_DIV).visit(tree)
+            ast.fix_missing_locations(tree)
         converter.visit(tree)
         return converter.graph
 
@@ -368,13 +371,25 @@ class EffectfulRewriter(ast.NodeTransformer):
 
 
 def inplace_rewrite(tree: ast.AST) -> ast.AST:
-
     collector = EffectfulSubmodCollector()
     collector.visit(tree)
     rewriter = EffectfulRewriter(collector.effectful)
     tree = rewriter.visit(tree)
     ast.fix_missing_locations(tree)
     return tree
+
+
+class ScaleConstTransformer(ast.NodeTransformer):
+    def __init__(self, scale: int):
+        self.scale = scale
+
+    def visit_Constant(self, node: ast.Constant):
+        value = node.value
+        if isinstance(value, int):
+            if value != 0 and value % self.scale == 0:
+                new_value = value // self.scale
+                return ast.copy_location(ast.Constant(value=new_value), node)
+        return node
 
 
 if __name__ == "__main__":

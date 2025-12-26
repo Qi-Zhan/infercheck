@@ -36,6 +36,8 @@ class DType:
         elif isinstance(value, tuple):
             elem_types = [DType.infer(elem) for elem in value]
             return TupleType(elem_type=elem_types)
+        elif isinstance(value, torch.amp.autocast_mode.autocast):
+            return ScalarType(dtype=torch.float16)
         else:
             raise ValueError(f"Cannot infer DType from value: {value}")
 

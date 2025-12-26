@@ -29,6 +29,7 @@ EXEC_GLOBALS = {
     "Sub": lambda x, y: x - y,
     "NotEq": lambda x, y: x != y,
     "Neg": lambda x: -x,
+    "MatMult": lambda x, y: x @ y,
 }
 
 
