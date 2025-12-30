@@ -76,7 +76,7 @@ class TensorType(DType):
         elif self.dtype == torch.bool:
             return torch.randint(0, 2, self.shape, dtype=self.dtype, device=DEVICE)
         else:
-            return torch.randn(self.shape, dtype=self.dtype, device=DEVICE)
+            return torch.randn(self.shape, dtype=self.dtype, device=DEVICE) / 10
 
     def transpose(self):
         if len(self.shape) != 2:
@@ -122,6 +122,40 @@ class NoneType(DType):
 NoneType = NoneType()
 
 
+def _eval_dim(expr: str, env: dict, sym_default: int) -> int:
+    """Evaluate a small arithmetic dim expression like s70+1 safely."""
+
+    import ast
+
+    def _eval(node):
+        if isinstance(node, ast.Constant) and isinstance(node.value, int):
+            return node.value
+        if isinstance(node, ast.Name):
+            name = node.id
+            if name.startswith("s"):
+                return env.get(name, sym_default)
+            raise ValueError(f"Unknown symbol in dim: {name}")
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+            return -_eval(node.operand)
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.FloorDiv, ast.Div)):
+            left = _eval(node.left)
+            right = _eval(node.right)
+            if isinstance(node.op, ast.Add):
+                return left + right
+            if isinstance(node.op, ast.Sub):
+                return left - right
+            if isinstance(node.op, ast.Mult):
+                return left * right
+            if isinstance(node.op, ast.FloorDiv):
+                return left // right
+            if isinstance(node.op, ast.Div):
+                return int(left / right)
+        raise ValueError(f"Unsupported dim expression: {expr}")
+
+    tree = ast.parse(expr, mode="eval")
+    return _eval(tree.body)
+
+
 def resolve_type(s: str, env, sym_default: int = 2) -> DType:
     """Resolve a type annotation string into a concrete value or TypePlaceholder."""
     # parse annotations like "f32[1, s72, 512]" or "Sym(s72)" or "i64[1, s72]" or "bf16[50304, 512]"
@@ -145,11 +179,7 @@ def resolve_type(s: str, env, sym_default: int = 2) -> DType:
         dims = [d.strip() for d in shape_str.split(",") if d.strip() != ""]
         parsed_dims: list[int] = []
         for d in dims:
-            if d.startswith("s"):
-                parsed_dims.append(env.get(d, sym_default))
-            else:
-                di = int(d)
-                parsed_dims.append(di)
+            parsed_dims.append(_eval_dim(d, env, sym_default))
 
         # normalize dtype string and map to real torch dtype
         dt = dtype_str.strip().lower()
@@ -178,38 +208,6 @@ def resolve_type(s: str, env, sym_default: int = 2) -> DType:
     # fallback: unknown annotation -> raise
     raise ValueError(f"Unknown type annotation: {s}")
 
-
-def naive_attention(
-    query: torch.Tensor,
-    key: torch.Tensor,
-    value: torch.Tensor,
-    name: str,
-):
-    """
-    query/key/value: [seq, n_heads, head_dim]
-    """
-    assert (
-        query.shape == key.shape == value.shape
-    ), f"Query, key, and value must have the same shape, got {query.shape}, {key.shape}, {value.shape}"
-    sdpa_query = query.transpose(1, 0).contiguous()
-    sdpa_key = key.transpose(1, 0).contiguous()
-    sdpa_value = value.transpose(1, 0).contiguous()
-
-    sdpa_attn_output = torch._C._nn.scaled_dot_product_attention(
-        sdpa_query,
-        sdpa_key,
-        sdpa_value,
-        attn_mask=None,
-        dropout_p=0.0,
-        scale=None,
-        is_causal=False,
-    )
-    attn_output = sdpa_attn_output.transpose(1, 0).contiguous()
-    return attn_output
-
-
-# patch in place
-torch.ops.vllm.unified_attention_with_output = naive_attention
 
 
 if __name__ == "__main__":
