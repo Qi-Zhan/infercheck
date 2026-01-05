@@ -174,28 +174,26 @@ def execute(node: Node, env, G: Graph, uf: UnionFind):
         return env[nid]
     code = node.src
     logging.debug(f"execute {node.name} = {code}")
+    args = [get_arg(arg) for arg in node.args]
+    kwargs = {k: get_arg(v) for k, v in node.kwargs.items()}
+    # TODO: fix this
+    kwargs.pop("attn_mask", None)
     try:
-        args = [get_arg(arg) for arg in node.args]
-        kwargs = {k: get_arg(v) for k, v in node.kwargs.items()}
-        # TODO: fix this
-        kwargs.pop("attn_mask", None)
-    except KeyError as e:
-        logging.error(f"Missing value for node id {e.args[0]} when executing: {code}")
-        breakpoint()
-    if node.is_method:
-        obj = args[0]
-        method = getattr(obj, node.op)
-        value = method(*args[1:], **kwargs)
-    else:
-        f = eval(node.op, EXEC_GLOBALS)
-        try:
+        if node.is_method:
+            obj = args[0]
+            method = getattr(obj, node.op)
+            value = method(*args[1:], **kwargs)
+        else:
+            f = eval(node.op, EXEC_GLOBALS)
             value = f(*args, **kwargs)
-        except Exception as e:
-            logging.error(f"Error when executing: {code} -> {e}")
-            breakpoint()
+    except Exception as e:
+        logging.error(f"Error when executing: {code} -> {e}")
+        breakpoint()
     logging.debug("%s", value)
     if node.type is None:  # some nodes may not have type info in source graph
         node.type = DType.infer(value)
+    if isinstance(value, torch.Tensor):
+        value = value.contiguous()
     return value
 
 

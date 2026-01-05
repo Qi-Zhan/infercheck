@@ -171,7 +171,6 @@ _RELATION_ALIAS_MAP: dict[str, Relation] = {
     "padding": Relation.Padding,
     "pad": Relation.Padding,
     "transpose": Relation.Transpose,
-    "tranpose": Relation.Transpose,
     "reshape": Relation.Reshape,
     "hf2vllm": Relation.HF2VLLM,
     "vllm2hf": Relation.VLLM2HF,
