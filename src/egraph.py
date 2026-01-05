@@ -2,6 +2,7 @@ from graph import Node, Graph
 from uf import UnionFind
 from relation import try_relate, Relation
 from infer_input import InputRelation
+from utils import special_input_value
 
 from itertools import chain, combinations
 import logging
@@ -46,7 +47,10 @@ class EGraph:
         data = uf.data
         for node in G.nodes:
             if node.op == "input":
-                data[node.id] = node.type.materialize()
+                special = special_input_value(node.name, node.type)
+                data[node.id] = (
+                    special if special is not None else node.type.materialize()
+                )
             else:
                 data[node.id] = self.analysis(node, uf.data, G, uf)
 
@@ -115,38 +119,60 @@ class EGraph:
         self.uf.data[nid] = self.analysis(node, self.uf.data, self.G, self.uf)
         assert nid == node.id
 
-    def build_equivalence_on_parameters(self, input_relations: list[InputRelation]):
-        relations = input_relations
-        for r in relations:
-            if r.kind == "eq":
-                left_node = r.left[0]
-                right_node = r.right[0]
-                self.merge(left_node.id, right_node.id)
-            elif r.kind == "transpose":
-                left_node = r.left[0]
-                right_node = r.right[0]
-                assert self.transpose_case(right_node, left_node)
-            elif r.kind == "padding":
-                left_node = r.left[0]
-                right_node = r.right[0]
-                assert self.padding_nodes(left_node, right_node)
-            elif r.kind == "merge":
-                left_nodes = r.left
-                right_node = r.right[0]
-                # TODO: check if correct
-                concat_node = Node(
-                    name=f"concat_for_{right_node.name}",
-                    op="torch.cat",
-                    args=[ln for ln in left_nodes],
-                    kwargs={"dim": 0},
-                    is_method=False,
-                )
-                concat_node.type = right_node.type
-                self.add(concat_node)
-                self.uf.data[right_node.id] = self.uf.data[concat_node.id]
-                self.merge(concat_node.id, right_node.id)
-            else:
-                raise NotImplementedError(f"Unknown relation kind: {r.kind}")
+    def build_equivalence_on_parameters(
+        self,
+        left_graph: Graph,
+        right_graph: Graph,
+        input_relations: list[InputRelation],
+    ):
+        left_lookup = {n.name: n for n in left_graph.inputs}
+        right_lookup = {n.name: n for n in right_graph.inputs}
+
+        for relation in input_relations:
+            kind = relation.kind
+            if not all(name in left_lookup for name in relation.left):
+                continue
+            if not all(name in right_lookup for name in relation.right):
+                continue
+            left_nodes = [left_lookup[name] for name in relation.left]
+            right_nodes = [right_lookup[name] for name in relation.right]
+            match kind:
+                case Relation.Equal:
+                    self.merge(left_nodes[0].id, right_nodes[0].id)
+                case Relation.HF2VLLM:
+                    self._apply_hf2vllm_relation(
+                        hf_node=left_nodes[0],
+                        vllm_node=right_nodes[0],
+                        relation_info=relation.info,
+                    )
+                case Relation.VLLM2HF:
+                    self._apply_hf2vllm_relation(
+                        hf_node=right_nodes[0],
+                        vllm_node=left_nodes[0],
+                        relation_info=relation.info,
+                    )
+                case Relation.Transpose:
+                    assert self.transpose_case(right_nodes[0], left_nodes[0])
+                case Relation.Padding:
+                    assert self.padding_nodes(left_nodes[0], right_nodes[0])
+                case Relation.Merge:
+                    axis = relation.info.get("axis", 0)
+                    right_node = right_nodes[0]
+                    concat_node = Node(
+                        name=f"concat_for_{right_node.name}",
+                        op="torch.cat",
+                        args=list(left_nodes),
+                        kwargs={"dim": axis},
+                        is_method=False,
+                    )
+                    concat_node.type = right_node.type
+                    self.add(concat_node)
+                    self.uf.data[right_node.id] = self.uf.data[concat_node.id]
+                    self.merge(concat_node.id, right_node.id)
+                case _:
+                    raise NotImplementedError(
+                        f"Relation kind {kind} is not supported in egraph merging."
+                    )
 
     def transpose_case(self, f_node: Node, g_node: Node) -> bool:
         """Handle the case where one parameter is transposed compared to the other.
@@ -226,6 +252,51 @@ class EGraph:
             self.uf.data[g_node.id] = self.uf.data[slice_node.id]
         return True
 
+    def _apply_hf2vllm_relation(
+        self,
+        *,
+        hf_node: Node,
+        vllm_node: Node,
+        relation_info: dict,
+    ) -> None:
+        num_heads = int(relation_info["num_heads"])
+        convert_node = self._build_hf2vllm_node(hf_node, vllm_node, num_heads)
+        self.uf.data[vllm_node.id] = self.uf.data[convert_node.id]
+        self.merge(convert_node.id, vllm_node.id)
+
+    def _build_hf2vllm_node(
+        self,
+        hf_node: Node,
+        target_node: Node,
+        num_heads: int,
+    ) -> Node:
+        op = self._hf2vllm_op_for_node(hf_node)
+        convert_node = Node(
+            name=f"{op}_for_{hf_node.name}",
+            op=op,
+            args=[hf_node, num_heads],
+            kwargs={},
+            is_method=False,
+        )
+        convert_node.type = target_node.type
+        self.add(convert_node)
+        return convert_node
+
+    @staticmethod
+    def _hf2vllm_op_for_node(node: Node) -> str:
+        dtype = getattr(node, "type", None)
+        shape = getattr(dtype, "shape", None)
+        if shape is None:
+            raise ValueError(f"Node {node.name} is missing shape information")
+        rank = len(shape)
+        if rank == 2:
+            return "hf_to_vllm_qkv"
+        if rank == 1:
+            return "hf_to_vllm_qkv_bias"
+        raise ValueError(
+            f"Unsupported tensor rank {rank} for HF/VLLM conversion on node {node.name}"
+        )
+
     def congruence(self, a, b) -> bool:
         def congruence_list(a_list, b_list) -> bool:
             if len(a_list) != len(b_list):
@@ -241,7 +312,8 @@ class EGraph:
                         return False
                 else:
                     try:
-                        return a_item == b_item
+                        if a_item != b_item:
+                            return False
                     except:
                         return False
             return True
