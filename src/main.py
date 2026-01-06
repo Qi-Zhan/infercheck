@@ -8,7 +8,7 @@ from rule import Rule, learn_from_match
 from validate import validate
 from config import setup_logging
 from infer_input import load_relations_from_json
-from utils import *
+from utils import hf_to_vllm_qkv, hf_to_vllm_qkv_bias
 
 
 import torch
@@ -63,8 +63,9 @@ def compare(f_path: str, g_path: str, relations_path: str | None) -> bool:
         for rule in rules:
             matches.extend(egraph.match(rule))
         for node1, node2 in matches:
-            logger.info(f"By Rule: {node1.name} <-> {node2.name}")
-            egraph.merge(node1.id, node2.id)
+            if graph_index_of(node1, gs) != graph_index_of(node2, gs):
+                logger.info(f"By Rule: {node1.name} <-> {node2.name}")
+                egraph.merge(node1.id, node2.id)
         egraph.rebuild()
         # candidates = find_matches(egraph, bad_id, gs, i, atol, rtol)
         candidates = find_matches(egraph, bad_id, gs, i)
@@ -121,13 +122,6 @@ def find_matches(egraph: EGraph, bad_id: set, gs, iteration: int):
                 if graph_index_of(a_node, gs) != graph_index_of(b_node, gs):
                     logging.info(f"{a_node.name} <-> {b_node.name}")
                     candidates.append((a_node, b_node))
-                # case Relation.Reshape:
-                #     if graph_index_of(a_node, gs) != graph_index_of(b_node, gs):
-                #         matched = True
-                #         no_match_count = 0
-                #         logging.info(f"{a_node.name} <-R-> {b_node.name}")
-                #         candidates.append((reshape_node, b_node))
-                # # # create reshape node
                 # reshape_node = Node(
                 #     name=f"reshape_for_{a_node.name}",
                 #     op="torch.reshape",
@@ -139,6 +133,8 @@ def find_matches(egraph: EGraph, bad_id: set, gs, iteration: int):
                 # egraph.add(reshape_node)
             case Relation.UnRelated:
                 pass
+            case _ as relation:
+                raise ValueError(f"Unexpected relation: {relation}")
     return candidates
 
 

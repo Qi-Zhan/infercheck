@@ -1,31 +1,26 @@
-import os
 import hashlib
 import re
+import concurrent.futures
+import json
+import logging
 from openai import OpenAI
 from pathlib import Path
 
 from typing import Any, Dict, List, Optional, Tuple, Set
-import json
-import logging
+
+from config import (
+    resolve_llm_api_key,
+    resolve_llm_base_url,
+    resolve_llm_cache_path,
+    resolve_llm_model_path,
+)
 
 logger = logging.getLogger(__name__)
 
 
 class LLMCache:
     def __init__(self, path: str | Path | None = None):
-        if path is None:
-            env_path = os.environ.get("INFERCHECK_LLM_CACHE")
-            if env_path and env_path.lower() in {"disabled", "none"}:
-                self.path: Optional[Path] = None
-            else:
-                default_path = Path.home() / ".cache" / "infercheck" / "llm_cache.json"
-                self.path = Path(env_path).expanduser() if env_path else default_path
-        else:
-            if isinstance(path, str) and path.lower() in {"disabled", "none"}:
-                self.path = None
-            else:
-                candidate = Path(path).expanduser()
-                self.path = candidate if candidate.name else None
+        self.path = resolve_llm_cache_path(path)
 
         self._entries: Dict[str, Any] = {}
         if self.path and self.path.exists():
@@ -65,12 +60,10 @@ class LLMService:
         api_base: Optional[str] = None,
         cache_path: str | Path | None = None,
     ) -> None:
-        api_key = api_key or os.environ.get("key")
-        resolved_base = (
-            api_base or os.environ.get("base_url") or "https://api.deepseek.com"
-        )
-        self.client = OpenAI(api_key=api_key, base_url=resolved_base.rstrip("/"))
-        self.model = model or "./Qwen2.5-32B-Instruct/"
+        api_key = resolve_llm_api_key(api_key)
+        resolved_base = resolve_llm_base_url(api_base)
+        self.client = OpenAI(api_key=api_key, base_url=resolved_base)
+        self.model = resolve_llm_model_path(model)
         self.cache = LLMCache(cache_path)
 
     def complete_json(
@@ -266,25 +259,17 @@ def match_layer_name_pairs(
             return raw
         return []
 
-    bucket_order = sorted(
-        set(left_buckets.keys()) & set(right_buckets.keys()), key=layer_sort_key
-    )
-    matched_pairs: List[Tuple[List[str], List[str]]] = []
-    used_left: Set[str] = set()
-    used_right: Set[str] = set()
-
-    for bucket in bucket_order:
-        left_available = [
-            name for name in left_buckets[bucket] if name not in used_left
-        ]
-        right_available = [
-            name for name in right_buckets[bucket] if name not in used_right
-        ]
-        if not left_available or not right_available:
-            continue
-        left_available_set = set(left_available)
-        right_available_set = set(right_available)
-        matches = matcher.match(bucket_label(bucket), left_available, right_available)
+    def _match_bucket(
+        label: str,
+        left_names: List[str],
+        right_names: List[str],
+    ) -> List[Tuple[List[str], List[str]]]:
+        left_available_set = set(left_names)
+        right_available_set = set(right_names)
+        bucket_used_left: Set[str] = set()
+        bucket_used_right: Set[str] = set()
+        bucket_matches: List[Tuple[List[str], List[str]]] = []
+        matches = matcher.match(label, left_names, right_names)
         for entry in matches:
             left_group = _normalize_group(entry.get("left"))
             right_group = _normalize_group(entry.get("right"))
@@ -294,6 +279,52 @@ def match_layer_name_pairs(
                 name not in right_available_set for name in right_group
             ):
                 continue
+            if any(name in bucket_used_left for name in left_group) or any(
+                name in bucket_used_right for name in right_group
+            ):
+                continue
+            bucket_used_left.update(left_group)
+            bucket_used_right.update(right_group)
+            bucket_matches.append((left_group, right_group))
+        return bucket_matches
+
+    bucket_order = sorted(
+        set(left_buckets.keys()) & set(right_buckets.keys()), key=layer_sort_key
+    )
+    bucket_jobs: List[Tuple[str, str, List[str], List[str]]] = []
+    for bucket in bucket_order:
+        left_available = left_buckets.get(bucket, [])
+        right_available = right_buckets.get(bucket, [])
+        if not left_available or not right_available:
+            continue
+        bucket_jobs.append(
+            (bucket, bucket_label(bucket), left_available, right_available)
+        )
+
+    if not bucket_jobs:
+        return []
+
+    raw_results: Dict[int, List[Tuple[List[str], List[str]]]] = {}
+    if len(bucket_jobs) == 1:
+        _, label, left_names, right_names = bucket_jobs[0]
+        raw_results[0] = _match_bucket(label, left_names, right_names)
+    else:
+        max_workers = min(10, len(bucket_jobs)) or 1
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
+            future_to_index: Dict[concurrent.futures.Future, int] = {}
+            for idx, (_, label, left_names, right_names) in enumerate(bucket_jobs):
+                future = executor.submit(_match_bucket, label, left_names, right_names)
+                future_to_index[future] = idx
+            for future in concurrent.futures.as_completed(future_to_index):
+                idx = future_to_index[future]
+                bucket_name = bucket_jobs[idx][0]
+                raw_results[idx] = future.result()
+
+    matched_pairs: List[Tuple[List[str], List[str]]] = []
+    used_left: Set[str] = set()
+    used_right: Set[str] = set()
+    for idx in range(len(bucket_jobs)):
+        for left_group, right_group in raw_results.get(idx, []):
             if any(name in used_left for name in left_group) or any(
                 name in used_right for name in right_group
             ):
@@ -309,4 +340,6 @@ def parse_layer(name: str) -> Optional[int]:
     m = re.search(r"modules_(\d+)_modules", name)
     if m is None:
         m = re.search(r"layers\.(\d+)\.", name)
+    if m is None:
+        m = re.search(r"\.(\d+)\.", name)
     return int(m.group(1)) if m else None

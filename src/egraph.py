@@ -61,6 +61,7 @@ class EGraph:
         return root
 
     def match(self, rule) -> list:
+        # TODO: correct match
         l = []
         for eclass1, eclass2 in combinations(set(self.uf.parent), 2):
             node1, node2 = self.G.id2node[eclass1], self.G.id2node[eclass2]
@@ -128,6 +129,8 @@ class EGraph:
         left_lookup = {n.name: n for n in left_graph.inputs}
         right_lookup = {n.name: n for n in right_graph.inputs}
 
+        left_remains = set(left_lookup.keys())
+        right_remains = set(right_lookup.keys())
         for relation in input_relations:
             kind = relation.kind
             if not all(name in left_lookup for name in relation.left):
@@ -136,6 +139,8 @@ class EGraph:
                 continue
             left_nodes = [left_lookup[name] for name in relation.left]
             right_nodes = [right_lookup[name] for name in relation.right]
+            left_remains.difference_update(relation.left)
+            right_remains.difference_update(relation.right)
             match kind:
                 case Relation.Equal:
                     self.merge(left_nodes[0].id, right_nodes[0].id)
@@ -152,7 +157,7 @@ class EGraph:
                         relation_info=relation.info,
                     )
                 case Relation.Transpose:
-                    assert self.transpose_case(right_nodes[0], left_nodes[0])
+                    assert self.transpose_case(left_nodes[0], right_nodes[0])
                 case Relation.Padding:
                     assert self.padding_nodes(left_nodes[0], right_nodes[0])
                 case Relation.Merge:
@@ -173,6 +178,10 @@ class EGraph:
                     raise NotImplementedError(
                         f"Relation kind {kind} is not supported in egraph merging."
                     )
+        if len(left_remains) != 0 or len(right_remains) != 0:
+            logger.warning(
+                f"Some input relations could not be applied. Left remains: {left_remains}, Right remains: {right_remains}"
+            )
 
     def transpose_case(self, f_node: Node, g_node: Node) -> bool:
         """Handle the case where one parameter is transposed compared to the other.

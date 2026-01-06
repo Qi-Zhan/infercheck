@@ -46,7 +46,6 @@ def infer_and_dump_relations(
     llm_client: Optional["LLMService"] = None,
     llm_cache_path: str | Path | None = None,
 ) -> None:
-    setup_logging()
     output = Path(output_path)
     logger.info("Converting graphs: %s vs %s", f_path, g_path)
     left_graph = Converter.convert(f_path)
@@ -61,8 +60,11 @@ def infer_and_dump_relations(
     relations = infer_special_relations(l_inputs, r_inputs)
     resolved_llm_client = llm_client or build_default_llm_service(llm_cache_path)
 
-    f_dict = torch.load(f_dict) if f_dict else None
-    g_dict = torch.load(g_dict) if g_dict else None
+    f_dict = torch.load(f_dict)
+    g_dict = torch.load(g_dict)
+    # to cuda
+    f_dict = {k: v.to(device="cuda") for k, v in f_dict.items()}
+    g_dict = {k: v.to(device="cuda") for k, v in g_dict.items()}
     state_lookup_a, missing_inputs_a = _build_state_lookup(
         f_dict,
         set(l_inputs),
@@ -146,7 +148,10 @@ def infer_relations(
         right_name = prelation.right[0]
         left_tensor = dict_a[left_name]
         right_tensor = dict_b[right_name]
-        relation_kind = try_relate(left_tensor, right_tensor, is_input=True)
+        # atol/rtol is more strict here since we are comparing actual tensors
+        relation_kind = try_relate(
+            left_tensor, right_tensor, atol=1e-5, rtol=1e-5, is_input=True
+        )
         if relation_kind != Relation.UnRelated:
             relation_info: Dict[str, Any] = {}
             if relation_kind == Relation.HF2VLLM:
@@ -184,7 +189,7 @@ def infer_relations(
     else:
         # TODO: handle remaining inputs with more synthetic rules
         raise NotImplementedError(
-            f"Remaining unmatched inputs: {l_inputs} vs {r_inputs}"
+            f"Remaining unmatched inputs: \n{l_inputs}\n vs \n{r_inputs}"
         )
 
 
@@ -366,11 +371,11 @@ if __name__ == "__main__":
     parser.add_argument("output", help="Destination JSON file for inferred relations")
     args = parser.parse_args()
 
+    setup_logging()
     infer_and_dump_relations(
         args.f_path,
         args.g_path,
         args.f_state,
         args.g_state,
         args.output,
-        llm_cache_path="~/.cache/infercheck/llm_cache.json",
     )

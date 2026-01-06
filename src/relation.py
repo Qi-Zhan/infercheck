@@ -42,6 +42,71 @@ def _iter_head_candidates(hidden_dim: int, preferred: int | None = None) -> list
     return candidates
 
 
+def _is_simple_matrix_transpose(
+    tensor_a: torch.Tensor,
+    tensor_b: torch.Tensor,
+    *,
+    atol: float,
+    rtol: float,
+) -> bool:
+    """Check whether swapping the last two dims of tensor_a matches tensor_b."""
+    if tensor_a.ndim < 2 or tensor_b.ndim < 2:
+        return False
+    if tensor_a.shape[:-2] != tensor_b.shape[:-2]:
+        return False
+    if tensor_a.shape[-2] != tensor_b.shape[-1] or tensor_a.shape[-1] != tensor_b.shape[-2]:
+        return False
+    return torch.allclose(
+        tensor_a.transpose(-2, -1),
+        tensor_b,
+        atol=atol,
+        rtol=rtol,
+    )
+
+
+def _is_padding_relation(
+    tensor_a: torch.Tensor,
+    tensor_b: torch.Tensor,
+    *,
+    atol: float,
+    rtol: float,
+) -> bool:
+    """Check whether one tensor equals the other plus zero padding along one dim."""
+    if tensor_a.ndim == 0 or tensor_b.ndim == 0:
+        return False
+    if tensor_a.ndim != tensor_b.ndim:
+        return False
+    dims = tensor_a.ndim
+    sa = tensor_a.shape
+    sb = tensor_b.shape
+    diff_dims = [i for i in range(dims) if sa[i] != sb[i]]
+    if len(diff_dims) != 1:
+        return False
+    dim = diff_dims[0]
+    # ensure all other dims match exactly
+    if any(sa[i] != sb[i] for i in range(dims) if i != dim):
+        return False
+    # determine which tensor is padded (the larger one along the differing dim)
+    if sa[dim] == sb[dim]:
+        return False
+    if sa[dim] < sb[dim]:
+        smaller, larger = tensor_a, tensor_b
+    else:
+        smaller, larger = tensor_b, tensor_a
+    smaller_len = smaller.shape[dim]
+    larger_len = larger.shape[dim]
+    pad = larger_len - smaller_len
+    if pad <= 0:
+        return False
+    prefix = larger.narrow(dim, 0, smaller_len)
+    if not torch.allclose(prefix, smaller, atol=atol, rtol=rtol):
+        return False
+    padding_slice = larger.narrow(dim, smaller_len, pad)
+    if not torch.allclose(padding_slice, torch.zeros_like(padding_slice), atol=atol, rtol=rtol):
+        return False
+    return True
+
+
 def is_hf2vllm(
     tensor_a: torch.Tensor,
     tensor_b: torch.Tensor,
@@ -105,7 +170,7 @@ def is_vllm2hf(
     )
 
 
-def try_relate(a, b, atol=1e-1, rtol=1e-1, is_input=False) -> Relation:
+def try_relate(a, b, atol=1e-2, rtol=1e-2, is_input=False) -> Relation:
     """Deep equality that understands tensors, placeholders, scalars and simple containers.
 
     Treats shapes that differ only by leading singleton dims as equivalent (e.g. [1,4,5] ~= [4,5]).
@@ -121,18 +186,24 @@ def try_relate(a, b, atol=1e-1, rtol=1e-1, is_input=False) -> Relation:
         b = b.float()
         sa = tuple(a.shape)
         sb = tuple(b.shape)
-        if sa == sb:
+        same_shape = sa == sb
+        if same_shape:
             if torch.allclose(a, b, atol=atol, rtol=rtol):
                 return Relation.Equal
             if is_hf2vllm(a, b, atol=atol, rtol=rtol) is not None:
                 return Relation.HF2VLLM
             if is_vllm2hf(a, b, atol=atol, rtol=rtol) is not None:
                 return Relation.VLLM2HF
+        if _is_simple_matrix_transpose(a, b, atol=atol, rtol=rtol):
+            return Relation.Transpose
+        if is_input and _is_padding_relation(a, b, atol=atol, rtol=rtol):
+            return Relation.Padding
+        if same_shape:
             return Relation.UnRelated
         if a.numel() == b.numel():
             a = a.reshape_as(b)
             if torch.allclose(a, b, atol=atol, rtol=rtol):
-                # TODO: distinguish reshape and transpose
+                # TODO: distinguish reshape and equal
                 return Relation.Equal
                 return Relation.Reshape
             else:
