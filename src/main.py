@@ -21,6 +21,8 @@ setup_logging()
 
 logger = logging.getLogger(__name__)
 
+# TODO: fix these hacks
+torch.empty = torch.zeros
 
 EXEC_GLOBALS = {
     "torch": torch,

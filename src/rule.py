@@ -196,17 +196,16 @@ def build_pattern(node, uf: UnionFind, root_map: dict[int, str]) -> Pattern:
         nid = uf.find(node.id)
         if nid in root_map:
             return AtomPattern(name=root_map[nid])
-        else:
-            # TODO: fix this
-            if isinstance(node.type, SymbolType):
-                return WildcardPattern()
-            assert node.op != "input"
-            args_pattern = [build_pattern(arg, uf, root_map) for arg in node.args]
-            kwargs_patterns = {
-                key: build_pattern(value, uf, root_map)
-                for key, value in node.kwargs.items()
-            }
-            return OpPattern(op=node.op, args=args_pattern, kwargs=kwargs_patterns)
+        if isinstance(node.type, SymbolType):
+            name = root_map.setdefault(nid, f"sym_{nid}")
+            return AtomPattern(name=name)
+        assert node.op != "input"
+        args_pattern = [build_pattern(arg, uf, root_map) for arg in node.args]
+        kwargs_patterns = {
+            key: build_pattern(value, uf, root_map)
+            for key, value in node.kwargs.items()
+        }
+        return OpPattern(op=node.op, args=args_pattern, kwargs=kwargs_patterns)
     else:
         # we do not care about strings such as "transformer.h.0.attn.attn"
         if isinstance(node, str):
