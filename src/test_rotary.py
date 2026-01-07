@@ -188,16 +188,16 @@ def test_rotary_vllm(
 if __name__ == "__main__":
     TOKENS = 10
     l_self_modules_model_modules_language_model_modules_rotary_emb_buffers_inv_freq_ = (
-        make_rotary_inv_cache(torch.Size([16 * 2]), torch.float32)
+        make_rotary_inv_cache(torch.Size([16 * 2]), torch.bfloat16)
     )
     query_states_1: "bf16[1, s70, 64, 64]" = torch.randn(
-        1, TOKENS, 64, 64, dtype=torch.float32, device=DEVICE
+        1, TOKENS, 64, 64, dtype=torch.bfloat16, device=DEVICE
     )
-    l_kwargs_position_ids_: "i64[1, s2]" = torch.arange(
-        TOKENS, device=DEVICE
-    ).unsqueeze(0)
+    l_kwargs_position_ids_ = torch.randint(
+        0, 16384, (1, TOKENS), device=DEVICE, dtype=torch.int64
+    )
     l_self_modules_layers_modules_0_modules_self_attn_modules_rotary_emb_buffers_cos_sin_cache_ = make_rotary_cos_sin_cache(
-        torch.Size([16384, 32]), torch.float32, device=DEVICE
+        torch.Size([16384, 32]), torch.bfloat16, device=DEVICE
     )
     a: "bf16[1, 64, s70, 64]" = test_rotary_transformers(
         l_self_modules_model_modules_language_model_modules_rotary_emb_buffers_inv_freq_,
