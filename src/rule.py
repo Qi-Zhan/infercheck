@@ -9,7 +9,7 @@ from extract import extract, ExtractedNode
 
 @dataclass
 class Pattern:
-    def match(self, node, binding, uf):
+    def match(self, node, binding, egraph: EGraph):
         raise NotImplementedError("Subclasses should implement this method.")
 
 
@@ -17,10 +17,10 @@ class Pattern:
 class AtomPattern(Pattern):
     name: str
 
-    def match(self, node: Node, binding: dict, uf: UnionFind):
+    def match(self, node: Node, binding: dict, egraph: EGraph):
         if not isinstance(node, Node):
             return False
-        nid = uf.find(node.id)
+        nid = egraph.find(node.id)
         if self.name in binding:
             return nid == binding[self.name]
         else:
@@ -49,7 +49,7 @@ class AtomPattern(Pattern):
 class ConstPattern(Pattern):
     value: Any
 
-    def match(self, node, binding: dict, uf: UnionFind):
+    def match(self, node, binding: dict, egraph: EGraph):
         # assuming constants are stored in kwargs with key 'value'
         return self.value == node
 
@@ -65,7 +65,7 @@ class ConstPattern(Pattern):
 
 @dataclass
 class WildcardPattern(Pattern):
-    def match(self, node, binding: dict, uf: UnionFind):
+    def match(self, node, binding: dict, egraph: EGraph):
         return True
 
     def eq(self, other, mapping: dict[str, str]):
@@ -84,30 +84,46 @@ class OpPattern(Pattern):
     args: list[Pattern]
     kwargs: dict[str, Pattern] = None
 
-    def match(self, node: Node, binding: dict, uf: UnionFind):
-        def _match(pattern: list | Pattern, node, binding, uf):
+    def match(self, node: Node, binding: dict, egraph: EGraph):
+
+        def _match(pattern: list | Pattern, candidate, local_binding) -> bool:
             if isinstance(pattern, (list, tuple)):
-                if not isinstance(node, (list, tuple)) or len(node) != len(pattern):
+                if not isinstance(candidate, (list, tuple)) or len(candidate) != len(
+                    pattern
+                ):
                     return False
-                for p, n in zip(pattern, node):
-                    if not _match(p, n, binding, uf):
+                for p_item, c_item in zip(pattern, candidate):
+                    if not _match(p_item, c_item, local_binding):
                         return False
-            elif isinstance(pattern, Pattern):
-                if not pattern.match(node, binding, uf):
-                    return False
-            return True
+                return True
+            if isinstance(pattern, Pattern):
+                return pattern.match(candidate, local_binding, egraph)
+            return pattern == candidate
 
         if not isinstance(node, Node):
             return False
-        if node.op != self.op:
-            return False
-        if not _match(self.args, node.args, binding, uf):
-            return False
-        if self.kwargs:
-            for key, value in self.kwargs.items():
-                if key not in node.kwargs or node.kwargs[key] != value:
-                    return False
-        return True
+
+        candidates = egraph.nodes_in_eclass(node.id)
+        for candidate in candidates:
+            if candidate.op != self.op:
+                continue
+            candidate_binding = binding.copy()
+            if not _match(self.args, candidate.args, candidate_binding):
+                continue
+            kwargs_patterns = self.kwargs or {}
+            kwargs_match = True
+            for key, pattern_value in kwargs_patterns.items():
+                if key not in candidate.kwargs or not _match(
+                    pattern_value, candidate.kwargs[key], candidate_binding
+                ):
+                    kwargs_match = False
+                    break
+            if not kwargs_match:
+                continue
+            binding.clear()
+            binding.update(candidate_binding)
+            return True
+        return False
 
     def __repr__(self):
         return self.__str__()
@@ -155,20 +171,43 @@ class Rule:
         # TODO: add conditions later
         self.conditions = []
 
-    def match(self, f: Node, g: Node, uf: UnionFind):
-        # check if we can prove that f matches lhs and g matches rhs
-        subst1, subst2 = {}, {}
-        if (
-            self.lhs.match(f, subst1, uf)
-            and self.rhs.match(g, subst2, uf)
-            and subst1 == subst2
-        ):
-            return True
-        subst1.clear()
-        subst2.clear()
-        if self.lhs.match(g, subst1, uf) and self.rhs.match(f, subst2, uf):
-            return subst1 == subst2
-        return False
+    def match(self, egraph: EGraph) -> list[tuple[Node, Node]]:
+        matches: list[tuple[Node, Node]] = []
+        assert isinstance(self.lhs, (OpPattern, AtomPattern))
+        assert isinstance(self.rhs, (OpPattern, AtomPattern))
+
+        # Build substitution -> nodes maps for lhs and rhs
+        lhs_nodes_by_subst: dict[frozenset, list[Node]] = {}
+        rhs_nodes_by_subst: dict[frozenset, list[Node]] = {}
+        G = egraph.G
+
+        lhs_candidates = (
+            G.op2nodes[self.lhs.op] if isinstance(self.lhs, OpPattern) else G.nodes
+        )
+
+        rhs_candidates = (
+            G.op2nodes[self.rhs.op] if isinstance(self.rhs, OpPattern) else G.nodes
+        )
+
+        for node in lhs_candidates:
+            subst: dict = {}
+            if self.lhs.match(node, subst, egraph):
+                key = frozenset(subst.items())
+                lhs_nodes_by_subst.setdefault(key, []).append(node)
+
+        for node in rhs_candidates:
+            subst: dict = {}
+            if self.rhs.match(node, subst, egraph):
+                key = frozenset(subst.items())
+                rhs_nodes_by_subst.setdefault(key, []).append(node)
+
+        # For any substitution present on both sides, emit all node pairs
+        common_substs = set(lhs_nodes_by_subst.keys()) & set(rhs_nodes_by_subst.keys())
+        for key in common_substs:
+            for ln in lhs_nodes_by_subst[key]:
+                for rn in rhs_nodes_by_subst[key]:
+                    matches.append((ln, rn))
+        return matches
 
     def __str__(self):
         return f"{self.lhs} <-> {self.rhs}"

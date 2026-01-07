@@ -48,12 +48,16 @@ class Graph:
         self.outputs = None
         self.nodes: list[Node] = []
         self.id2node: dict[int, Node] = {}
+        self.op2nodes: dict[str, list[Node]] = {}
 
     def add_node(self, node: Node):
         self.nodes.append(node)
         self.id2node[node.id] = node
         if node.op == "input":
             self.inputs.append(node)
+        if node.op not in self.op2nodes:
+            self.op2nodes[node.op] = []
+        self.op2nodes[node.op].append(node)
 
     def print_graph(self):
         for node in self.nodes:
@@ -73,4 +77,9 @@ class Graph:
             + other.nodes[len(other.inputs) :]
         )
         graph.id2node = self.id2node | other.id2node
+        graph.op2nodes = self.op2nodes.copy()
+        for op, nodes in other.op2nodes.items():
+            if op not in graph.op2nodes:
+                graph.op2nodes[op] = []
+            graph.op2nodes[op].extend(nodes)
         return graph

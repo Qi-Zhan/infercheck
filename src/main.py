@@ -61,7 +61,7 @@ def compare(f_path: str, g_path: str, relations_path: str | None) -> bool:
         # rewrite by rules
         matches = []
         for rule in rules:
-            matches.extend(egraph.match(rule))
+            matches.extend(rule.match(egraph))
         for node1, node2 in matches:
             if graph_index_of(node1, gs) != graph_index_of(node2, gs):
                 logger.info(f"By Rule: {node1.name} <-> {node2.name}")

@@ -60,14 +60,11 @@ class EGraph:
         self.worklist.append(root)
         return root
 
-    def match(self, rule) -> list:
-        # TODO: correct match
-        l = []
-        for eclass1, eclass2 in combinations(set(self.uf.parent), 2):
-            node1, node2 = self.G.id2node[eclass1], self.G.id2node[eclass2]
-            if rule.match(node1, node2, self.uf):
-                l.append((node1, node2))
-        return l
+    def nodes_in_eclass(self, eclass_id: int) -> list[Node]:
+        """Return all concrete nodes that belong to the given eclass."""
+        root = self.find(eclass_id)
+        members = self.uf.comp[root]
+        return [self.G.id2node[nid] for nid in members]
 
     def find(self, eclass):
         return self.uf.find(eclass)
