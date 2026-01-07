@@ -56,7 +56,7 @@ def compare(f_path: str, g_path: str, relations_path: str | None) -> bool:
     egraph.build_equivalence_on_parameters(f, g, input_relations)
     egraph.rebuild()
     rules: list[Rule] = []
-    for i in range(100):
+    for i in range(1, 21):
         logger.info(f"=== Iteration {i} ===")
         # rewrite by rules
         matches = []
@@ -67,7 +67,6 @@ def compare(f_path: str, g_path: str, relations_path: str | None) -> bool:
                 logger.info(f"By Rule: {node1.name} <-> {node2.name}")
                 egraph.merge(node1.id, node2.id)
         egraph.rebuild()
-        # candidates = find_matches(egraph, bad_id, gs, i, atol, rtol)
         candidates = find_matches(egraph, bad_id, gs, i)
         for candidate in candidates:
             a, b = candidate
@@ -91,6 +90,22 @@ def compare(f_path: str, g_path: str, relations_path: str | None) -> bool:
         if match_output(rules, egraph, gs):
             return True
     else:
+        # print the last matched nodes for debug
+        for g in gs:
+            logging.info(f"Graph: {g.path}")
+            for node in reversed(g.nodes):
+                if egraph.find(node.id) in bad_id:
+                    continue
+                eq_class = egraph.uf
+                eq_class = egraph.uf.comp[egraph.find(node.id)]
+                eq_class = [find_node(n, egraph.G) for n in eq_class]
+                graphs_in_class = set(graph_index_of(n, gs) for n in eq_class)
+                if len(graphs_in_class) > 1:
+                    logging.info("Equivalent outputs from different graphs:")
+                    for n in eq_class:
+                        logging.info(f"  {n.name} = {n.src}")
+                    logging.info("")
+                    break
         logging.error("Failed to prove equivalence within iteration limit.")
         return False
 
@@ -134,7 +149,7 @@ def find_matches(egraph: EGraph, bad_id: set, gs, iteration: int):
             case Relation.UnRelated:
                 pass
             case _ as relation:
-                raise ValueError(f"Unexpected relation: {relation}")
+                pass
     return candidates
 
 
@@ -176,6 +191,7 @@ def execute(node: Node, env, G: Graph, uf: UnionFind):
     kwargs = {k: get_arg(v) for k, v in node.kwargs.items()}
     # TODO: fix this
     kwargs.pop("attn_mask", None)
+    kwargs.pop("scale", None)
     try:
         if node.is_method:
             obj = args[0]

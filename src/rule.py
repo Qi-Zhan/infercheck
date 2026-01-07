@@ -206,7 +206,8 @@ class Rule:
         for key in common_substs:
             for ln in lhs_nodes_by_subst[key]:
                 for rn in rhs_nodes_by_subst[key]:
-                    matches.append((ln, rn))
+                    if egraph.find(ln.id) != egraph.find(rn.id):
+                        matches.append((ln, rn))
         return matches
 
     def __str__(self):
