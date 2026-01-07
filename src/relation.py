@@ -54,7 +54,10 @@ def _is_simple_matrix_transpose(
         return False
     if tensor_a.shape[:-2] != tensor_b.shape[:-2]:
         return False
-    if tensor_a.shape[-2] != tensor_b.shape[-1] or tensor_a.shape[-1] != tensor_b.shape[-2]:
+    if (
+        tensor_a.shape[-2] != tensor_b.shape[-1]
+        or tensor_a.shape[-1] != tensor_b.shape[-2]
+    ):
         return False
     return torch.allclose(
         tensor_a.transpose(-2, -1),
@@ -102,7 +105,9 @@ def _is_padding_relation(
     if not torch.allclose(prefix, smaller, atol=atol, rtol=rtol):
         return False
     padding_slice = larger.narrow(dim, smaller_len, pad)
-    if not torch.allclose(padding_slice, torch.zeros_like(padding_slice), atol=atol, rtol=rtol):
+    if not torch.allclose(
+        padding_slice, torch.zeros_like(padding_slice), atol=atol, rtol=rtol
+    ):
         return False
     return True
 
@@ -184,6 +189,13 @@ def try_relate(a, b, atol=1e-2, rtol=1e-2, is_input=False) -> Relation:
     if isinstance(a, torch.Tensor) and isinstance(b, torch.Tensor):
         a = a.float()
         b = b.float()
+        # quick check first element
+        # TODO: we assume all possible relations preserve first element?
+        # a_fisrt_element = a.view(-1)[0].item()
+        # b_first_element = b.view(-1)[0].item()
+        # if abs(b_first_element - a_fisrt_element) > atol + rtol * abs(b_first_element):
+        #     return Relation.UnRelated
+
         sa = tuple(a.shape)
         sb = tuple(b.shape)
         same_shape = sa == sb
