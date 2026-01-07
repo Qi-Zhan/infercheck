@@ -32,53 +32,38 @@ def naive_attention(
 
 
 def make_rotary_inv_cache(shape, dtype, device=DEVICE):
-    if len(shape) != 1:
-        return torch.zeros(shape, device=device, dtype=dtype)
+    assert len(shape) >= 1, "Rotary inv cache must be at least 1D"
     dim = shape[0]
-    if dim <= 0:
-        return torch.zeros(shape, device=device, dtype=dtype)
+    assert dim > 0, "Rotary inv cache dimension must be positive"
     base = 10000.0
     idx = torch.arange(0, dim, 2, device=device, dtype=torch.float32)
     inv = base ** (idx / dim)
     inv_freq = 1.0 / inv
-    if dim % 2 == 0:
-        out = inv_freq
-    else:
-        out = torch.cat(
-            [inv_freq, torch.zeros(1, device=device, dtype=torch.float32)], dim=0
-        )
-    return out.to(dtype=dtype)
+    assert dim % 2 == 0
+    return inv_freq.to(dtype=dtype)
 
 
 def make_rotary_cos_sin_cache(shape, dtype, device=DEVICE):
-    if len(shape) != 2:
-        return torch.zeros(shape, device=device, dtype=dtype)
+    assert len(shape) == 2, "Rotary cos/sin cache must be 2D"
     seq_len, dim2 = shape
-    if dim2 <= 0 or seq_len <= 0:
-        return torch.zeros(shape, device=device, dtype=dtype)
-    half = dim2 // 2
-    inv = make_rotary_inv_cache((half,), torch.float32, device=device)
+    inv = make_rotary_inv_cache((dim2,), torch.float32, device=device)
     positions = torch.arange(seq_len, device=device, dtype=torch.float32)
     angles = torch.outer(positions, inv)
     cos = torch.cos(angles)
     sin = torch.sin(angles)
     cache = torch.cat([cos, sin], dim=-1)
-    if cache.shape[1] != dim2:
-        if cache.shape[1] < dim2:
-            pad = dim2 - cache.shape[1]
-            cache = torch.nn.functional.pad(cache, (0, pad))
-        else:
-            cache = cache[:, :dim2]
     return cache.to(dtype=dtype)
 
 
 def special_input_value(name: str, dtype_obj):
-    shape = getattr(dtype_obj, "shape", None)
+    shape = dtype_obj.shape
     dtype = getattr(dtype_obj, "dtype", torch.float32)
     if shape is None:
         return None
     lname = name.lower()
     if "inv_cache" in lname or ("inv" in lname and "cache" in lname):
+        shape = dtype_obj.shape
+        shape[0] *= 2
         return make_rotary_inv_cache(shape, dtype)
     if (
         "sin_cos_cache" in lname
