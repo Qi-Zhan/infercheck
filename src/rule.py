@@ -3,8 +3,7 @@ from dtype import SymbolType
 from dataclasses import dataclass
 from typing import Any
 from egraph import EGraph
-from uf import UnionFind
-from extract import extract, ExtractedNode
+from extract import extract
 
 
 @dataclass
@@ -171,6 +170,21 @@ class Rule:
         # TODO: add conditions later
         self.conditions = []
 
+    def match_nodes(self, node1: Node, node2: Node, egraph: EGraph) -> bool:
+
+        def _match_nodes(self, node1: Node, node2: Node, egraph: EGraph) -> bool:
+            subst1: dict = {}
+            subst2: dict = {}
+            if not self.lhs.match(node1, subst1, egraph):
+                return False
+            if not self.rhs.match(node2, subst2, egraph):
+                return False
+            return subst1 == subst2
+
+        return _match_nodes(self, node1, node2, egraph) or _match_nodes(
+            self, node2, node1, egraph
+        )
+
     def match(self, egraph: EGraph) -> list[tuple[Node, Node]]:
         matches: list[tuple[Node, Node]] = []
         assert isinstance(self.lhs, (OpPattern, AtomPattern))
@@ -220,32 +234,43 @@ class Rule:
         return self.lhs.eq(other.lhs, mapping) and self.rhs.eq(other.rhs, mapping)
 
 
-def build_pattern(node, uf: UnionFind, root_map: dict[int, str]) -> Pattern:
+def build_pattern(
+    node, eg: EGraph, root_map: dict[int, str], path: set[int]
+) -> Pattern:
     if isinstance(node, (tuple, list)):
         return node.__class__(
             [
                 (
-                    build_pattern(n, uf, root_map)
-                    if isinstance(n, ExtractedNode)
+                    build_pattern(n, eg, root_map, path)
+                    if isinstance(n, Node)
                     else ConstPattern(n)
                 )
                 for n in node
             ]
         )
-    elif isinstance(node, ExtractedNode):
-        nid = uf.find(node.id)
+    elif isinstance(node, Node):
+        nid = eg.find(node.id)
         if nid in root_map:
             return AtomPattern(name=root_map[nid])
         if isinstance(node.type, SymbolType):
-            name = root_map.setdefault(nid, f"sym_{nid}")
+            name = root_map.setdefault(nid, f"sym")
             return AtomPattern(name=name)
-        assert node.op != "input"
-        args_pattern = [build_pattern(arg, uf, root_map) for arg in node.args]
-        kwargs_patterns = {
-            key: build_pattern(value, uf, root_map)
-            for key, value in node.kwargs.items()
-        }
-        return OpPattern(op=node.op, args=args_pattern, kwargs=kwargs_patterns)
+
+        for node in eg.nodes_in_eclass(nid):
+            if node.id in path:
+                if node.op == "input":
+                    breakpoint()
+                assert node.op != "input"
+                args_pattern = [
+                    build_pattern(arg, eg, root_map, path) for arg in node.args
+                ]
+                kwargs_patterns = {
+                    key: build_pattern(value, eg, root_map, path)
+                    for key, value in node.kwargs.items()
+                    if key != "attn_mask"
+                }
+                return OpPattern(op=node.op, args=args_pattern, kwargs=kwargs_patterns)
+        raise ValueError(f"{node} not found in egraph.")
     else:
         # we do not care about strings such as "transformer.h.0.attn.attn"
         if isinstance(node, str):
@@ -254,53 +279,33 @@ def build_pattern(node, uf: UnionFind, root_map: dict[int, str]) -> Pattern:
             return ConstPattern(value=node)
 
 
-def find_bases(node1, node2_ids: set[int], s: set[int], egraph: EGraph) -> bool:
-    if isinstance(node1, (tuple, list)):
-        results = []
-        for a in node1:
-            result = find_bases(a, node2_ids, s, egraph)
-            results.append(result)
-        return all(results)
-    elif isinstance(node1, ExtractedNode):
-        root = egraph.find(node1.id)
-        if root in node2_ids:
-            s.add(root)
-            return True
-        else:
-            # TODO: fix this
-            if isinstance(node1.type, SymbolType):
-                return True
-            if node1.op == "input":
-                return False
-            return find_bases(node1.args, node2_ids, s, egraph) and find_bases(
-                list(node1.kwargs.values()), node2_ids, s, egraph
-            )
-    else:
-        return True  # constant, we don't care
-
-
 def learn_from_match(node1: Node, node2: Node, egraph: EGraph) -> Rule | None:
     """Learn rules from equivalent nodes to simplify future comparisons."""
 
     assert egraph.find(node1.id) != egraph.find(node2.id)
-    node1, _, node1_ids = extract(node1, egraph)
-    node2, _, node2_ids = extract(node2, egraph)
-    # build rule from nodes1 and nodes2
-    root_set1 = set()
-    node1_ids = {egraph.find(nid) for nid in node1_ids}
-    node2_ids = {egraph.find(nid) for nid in node2_ids}
-    r1 = find_bases(node1, node2_ids, root_set1, egraph)
-    r2 = find_bases(node2, node1_ids, set(), egraph)
-    if not (r1 and r2):
+    node1_cover = extract(node1, egraph)
+    node2_cover = extract(node2, egraph)
+    if node1_cover is None or node2_cover is None:
         return None
-    assert len(root_set1) <= 26
-    root_map = {rid: chr(ord("a") + i) for i, rid in enumerate(root_set1)}
-    pattern1 = build_pattern(node1, egraph, root_map)
-    pattern2 = build_pattern(node2, egraph, root_map)
-    # TODO: fix this
-    if len(str(pattern1)) < len(str(pattern2)):
-        return Rule(pattern2, pattern1)
-    return Rule(pattern1, pattern2)
+    # node1_keys = {frozenset(n[0]) for n in node1_cover}
+    # node2_keys = {frozenset(n[0]) for n in node2_cover}
+    # common_keys = node1_keys & node2_keys
+    # if ("transpose_3" in node1.name and "getitem_3" in node2.name) or ("getitem_3" in node1.name and "transpose_3" in node2.name):
+    #     breakpoint()
+    for n1 in node1_cover:
+        for n2 in node2_cover:
+            # find common extraction
+            if n1[0] == n2[0]:
+                root_set = n1[0]
+                assert len(root_set) <= 26
+                root_map = {rid: chr(ord("a") + i) for i, rid in enumerate(root_set)}
+                pattern1 = build_pattern(node1, egraph, root_map, set(n1[1]))
+                pattern2 = build_pattern(node2, egraph, root_map, set(n2[1]))
+                # TODO: fix this
+                if len(str(pattern1)) < len(str(pattern2)):
+                    return Rule(pattern2, pattern1)
+                return Rule(pattern1, pattern2)
+    return None
 
 
 def make_linear_rule(bias: str, weight: str, matrix: str) -> Rule:
