@@ -54,60 +54,67 @@ def compare(f_path: str, g_path: str, relations_path: str | None) -> bool:
     logger.info("Loading input relations from %s", relations_path)
     input_relations = load_relations_from_json(relations_path)
     egraph.build_equivalence_on_parameters(f, g, input_relations)
-    egraph.rebuild()
+    egraph.rebuild_all()
     rules: list[Rule] = []
     for i in range(1, 21):
         logger.info(f"=== Iteration {i} ===")
-        # rewrite by rules
-        matches = []
-        for rule in rules:
-            matches.extend(rule.match(egraph))
-        for node1, node2 in matches:
-            if graph_index_of(node1, gs) != graph_index_of(node2, gs):
-                logger.info(f"By Rule: {node1.name} <-> {node2.name}")
-                egraph.merge(node1.id, node2.id)
-        egraph.rebuild()
         candidates = find_matches(egraph, bad_id, gs, i)
         for candidate in candidates:
             a, b = candidate
             # we already know they are equivalent
             if egraph.find(a.id) == egraph.find(b.id):
                 continue
+
             a_value = egraph.uf.data[egraph.find(a.id)]
             b_value = egraph.uf.data[egraph.find(b.id)]
             # oh no, they are not equivalent
             if try_relate(a_value, b_value) != Relation.Equal:
                 continue
-            if rule := learn_from_match(a, b, egraph):
-                if validate(rule):
-                    if rule not in rules:
-                        rules.append(rule)
-                        logging.info(f"Learned new rule: {rule}")
-                    egraph.merge(a.id, b.id)
+
+            # we can use rules to prove they are equivalent
+            if any(rule.match_nodes(a, b, egraph) for rule in rules):
+                egraph.merge(a.id, b.id)
+                if graph_index_of(a, gs) != graph_index_of(b, gs):
                     logging.info(f"By Rule: {a.name} <-> {b.name}")
-                    # TODO: can we rebuild outside the loop?
-                    egraph.rebuild()
+                egraph.rebuild()
+                continue
+
+            # we may learn new rules from them
+            if rule := learn_from_match(a, b, egraph):
+                is_new_rule = rule not in rules
+                if is_new_rule:
+                    if not validate(rule):
+                        # don't merge nodes if the rule is invalid
+                        continue
+                    rules.append(rule)
+                    if graph_index_of(a, gs) != graph_index_of(b, gs):
+                        logging.info(f"Learned new rule: {rule}")
+                egraph.merge(a.id, b.id)
+                if graph_index_of(a, gs) != graph_index_of(b, gs):
+                    logging.info(f"By Rule: {a.name} <-> {b.name}")
+                egraph.rebuild()
+
         if match_output(rules, egraph, gs):
             return True
-    else:
-        # print the last matched nodes for debug
-        for g in gs:
-            logging.info(f"Graph: {g.path}")
-            for node in reversed(g.nodes):
-                if egraph.find(node.id) in bad_id:
-                    continue
-                eq_class = egraph.uf
-                eq_class = egraph.uf.comp[egraph.find(node.id)]
-                eq_class = [find_node(n, egraph.G) for n in eq_class]
-                graphs_in_class = set(graph_index_of(n, gs) for n in eq_class)
-                if len(graphs_in_class) > 1:
-                    logging.info("Equivalent outputs from different graphs:")
-                    for n in eq_class:
-                        logging.info(f"  {n.name} = {n.src}")
-                    logging.info("")
-                    break
-        logging.error("Failed to prove equivalence within iteration limit.")
-        return False
+
+    # print the last matched nodes for debug
+    for g in gs:
+        logging.info(f"Graph: {g.path}")
+        for node in reversed(g.nodes):
+            if egraph.find(node.id) in bad_id:
+                continue
+            eq_class = egraph.uf
+            eq_class = egraph.uf.comp[egraph.find(node.id)]
+            eq_class = [find_node(n, egraph.G) for n in eq_class]
+            graphs_in_class = set(graph_index_of(n, gs) for n in eq_class)
+            if len(graphs_in_class) > 1:
+                logging.info("Equivalent outputs from different graphs:")
+                for n in eq_class:
+                    logging.info(f"  {n.name} = {n.src}")
+                logging.info("")
+                break
+    logging.error("Failed to prove equivalence within iteration limit.")
+    return False
 
 
 # determine which graph each node belongs to
@@ -121,7 +128,6 @@ def graph_index_of(n: Node, gs: list[Graph]) -> int:
 def find_matches(egraph: EGraph, bad_id: set, gs, iteration: int):
     """Try to establish equivalence between eclass."""
     roots = set(egraph.uf.parent)
-    candidates = []
     # TODO: we only need to consider eclasses that could possibly match
     for a, b in itertools.combinations(roots, 2):
         if a in bad_id or b in bad_id:
@@ -136,7 +142,8 @@ def find_matches(egraph: EGraph, bad_id: set, gs, iteration: int):
             case Relation.Equal | Relation.Reshape:
                 if graph_index_of(a_node, gs) != graph_index_of(b_node, gs):
                     logging.info(f"{a_node.name} <-> {b_node.name}")
-                    candidates.append((a_node, b_node))
+                yield (a_node, b_node)
+                # candidates.append((a_node, b_node))
                 # reshape_node = Node(
                 #     name=f"reshape_for_{a_node.name}",
                 #     op="torch.reshape",
@@ -150,7 +157,7 @@ def find_matches(egraph: EGraph, bad_id: set, gs, iteration: int):
                 pass
             case _ as relation:
                 pass
-    return candidates
+    # return candidates
 
 
 def execute(node: Node, env, G: Graph, uf: UnionFind):
