@@ -77,7 +77,14 @@ class EGraph:
             for eclass in todo:
                 self.repair(eclass)
 
-    def repair(self, eclass):
+    def rebuild_all(self):
+        for eclass in range(len(self.uf.parent)):
+            root = self.find(eclass)
+            if root == eclass:
+                self.repair(eclass, should_relate=False)
+        self.worklist.clear()
+
+    def repair(self, eclass, should_relate=True):
         # two things to do:
         # 1. maintain congruence closure for parents
         parents = self.parent[eclass].copy()
@@ -102,9 +109,16 @@ class EGraph:
                 self.G.id2node[p_eclass], self.uf.data, self.G, self.uf
             )
             old_data = self.uf.data[p_eclass]
-            if try_relate(new_data, old_data, atol=1e-5, rtol=1e-8) != Relation.Equal:
+            if not should_relate:
                 self.uf.data[p_eclass] = new_data
                 self.worklist.append(p_eclass)
+            else:
+                if (
+                    try_relate(new_data, old_data, atol=1e-5, rtol=1e-5)
+                    != Relation.Equal
+                ):
+                    self.uf.data[p_eclass] = new_data
+                    self.worklist.append(p_eclass)
 
     def add(self, node: Node, initialize_parent=True):
         # TODO: assume the node is unique?
@@ -348,6 +362,33 @@ class EGraph:
 
     def _check_equal(self, l1: list[Node], l2: list[Node]) -> bool:
         return set(self.find(n.id) for n in l1) == set(self.find(n.id) for n in l2)
+
+    def debug_node(self, node: Node, depth: int, level: int = 0):
+        """Print node info with indentation up to the given depth."""
+
+        def _iter_child_nodes(arg):
+            if isinstance(arg, Node):
+                yield arg
+            elif isinstance(arg, (list, tuple)):
+                for item in arg:
+                    yield from _iter_child_nodes(item)
+            elif isinstance(arg, dict):
+                for item in arg.values():
+                    yield from _iter_child_nodes(item)
+
+        indent = "  " * level
+        root_id = self.find(node.id)
+        print(f"{indent}- {node.name}: {node.id} -> {root_id}")
+
+        if depth < 0:
+            return
+
+        children = []
+        children.extend(_iter_child_nodes(node.args))
+        children.extend(_iter_child_nodes(list(node.kwargs.values())))
+
+        for child in children:
+            self.debug_node(child, depth - 1, level + 1)
 
 
 def powerset(s):
