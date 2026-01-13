@@ -39,6 +39,7 @@ class ConstantAnalyzer:
             "rotary_emb_buffers_inv_freq_" in node.name
             or "rotary_emb_buffers_cos_sin_cache_" in node.name
             or "causal_mask" in node.name
+            or "size" == node.op
         ):
             self.memo[nid] = True
             return True

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from relation import Relation, try_relate
 from typing import Any
 from egraph import EGraph
-from extract import extract
+from extract import extract, staircase_product
 
 
 @dataclass
@@ -52,6 +52,12 @@ class ConstPattern(Pattern):
     def match(self, node, binding: dict, egraph: EGraph):
         if self.value is None and node is None:
             return True
+        if isinstance(self.value, slice) and isinstance(node, slice):
+            return (
+                self.value.start == node.start
+                and self.value.stop == node.stop
+                and self.value.step == node.step
+            )
         if isinstance(node, Node) and ConstantAnalyzer.is_constant(node):
             node = egraph.uf.data[egraph.find(node.id)]
         return try_relate(self.value, node, atol=1e-5, rtol=1e-5) == Relation.Equal
@@ -98,6 +104,16 @@ class OpPattern(Pattern):
                 for p_item, c_item in zip(pattern, candidate):
                     if not _match(p_item, c_item, local_binding):
                         return False
+                return True
+            if isinstance(pattern, slice):
+                if not isinstance(candidate, slice):
+                    return False
+                if not _match(pattern.start, candidate.start, local_binding):
+                    return False
+                if not _match(pattern.stop, candidate.stop, local_binding):
+                    return False
+                if not _match(pattern.step, candidate.step, local_binding):
+                    return False
                 return True
             if isinstance(pattern, Pattern):
                 return pattern.match(candidate, local_binding, egraph)
@@ -292,24 +308,21 @@ def learn_from_match(node1: Node, node2: Node, egraph: EGraph) -> Rule | None:
     node2_cover = extract(node2, egraph)
     if node1_cover is None or node2_cover is None:
         return None
-    # node1_keys = {frozenset(n[0]) for n in node1_cover}
-    # node2_keys = {frozenset(n[0]) for n in node2_cover}
-    # common_keys = node1_keys & node2_keys
-    # if ("transpose_3" in node1.name and "getitem_3" in node2.name) or ("getitem_3" in node1.name and "transpose_3" in node2.name):
-    #     breakpoint()
-    for n1 in node1_cover:
-        for n2 in node2_cover:
-            # find common extraction
-            if n1[0] == n2[0]:
-                root_set = n1[0]
-                assert len(root_set) <= 26
-                root_map = {rid: chr(ord("a") + i) for i, rid in enumerate(root_set)}
-                pattern1 = build_pattern(node1, egraph, root_map, set(n1[1]))
-                pattern2 = build_pattern(node2, egraph, root_map, set(n2[1]))
-                # TODO: fix this
-                if len(str(pattern1)) < len(str(pattern2)):
-                    return Rule(pattern2, pattern1)
-                return Rule(pattern1, pattern2)
+    for n in staircase_product(node1_cover, node2_cover):
+        if len(n) != 2:
+            continue
+        n1, n2 = n
+        # find common extraction
+        if n1[0] == n2[0]:
+            root_set = n1[0]
+            assert len(root_set) <= 26
+            root_map = {rid: chr(ord("a") + i) for i, rid in enumerate(root_set)}
+            pattern1 = build_pattern(node1, egraph, root_map, set(n1[1]))
+            pattern2 = build_pattern(node2, egraph, root_map, set(n2[1]))
+            # TODO: fix this
+            if len(str(pattern1)) < len(str(pattern2)):
+                return Rule(pattern2, pattern1)
+            return Rule(pattern1, pattern2)
     return None
 
 

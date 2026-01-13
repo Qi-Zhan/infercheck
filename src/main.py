@@ -9,6 +9,7 @@ from validate import validate
 from config import setup_logging
 from infer_input import load_relations_from_json
 from utils import hf_to_vllm_qkv, hf_to_vllm_qkv_bias
+from constant_analysis import ConstantAnalyzer
 
 
 import torch
@@ -141,6 +142,8 @@ def find_matches(egraph: EGraph, bad_id: set, gs, iteration: int):
         a_node = egraph.G.id2node[a]
         b_node = egraph.G.id2node[b]
         if a_node.type.size() != b_node.type.size():
+            continue
+        if ConstantAnalyzer.is_constant(a_node) or ConstantAnalyzer.is_constant(b_node):
             continue
         a_value = egraph.uf.data[a]
         b_value = egraph.uf.data[b]
