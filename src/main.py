@@ -12,6 +12,7 @@ from utils import hf_to_vllm_qkv, hf_to_vllm_qkv_bias
 
 
 import torch
+import operator
 import itertools
 import logging
 import argparse
@@ -27,13 +28,13 @@ torch.empty = torch.zeros
 EXEC_GLOBALS = {
     "torch": torch,
     "device": torch.device,
-    "Add": lambda x, y: x + y,
-    "Mult": lambda x, y: x * y,
-    "Sub": lambda x, y: x - y,
-    "NotEq": lambda x, y: x != y,
-    "Neg": lambda x: -x,
-    "MatMult": lambda x, y: x @ y,
-    "Gt": lambda x, y: x > y,
+    "Add": operator.add,
+    "Mult": operator.mul,
+    "Sub": operator.sub,
+    "NotEq": operator.ne,
+    "Neg": operator.neg,
+    "MatMult": operator.matmul,
+    "Gt": operator.gt,
     "hf_to_vllm_qkv": hf_to_vllm_qkv,
     "hf_to_vllm_qkv_bias": hf_to_vllm_qkv_bias,
 }
@@ -58,6 +59,15 @@ def compare(f_path: str, g_path: str, relations_path: str | None) -> bool:
     rules: list[Rule] = []
     for i in range(1, 21):
         logger.info(f"=== Iteration {i} ===")
+        # rewrite by rules
+        matches = []
+        for rule in rules:
+            matches.extend(rule.match(egraph))
+        for node1, node2 in matches:
+            if graph_index_of(node1, gs) != graph_index_of(node2, gs):
+                logger.info(f"By Rule: {node1.name} <-> {node2.name}")
+                egraph.merge(node1.id, node2.id)
+        egraph.rebuild()
         candidates = find_matches(egraph, bad_id, gs, i)
         for candidate in candidates:
             a, b = candidate
@@ -72,27 +82,20 @@ def compare(f_path: str, g_path: str, relations_path: str | None) -> bool:
                 continue
 
             # we can use rules to prove they are equivalent
-            if any(rule.match_nodes(a, b, egraph) for rule in rules):
-                egraph.merge(a.id, b.id)
-                if graph_index_of(a, gs) != graph_index_of(b, gs):
-                    logging.info(f"By Rule: {a.name} <-> {b.name}")
-                egraph.rebuild()
-                continue
-
-            # we may learn new rules from them
-            if rule := learn_from_match(a, b, egraph):
-                is_new_rule = rule not in rules
-                if is_new_rule:
+            if not any(rule.match_nodes(a, b, egraph) for rule in rules):
+                # we may learn new rules from the match
+                if rule := learn_from_match(a, b, egraph):
+                    assert rule not in rules
                     if not validate(rule):
                         # don't merge nodes if the rule is invalid
                         continue
                     rules.append(rule)
                     if graph_index_of(a, gs) != graph_index_of(b, gs):
                         logging.info(f"Learned new rule: {rule}")
-                egraph.merge(a.id, b.id)
-                if graph_index_of(a, gs) != graph_index_of(b, gs):
-                    logging.info(f"By Rule: {a.name} <-> {b.name}")
-                egraph.rebuild()
+            egraph.merge(a.id, b.id)
+            if graph_index_of(a, gs) != graph_index_of(b, gs):
+                logging.info(f"By Rule: {a.name} <-> {b.name}")
+            egraph.rebuild()
 
         if match_output(rules, egraph, gs):
             return True
