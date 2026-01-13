@@ -93,6 +93,8 @@ def compare(f_path: str, g_path: str, relations_path: str | None) -> bool:
                     rules.append(rule)
                     if graph_index_of(a, gs) != graph_index_of(b, gs):
                         logging.info(f"Learned new rule: {rule}")
+                else:
+                    continue  # unable to learn rule, skip merging
             egraph.merge(a.id, b.id)
             if graph_index_of(a, gs) != graph_index_of(b, gs):
                 logging.info(f"By Rule: {a.name} <-> {b.name}")
