@@ -85,6 +85,7 @@ def compare(f_path: str, g_path: str, relations_path: str | None) -> bool:
             if not any(rule.match_nodes(a, b, egraph) for rule in rules):
                 # we may learn new rules from the match
                 if rule := learn_from_match(a, b, egraph):
+                    # TODO: remove this assertion after debugging
                     assert rule not in rules
                     if not validate(rule):
                         # don't merge nodes if the rule is invalid

@@ -1,6 +1,7 @@
 from graph import Node
-from dtype import SymbolType
+from constant_analysis import ConstantAnalyzer
 from dataclasses import dataclass
+from relation import Relation, try_relate
 from typing import Any
 from egraph import EGraph
 from extract import extract
@@ -49,8 +50,11 @@ class ConstPattern(Pattern):
     value: Any
 
     def match(self, node, binding: dict, egraph: EGraph):
-        # assuming constants are stored in kwargs with key 'value'
-        return self.value == node
+        if self.value is None and node is None:
+            return True
+        if isinstance(node, Node) and ConstantAnalyzer.is_constant(node):
+            node = egraph.uf.data[egraph.find(node.id)]
+        return try_relate(self.value, node, atol=1e-5, rtol=1e-5) == Relation.Equal
 
     def eq(self, other, mapping: dict[str, str]):
         return isinstance(other, ConstPattern) and self.value == other.value
@@ -81,7 +85,7 @@ class WildcardPattern(Pattern):
 class OpPattern(Pattern):
     op: str
     args: list[Pattern]
-    kwargs: dict[str, Pattern] = None
+    kwargs: dict[str, Pattern]
 
     def match(self, node: Node, binding: dict, egraph: EGraph):
 
@@ -109,9 +113,8 @@ class OpPattern(Pattern):
             candidate_binding = binding.copy()
             if not _match(self.args, candidate.args, candidate_binding):
                 continue
-            kwargs_patterns = self.kwargs or {}
             kwargs_match = True
-            for key, pattern_value in kwargs_patterns.items():
+            for key, pattern_value in self.kwargs.items():
                 if key not in candidate.kwargs or not _match(
                     pattern_value, candidate.kwargs[key], candidate_binding
                 ):
@@ -128,7 +131,12 @@ class OpPattern(Pattern):
         return self.__str__()
 
     def __str__(self):
-        return f"{self.op}({', '.join(str(arg) for arg in self.args)})"
+        args_str = ", ".join(str(arg) for arg in self.args)
+        kwargs_items = []
+        if self.kwargs:
+            kwargs_items = [f"{k}={v}" for k, v in self.kwargs.items()]
+        parts = ", ".join([p for p in (args_str, ", ".join(kwargs_items)) if p])
+        return f"{self.op}({parts})"
 
     def eq(self, other, mapping: dict[str, str] = None):
         def _eq_recursive(p1, p2, mapping):
@@ -252,14 +260,12 @@ def build_pattern(
         nid = eg.find(node.id)
         if nid in root_map:
             return AtomPattern(name=root_map[nid])
-        if isinstance(node.type, SymbolType):
-            name = root_map.setdefault(nid, f"sym")
-            return AtomPattern(name=name)
+        if ConstantAnalyzer.is_constant(node):
+            data = eg.uf.data[eg.find(node.id)]
+            return ConstPattern(value=data)
 
         for node in eg.nodes_in_eclass(nid):
             if node.id in path:
-                if node.op == "input":
-                    breakpoint()
                 assert node.op != "input"
                 args_pattern = [
                     build_pattern(arg, eg, root_map, path) for arg in node.args
@@ -267,7 +273,6 @@ def build_pattern(
                 kwargs_patterns = {
                     key: build_pattern(value, eg, root_map, path)
                     for key, value in node.kwargs.items()
-                    if key != "attn_mask"
                 }
                 return OpPattern(op=node.op, args=args_pattern, kwargs=kwargs_patterns)
         raise ValueError(f"{node} not found in egraph.")
