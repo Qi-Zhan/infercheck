@@ -78,12 +78,12 @@ class TensorType(DType):
         else:
             return torch.randn(self.shape, dtype=self.dtype, device=DEVICE) / 10
 
-    def transpose(self):
+    def transpose(self, axis0, axis1):
         if len(self.shape) != 2:
             raise ValueError("Can only transpose 2D shapes")
         return DType(
             dtype=self.dtype,
-            shape=(self.shape[1], self.shape[0]),
+            shape=(self.shape[axis1], self.shape[axis0]),
         )
 
 
@@ -137,7 +137,9 @@ def _eval_dim(expr: str, env: dict, sym_default: int) -> int:
             raise ValueError(f"Unknown symbol in dim: {name}")
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
             return -_eval(node.operand)
-        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.FloorDiv, ast.Div)):
+        if isinstance(node, ast.BinOp) and isinstance(
+            node.op, (ast.Add, ast.Sub, ast.Mult, ast.FloorDiv, ast.Div)
+        ):
             left = _eval(node.left)
             right = _eval(node.right)
             if isinstance(node.op, ast.Add):
@@ -207,7 +209,6 @@ def resolve_type(s: str, env, sym_default: int = 2) -> DType:
 
     # fallback: unknown annotation -> raise
     raise ValueError(f"Unknown type annotation: {s}")
-
 
 
 if __name__ == "__main__":

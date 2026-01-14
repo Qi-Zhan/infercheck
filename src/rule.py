@@ -1,7 +1,7 @@
 from graph import Node
 from constant_analysis import ConstantAnalyzer
 from dataclasses import dataclass
-from relation import Relation, try_relate
+from relation import try_relate, Equal
 from typing import Any
 from egraph import EGraph
 from extract import extract, staircase_product
@@ -60,7 +60,7 @@ class ConstPattern(Pattern):
             )
         if isinstance(node, Node) and ConstantAnalyzer.is_constant(node):
             node = egraph.uf.data[egraph.find(node.id)]
-        return try_relate(self.value, node, atol=1e-5, rtol=1e-5) == Relation.Equal
+        return try_relate(self.value, node, atol=1e-5, rtol=1e-5) == Equal()
 
     def eq(self, other, mapping: dict[str, str]):
         return isinstance(other, ConstPattern) and self.value == other.value

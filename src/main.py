@@ -1,7 +1,6 @@
 from graph import Graph, Node
 from convert import Converter
 from dtype import DType
-from relation import try_relate, Relation
 from egraph import EGraph
 from uf import UnionFind
 from rule import Rule, learn_from_match
@@ -10,6 +9,7 @@ from config import setup_logging
 from infer_input import load_relations_from_json
 from utils import hf_to_vllm_qkv, hf_to_vllm_qkv_bias
 from constant_analysis import ConstantAnalyzer
+import relation
 
 
 import torch
@@ -79,7 +79,7 @@ def compare(f_path: str, g_path: str, relations_path: str | None) -> bool:
             a_value = egraph.uf.data[egraph.find(a.id)]
             b_value = egraph.uf.data[egraph.find(b.id)]
             # oh no, they are not equivalent
-            if try_relate(a_value, b_value) != Relation.Equal:
+            if relation.try_relate(a_value, b_value) != relation.Equal():
                 continue
 
             # we can use rules to prove they are equivalent
@@ -147,8 +147,8 @@ def find_matches(egraph: EGraph, bad_id: set, gs, iteration: int):
             continue
         a_value = egraph.uf.data[a]
         b_value = egraph.uf.data[b]
-        match try_relate(a_value, b_value):
-            case Relation.Equal | Relation.Reshape:
+        match relation.try_relate(a_value, b_value):
+            case relation.Equal() | relation.Reshape():
                 if graph_index_of(a_node, gs) != graph_index_of(b_node, gs):
                     logging.info(f"{a_node.name} <-> {b_node.name}")
                 yield (a_node, b_node)
@@ -162,9 +162,9 @@ def find_matches(egraph: EGraph, bad_id: set, gs, iteration: int):
                 # )
                 # reshape_node.type = b_node.type
                 # egraph.add(reshape_node)
-            case Relation.UnRelated:
+            case relation.UnRelated():
                 pass
-            case _ as relation:
+            case _:
                 pass
     # return candidates
 

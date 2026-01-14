@@ -1,20 +1,62 @@
-import enum
 import math
-from typing import Any, Optional
-
 import torch
+from typing import Optional
+from dataclasses import dataclass
+from dataclasses_json import dataclass_json
+
 from utils import hf_to_vllm_qkv, hf_to_vllm_qkv_bias
 
 
-class Relation(enum.Enum):
-    Equal = 0
-    Reshape = 1
-    Transpose = 2
-    UnRelated = 3
-    HF2VLLM = 4
-    VLLM2HF = 5
-    Merge = 6
-    Padding = 7
+@dataclass_json
+@dataclass(frozen=True)
+class Relation: ...
+
+
+@dataclass_json
+@dataclass(frozen=True)
+class Equal(Relation): ...
+
+
+@dataclass_json
+@dataclass(frozen=True)
+class Reshape(Relation): ...
+
+
+@dataclass_json
+@dataclass(frozen=True)
+class Transpose(Relation):
+    axis1: int
+    axis2: int
+
+
+@dataclass_json
+@dataclass(frozen=True)
+class Merge(Relation):
+    axis: int
+
+
+@dataclass_json
+@dataclass(frozen=True)
+class Padding(Relation):
+    axis: int
+    pad_width: int
+
+
+@dataclass_json
+@dataclass(frozen=True)
+class HF2VLLM(Relation):
+    num_heads: int
+
+
+@dataclass_json
+@dataclass(frozen=True)
+class VLLM2HF(Relation):
+    num_heads: int
+
+
+@dataclass_json
+@dataclass(frozen=True)
+class UnRelated(Relation): ...
 
 
 def _divisors(value: int) -> list[int]:
@@ -67,31 +109,29 @@ def _is_simple_matrix_transpose(
     )
 
 
-def _is_padding_relation(
+def _padding_relation_info(
     tensor_a: torch.Tensor,
     tensor_b: torch.Tensor,
     *,
     atol: float,
     rtol: float,
-) -> bool:
-    """Check whether one tensor equals the other plus zero padding along one dim."""
+) -> tuple[int, int] | None:
+    """Return (axis, pad_width) if one tensor is the other plus zero padding."""
     if tensor_a.ndim == 0 or tensor_b.ndim == 0:
-        return False
+        return None
     if tensor_a.ndim != tensor_b.ndim:
-        return False
+        return None
     dims = tensor_a.ndim
     sa = tensor_a.shape
     sb = tensor_b.shape
     diff_dims = [i for i in range(dims) if sa[i] != sb[i]]
     if len(diff_dims) != 1:
-        return False
+        return None
     dim = diff_dims[0]
-    # ensure all other dims match exactly
     if any(sa[i] != sb[i] for i in range(dims) if i != dim):
-        return False
-    # determine which tensor is padded (the larger one along the differing dim)
+        return None
     if sa[dim] == sb[dim]:
-        return False
+        return None
     if sa[dim] < sb[dim]:
         smaller, larger = tensor_a, tensor_b
     else:
@@ -100,16 +140,16 @@ def _is_padding_relation(
     larger_len = larger.shape[dim]
     pad = larger_len - smaller_len
     if pad <= 0:
-        return False
+        return None
     prefix = larger.narrow(dim, 0, smaller_len)
     if not torch.allclose(prefix, smaller, atol=atol, rtol=rtol):
-        return False
+        return None
     padding_slice = larger.narrow(dim, smaller_len, pad)
     if not torch.allclose(
         padding_slice, torch.zeros_like(padding_slice), atol=atol, rtol=rtol
     ):
-        return False
-    return True
+        return None
+    return dim, pad
 
 
 def is_hf2vllm(
@@ -181,10 +221,10 @@ def try_relate(a, b, atol=1e-2, rtol=1e-2, is_input=False) -> Relation:
     Treats shapes that differ only by leading singleton dims as equivalent (e.g. [1,4,5] ~= [4,5]).
     """
     if a is None or b is None:
-        return Relation.UnRelated
+        return UnRelated()
     # exact same object
     if a is b:
-        return Relation.Equal
+        return Equal()
 
     if isinstance(a, torch.Tensor) and isinstance(b, torch.Tensor):
         a = a.float()
@@ -194,45 +234,43 @@ def try_relate(a, b, atol=1e-2, rtol=1e-2, is_input=False) -> Relation:
         # a_fisrt_element = a.view(-1)[0].item()
         # b_first_element = b.view(-1)[0].item()
         # if abs(b_first_element - a_fisrt_element) > atol + rtol * abs(b_first_element):
-        #     return Relation.UnRelated
+        #     return UnRelated()
 
         sa = tuple(a.shape)
         sb = tuple(b.shape)
         same_shape = sa == sb
         if same_shape:
             if torch.allclose(a, b, atol=atol, rtol=rtol):
-                return Relation.Equal
-            if is_hf2vllm(a, b, atol=atol, rtol=rtol) is not None:
-                return Relation.HF2VLLM
-            if is_vllm2hf(a, b, atol=atol, rtol=rtol) is not None:
-                return Relation.VLLM2HF
+                return Equal()
+            if (num_heads := is_hf2vllm(a, b, atol=atol, rtol=rtol)) is not None:
+                return HF2VLLM(num_heads=num_heads)
+            if (num_heads := is_vllm2hf(a, b, atol=atol, rtol=rtol)) is not None:
+                return VLLM2HF(num_heads=num_heads)
         if _is_simple_matrix_transpose(a, b, atol=atol, rtol=rtol):
-            return Relation.Transpose
-        if is_input and _is_padding_relation(a, b, atol=atol, rtol=rtol):
-            return Relation.Padding
+            return Transpose(axis1=-2, axis2=-1)
+        if is_input:
+            if pad_info := _padding_relation_info(a, b, atol=atol, rtol=rtol):
+                axis, pad_width = pad_info
+                return Padding(axis=axis, pad_width=pad_width)
         if same_shape:
-            return Relation.UnRelated
+            return UnRelated()
         if a.numel() == b.numel():
             a = a.reshape_as(b)
             if torch.allclose(a, b, atol=atol, rtol=rtol):
                 # TODO: distinguish reshape and equal
-                return Relation.Equal
-                return Relation.Reshape
+                return Equal()
+                return Reshape()
             else:
-                return Relation.UnRelated
+                return UnRelated()
 
     # scalar numbers
     if isinstance(a, (int, float)) and isinstance(b, (int, float)):
         # use isclose for floats
         if isinstance(a, float) or isinstance(b, float):
-            return (
-                Relation.Equal
-                if math.isclose(float(a), float(b))
-                else Relation.UnRelated
-            )
-        return Relation.Equal if a == b else Relation.UnRelated
+            return Equal() if math.isclose(float(a), float(b)) else UnRelated()
+        return Equal() if a == b else UnRelated()
     if isinstance(a, bool) or isinstance(b, bool):
-        return Relation.Equal if a == b else Relation.UnRelated
+        return Equal() if a == b else UnRelated()
     if (
         isinstance(a, (list, tuple))
         and isinstance(b, (list, tuple))
@@ -243,55 +281,5 @@ def try_relate(a, b, atol=1e-2, rtol=1e-2, is_input=False) -> Relation:
         if len(set(relations)) == 1:
             return relations[0]
         else:
-            return Relation.UnRelated
-    return Relation.UnRelated
-
-
-_RELATION_ALIAS_MAP: dict[str, Relation] = {
-    "eq": Relation.Equal,
-    "equal": Relation.Equal,
-    "merge": Relation.Merge,
-    "padding": Relation.Padding,
-    "pad": Relation.Padding,
-    "transpose": Relation.Transpose,
-    "reshape": Relation.Reshape,
-    "hf2vllm": Relation.HF2VLLM,
-    "vllm2hf": Relation.VLLM2HF,
-    "unrelated": Relation.UnRelated,
-}
-
-
-def relation_to_string(kind: Relation) -> str:
-    if not isinstance(kind, Relation):
-        raise TypeError(f"Expected Relation enum, got {type(kind)!r}")
-    for enum_member, legacy in (
-        (Relation.Equal, "eq"),
-        (Relation.Transpose, "transpose"),
-        (Relation.Merge, "merge"),
-        (Relation.Padding, "padding"),
-    ):
-        if kind is enum_member:
-            return legacy
-    return kind.name.lower()
-
-
-def relation_from_value(value: Any) -> Relation:
-    if isinstance(value, Relation):
-        return value
-    if isinstance(value, str):
-        lowered = value.strip().lower()
-        if not lowered:
-            raise ValueError("Empty relation kind string")
-        if lowered in _RELATION_ALIAS_MAP:
-            return _RELATION_ALIAS_MAP[lowered]
-        for name, member in Relation.__members__.items():
-            if name.lower() == lowered:
-                return member
-        raise ValueError(f"Unknown relation kind string: {value}")
-    if isinstance(value, (int, float)):
-        int_value = int(value)
-        try:
-            return Relation(int_value)
-        except ValueError as exc:
-            raise ValueError(f"Unknown relation kind id: {value}") from exc
-    raise TypeError(f"Unsupported relation kind value: {value!r}")
+            return UnRelated()
+    return UnRelated()

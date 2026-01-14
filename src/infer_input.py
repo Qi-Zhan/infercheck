@@ -3,32 +3,44 @@ from config import setup_logging
 from llm import LLMService, build_default_llm_service, LLMRelationResolver
 from relation import (
     try_relate,
-    Relation,
-    relation_from_value,
-    relation_to_string,
-    is_hf2vllm,
-    is_vllm2hf,
+    Equal,
+    UnRelated,
+    Padding,
+    Reshape,
+    Transpose,
+    Merge,
+    HF2VLLM,
+    VLLM2HF,
 )
 
 import json
 import logging
 import re
-from datetime import datetime, timezone
 from dataclasses import dataclass
+from dataclasses_json import dataclass_json
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple, Union
 
 import torch
 
 logger = logging.getLogger(__name__)
 
 
+@dataclass_json
 @dataclass
 class InputRelation:
-    kind: Relation
+    kind: Union[
+        Equal,
+        Reshape,
+        Transpose,
+        Merge,
+        Padding,
+        HF2VLLM,
+        VLLM2HF,
+        UnRelated,
+    ]
     left: list[str]
     right: list[str]
-    info: Dict
 
 
 @dataclass
@@ -95,8 +107,6 @@ def infer_and_dump_relations(
     dump_relations_to_json(
         relations,
         output,
-        left_source=f_path,
-        right_source=g_path,
     )
     logger.info("Wrote %d relations to %s", len(relations), output)
 
@@ -114,12 +124,7 @@ def infer_special_relations(
                 for nb in nodes_b:
                     if name in nb:
                         relations.append(
-                            InputRelation(
-                                kind=Relation.Equal,
-                                left=[na],
-                                right=[nb],
-                                info={},
-                            )
+                            InputRelation(kind=Equal(), left=[na], right=[nb])
                         )
                         removed_names.append((na, nb))
                         break
@@ -152,34 +157,12 @@ def infer_relations(
         relation_kind = try_relate(
             left_tensor, right_tensor, atol=1e-5, rtol=1e-5, is_input=True
         )
-        if relation_kind != Relation.UnRelated:
-            relation_info: Dict[str, Any] = {}
-            if relation_kind == Relation.HF2VLLM:
-                num_heads = is_hf2vllm(left_tensor, right_tensor)
-                if num_heads is None:
-                    logger.warning(
-                        "Failed to recover num_heads for HF2VLLM relation %s -> %s",
-                        left_name,
-                        right_name,
-                    )
-                    continue
-                relation_info["num_heads"] = num_heads
-            elif relation_kind == Relation.VLLM2HF:
-                num_heads = is_vllm2hf(left_tensor, right_tensor)
-                if num_heads is None:
-                    logger.warning(
-                        "Failed to recover num_heads for VLLM2HF relation %s -> %s",
-                        left_name,
-                        right_name,
-                    )
-                    continue
-                relation_info["num_heads"] = num_heads
+        if not isinstance(relation_kind, UnRelated):
             relations.append(
                 InputRelation(
                     kind=relation_kind,
                     left=[left_name],
                     right=[right_name],
-                    info=relation_info,
                 )
             )
             l_inputs.remove(left_name)
@@ -270,88 +253,22 @@ def _build_state_lookup(
     return lookup, unmatched_inputs
 
 
-def relations_to_serializable(relations: List[InputRelation]) -> List[Dict[str, Any]]:
-    result: List[Dict[str, Any]] = []
-    for relation in relations:
-        result.append(
-            {
-                "kind": relation_to_string(relation.kind),
-                "left": relation.left,
-                "right": relation.right,
-                "info": relation.info,
-            }
-        )
-    return result
-
-
-def relations_from_serializable(data: List[Dict[str, Any]]) -> List[InputRelation]:
-    relations: List[InputRelation] = []
-    for entry in data:
-        kind = relation_from_value(entry["kind"])
-        info = entry.get("info", {})
-
-        def _normalize_names(raw: Any) -> List[str]:
-            if isinstance(raw, str):
-                return [raw]
-            if isinstance(raw, list) and all(isinstance(item, str) for item in raw):
-                return raw
-            if raw is None:
-                return []
-            raise ValueError(
-                f"Expected list[str] or str for relation entry, got {type(raw)!r}"
-            )
-
-        left_names = _normalize_names(entry.get("left"))
-        right_names = _normalize_names(entry.get("right"))
-        relations.append(
-            InputRelation(
-                kind=kind,
-                left=left_names,
-                right=right_names,
-                info=info,
-            )
-        )
-    return relations
-
-
 def load_relations_from_json(path: str | Path) -> List[InputRelation]:
     path = Path(path)
     with path.open("r", encoding="utf-8") as handle:
-        payload = json.load(handle)
-    if isinstance(payload, dict):
-        records = payload.get("relations")
-        if records is None:
-            raise ValueError(f"Relations JSON at {path} missing 'relations' field")
-    elif isinstance(payload, list):
-        records = payload
-    else:
-        raise ValueError(f"Unsupported relations JSON structure in {path}")
-    return relations_from_serializable(records)
+        content = handle.read()
+    relations = InputRelation.schema(many=True).loads(content)
+    return relations
 
 
 def dump_relations_to_json(
     relations: List[InputRelation],
     path: str | Path,
-    left_source: Optional[str] = None,
-    right_source: Optional[str] = None,
-    extra_metadata: Optional[Dict[str, Any]] = None,
 ) -> None:
     path = Path(path)
-    metadata: Dict[str, Any] = {
-        "version": 1,
-        "generated_at": datetime.now(timezone.utc).isoformat(),
-    }
-    if left_source:
-        metadata["left_graph"] = left_source
-    if right_source:
-        metadata["right_graph"] = right_source
-    if extra_metadata:
-        metadata.update(extra_metadata)
-    payload = {"metadata": metadata, "relations": relations_to_serializable(relations)}
-    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = InputRelation.schema(many=True).dump(relations)
     with path.open("w", encoding="utf-8") as handle:
-        json.dump(payload, handle, indent=2)
-        handle.write("\n")
+        json.dump(payload, handle, indent=2, ensure_ascii=False)
 
 
 if __name__ == "__main__":

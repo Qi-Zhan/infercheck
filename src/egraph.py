@@ -1,6 +1,14 @@
 from graph import Node, Graph
 from uf import UnionFind
-from relation import try_relate, Relation
+from relation import (
+    try_relate,
+    Equal,
+    HF2VLLM,
+    VLLM2HF,
+    Transpose,
+    Padding,
+    Merge,
+)
 from infer_input import InputRelation
 from utils import special_input_value
 
@@ -113,10 +121,7 @@ class EGraph:
                 self.uf.data[p_eclass] = new_data
                 self.worklist.append(p_eclass)
             else:
-                if (
-                    try_relate(new_data, old_data, atol=1e-5, rtol=1e-5)
-                    != Relation.Equal
-                ):
+                if try_relate(new_data, old_data, atol=1e-5, rtol=1e-5) != Equal():
                     self.uf.data[p_eclass] = new_data
                     self.worklist.append(p_eclass)
 
@@ -153,26 +158,27 @@ class EGraph:
             left_remains.difference_update(relation.left)
             right_remains.difference_update(relation.right)
             match kind:
-                case Relation.Equal:
+                case Equal():
                     self.merge(left_nodes[0].id, right_nodes[0].id)
-                case Relation.HF2VLLM:
+                case HF2VLLM(num_heads):
                     self._apply_hf2vllm_relation(
                         hf_node=left_nodes[0],
                         vllm_node=right_nodes[0],
-                        relation_info=relation.info,
+                        num_heads=num_heads,
                     )
-                case Relation.VLLM2HF:
+                case VLLM2HF(num_heads):
                     self._apply_hf2vllm_relation(
                         hf_node=right_nodes[0],
                         vllm_node=left_nodes[0],
-                        relation_info=relation.info,
+                        num_heads=num_heads,
                     )
-                case Relation.Transpose:
-                    assert self.transpose_case(left_nodes[0], right_nodes[0])
-                case Relation.Padding:
-                    assert self.padding_nodes(left_nodes[0], right_nodes[0])
-                case Relation.Merge:
-                    axis = relation.info.get("axis", 0)
+                case Transpose(axis1, axis2):
+                    self.transpose_case(left_nodes[0], right_nodes[0], axis1, axis2)
+                case Padding(axis, pad_width):
+                    assert self.padding_case(
+                        left_nodes[0], right_nodes[0], axis, pad_width
+                    )
+                case Merge(axis):
                     right_node = right_nodes[0]
                     concat_node = Node(
                         name=f"concat_for_{right_node.name}",
@@ -194,54 +200,29 @@ class EGraph:
                 f"Some input relations could not be applied. Left remains: {left_remains}, Right remains: {right_remains}"
             )
 
-    def transpose_case(self, f_node: Node, g_node: Node) -> bool:
-        """Handle the case where one parameter is transposed compared to the other.
-
-        Args:
-            f_node: Node from first graph
-            g_node: Node from second graph
-
-        Returns:
-            True if transpose case was handled, False otherwise
-        """
-        assert (
-            len(f_node.type.shape) == len(g_node.type.shape) == 2
-            and f_node.type.shape == g_node.type.transpose().shape
-        )
-
+    def transpose_case(
+        self, f_node: Node, g_node: Node, axis1: int, axis2: int
+    ) -> bool:
         transpose_node = Node(
             name=f"transpose_for_{g_node.name}",
             op="torch.transpose",
-            args=[f_node, 0, 1],
+            args=[f_node, axis1, axis2],
             kwargs={},
             is_method=False,
         )
-        transpose_node.type = f_node.type.transpose()
+        transpose_node.type = f_node.type.transpose(axis1, axis2)
         self.add(transpose_node)
         # TODO: hack to make sure
         self.uf.data[g_node.id] = self.uf.data[transpose_node.id]
         self.merge(transpose_node.id, g_node.id)
-        return True
 
-    def padding_nodes(self, f_node: Node, g_node: Node):
+    def padding_case(
+        self, f_node: Node, g_node: Node, axis: int, pad_width: int
+    ) -> bool:
         """Handle the case where one parameter is padded compared to the other."""
         f_shape = f_node.type.shape
         g_shape = g_node.type.shape
-
-        # Check if shapes differ only in one dimension
-        diff_dims = [i for i in range(len(f_shape)) if f_shape[i] != g_shape[i]]
-
-        if len(diff_dims) != 1:
-            return False
-
-        dim_idx = diff_dims[0]
-
-        # Check if all other dimensions are the same
-        if not all(
-            f_shape[i] == g_shape[i] for i in range(len(f_shape)) if i != dim_idx
-        ):
-            return False
-
+        dim_idx = axis
         # This is a padding case - determine which one is padded
         if f_shape[dim_idx] < g_shape[dim_idx]:
             # g is padded, slice g to match f
@@ -274,12 +255,10 @@ class EGraph:
 
     def _apply_hf2vllm_relation(
         self,
-        *,
         hf_node: Node,
         vllm_node: Node,
-        relation_info: dict,
+        num_heads: int,
     ) -> None:
-        num_heads = int(relation_info["num_heads"])
         convert_node = self._build_hf2vllm_node(hf_node, vllm_node, num_heads)
         self.uf.data[vllm_node.id] = self.uf.data[convert_node.id]
         self.merge(convert_node.id, vllm_node.id)
