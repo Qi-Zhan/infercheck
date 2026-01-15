@@ -6,12 +6,6 @@ import torch
 
 
 class DType:
-    def __init__(
-        self, dtype: torch.dtype, shape: tuple | None, is_scalar: bool = False
-    ):
-        self.dtype = dtype
-        self.shape = None if shape is None else tuple(shape)
-        self.is_scalar = is_scalar
 
     def materialize(self):
         raise NotImplementedError(f"Implement in subclass {self.__class__.__name__}")
@@ -20,7 +14,7 @@ class DType:
         raise NotImplementedError(f"Implement in subclass {self.__class__.__name__}")
 
     def size(self) -> None | int:
-        return None
+        raise NotImplementedError(f"Implement in subclass {self.__class__.__name__}")
 
     @classmethod
     def infer(cls, value: Any) -> "DType":
@@ -81,7 +75,7 @@ class TensorType(DType):
     def transpose(self, axis0, axis1):
         if len(self.shape) != 2:
             raise ValueError("Can only transpose 2D shapes")
-        return DType(
+        return TensorType(
             dtype=self.dtype,
             shape=(self.shape[axis1], self.shape[axis0]),
         )
@@ -94,6 +88,9 @@ class ListType(DType):
     def materialize(self):
         return [elem.materialize() for elem in self.elem_type]
 
+    def size(self) -> int:
+        return sum(elem.size() for elem in self.elem_type if elem.size() is not None)
+
 
 class TupleType(DType):
     def __init__(self, elem_type: list[DType]):
@@ -101,6 +98,9 @@ class TupleType(DType):
 
     def materialize(self):
         return tuple(elem.materialize() for elem in self.elem_type)
+
+    def size(self) -> int:
+        return sum(elem.size() for elem in self.elem_type if elem.size() is not None)
 
 
 class SymbolType(DType):
@@ -110,12 +110,18 @@ class SymbolType(DType):
     def materialize(self):
         return 2
 
+    def size(self) -> int:
+        return 1
+
 
 class NoneType(DType):
     def __init__(self):
         self.shape = None
 
     def materialize(self):
+        return None
+
+    def size(self) -> None:
         return None
 
 
