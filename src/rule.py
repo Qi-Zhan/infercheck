@@ -1,10 +1,10 @@
 from graph import Node
 from constant_analysis import ConstantAnalyzer
 from dataclasses import dataclass
-from relation import try_relate, Equal
+from relation import equal
 from typing import Any
 from egraph import EGraph
-from extract import extract, staircase_product
+from extract import extract, staircase_product, ExtractNode, extract_max, exist_cache
 
 
 @dataclass
@@ -60,7 +60,7 @@ class ConstPattern(Pattern):
             )
         if isinstance(node, Node) and ConstantAnalyzer.is_constant(node):
             node = egraph.uf.data[egraph.find(node.id)]
-        return try_relate(self.value, node, atol=1e-5, rtol=1e-5) == Equal()
+        return equal(self.value, node)
 
     def eq(self, other, mapping: dict[str, str]):
         return isinstance(other, ConstPattern) and self.value == other.value
@@ -300,29 +300,110 @@ def build_pattern(
             return ConstPattern(value=node)
 
 
+import torch
+
+
+def build_pattern(node: ExtractNode, eg: EGraph, root_map: dict[int, str]) -> Pattern:
+    if isinstance(node, torch.Size):
+        return ConstPattern(value=tuple(node))
+    if isinstance(node, (tuple, list)):
+        return node.__class__(
+            [
+                (
+                    build_pattern(n, eg, root_map)
+                    if isinstance(n, ExtractNode)
+                    else ConstPattern(n)
+                )
+                for n in node
+            ]
+        )
+    elif isinstance(node, ExtractNode):
+        nid = eg.find(node.id)
+        if nid in root_map:
+            return AtomPattern(name=root_map[nid])
+        assert node.op != "input"
+        args_pattern = [build_pattern(arg, eg, root_map) for arg in node.args]
+        kwargs_patterns = {
+            key: build_pattern(value, eg, root_map)
+            for key, value in node.kwargs.items()
+        }
+        return OpPattern(op=node.op, args=args_pattern, kwargs=kwargs_patterns)
+    else:
+        # we do not care about strings such as "transformer.h.0.attn.attn"
+        if isinstance(node, str):
+            return WildcardPattern()
+        else:
+            return ConstPattern(value=node)
+
+
+class Wudi(Rule):
+    def __init__(self):
+        pass
+
+    def __str__(self):
+        return "🈚️"
+
+    def __eq__(self, other):
+        return False
+
+    def match_nodes(self, node1: Node, node2: Node, egraph: EGraph) -> bool:
+        return False
+
+    def match(self, egraph):
+        return []
+
+
 def learn_from_match(node1: Node, node2: Node, egraph: EGraph) -> Rule | None:
     """Learn rules from equivalent nodes to simplify future comparisons."""
 
+    if node1 in node2.users:
+        root_map = {egraph.find(node2.id): "b"}
+        pattern2 = AtomPattern(name="b")
+        for n1 in extract(node1, egraph, max_depth=2):
+            if n1[0] == {egraph.find(node2.id)}:
+                pattern1 = build_pattern(n1[1], egraph, root_map)
+                return Rule(pattern1, pattern2)
+    if node2 in node1.users:
+        root_map = {egraph.find(node1.id): "a"}
+        pattern1 = AtomPattern(name="a")
+        for n2 in extract(node2, egraph, max_depth=2):
+            if n2[0] == {egraph.find(node1.id)}:
+                pattern2 = build_pattern(n2[1], egraph, root_map)
+                return Rule(pattern2, pattern1)
+
     assert egraph.find(node1.id) != egraph.find(node2.id)
-    node1_cover = extract(node1, egraph)
-    node2_cover = extract(node2, egraph)
-    if node1_cover is None or node2_cover is None:
-        return None
-    for n in staircase_product(node1_cover, node2_cover):
-        if len(n) != 2:
-            continue
-        n1, n2 = n
+    node1_cover = extract(node1, egraph, root_node=node1)
+    node2_cover = extract(node2, egraph, root_node=node2)
+    for n1, n2 in staircase_product(node1_cover, node2_cover):
         # find common extraction
         if n1[0] == n2[0]:
             root_set = n1[0]
             assert len(root_set) <= 26
             root_map = {rid: chr(ord("a") + i) for i, rid in enumerate(root_set)}
-            pattern1 = build_pattern(node1, egraph, root_map, set(n1[1]))
-            pattern2 = build_pattern(node2, egraph, root_map, set(n2[1]))
+            pattern1 = build_pattern(n1[1], egraph, root_map)
+            pattern2 = build_pattern(n2[1], egraph, root_map)
             # TODO: fix this
             if len(str(pattern1)) < len(str(pattern2)):
                 return Rule(pattern2, pattern1)
             return Rule(pattern1, pattern2)
+
+    if exist_cache(node1) and exist_cache(node2):
+        return Wudi()
+
+    # print(node1.name, node2.name)
+    # node1_max = extract_max(node1, egraph, max_depth=15)
+    # node2_max = extract_max(node2, egraph, max_depth=15)
+    # print(node1_max[0], node2_max[0])
+    # breakpoint()
+    # if node1_max[0] == node2_max[0]:
+    #     root_set = node1_max[0]
+    #     assert len(root_set) <= 26
+    #     root_map = {rid: chr(ord("a") + i) for i, rid in enumerate(root_set)}
+    #     pattern1 = build_pattern(node1_max[1], egraph, root_map)
+    #     pattern2 = build_pattern(node2_max[1], egraph, root_map)
+    #     if len(str(pattern1)) < len(str(pattern2)):
+    #         return Rule(pattern2, pattern1)
+    #     return Rule(pattern1, pattern2)
     return None
 
 

@@ -1,16 +1,9 @@
 from graph import Node, Graph
 from uf import UnionFind
-from relation import (
-    try_relate,
-    Equal,
-    HF2VLLM,
-    VLLM2HF,
-    Transpose,
-    Padding,
-    Merge,
-)
+from relation import equal
 from infer_input import InputRelation
 from utils import special_input_value
+from add_node import add_op_node
 
 from itertools import chain, combinations
 import logging
@@ -121,7 +114,8 @@ class EGraph:
                 self.uf.data[p_eclass] = new_data
                 self.worklist.append(p_eclass)
             else:
-                if try_relate(new_data, old_data, atol=1e-5, rtol=1e-5) != Equal():
+                flag = equal(new_data, old_data, atol=1e-2)
+                if not flag:
                     self.uf.data[p_eclass] = new_data
                     self.worklist.append(p_eclass)
 
@@ -135,6 +129,7 @@ class EGraph:
             self.parent.append({})
         self.uf.data[nid] = self.analysis(node, self.uf.data, self.G, self.uf)
         assert nid == node.id
+        return node
 
     def build_equivalence_on_parameters(
         self,
@@ -148,7 +143,7 @@ class EGraph:
         left_remains = set(left_lookup.keys())
         right_remains = set(right_lookup.keys())
         for relation in input_relations:
-            kind = relation.kind
+            ops = relation.kind
             if not all(name in left_lookup for name in relation.left):
                 continue
             if not all(name in right_lookup for name in relation.right):
@@ -157,144 +152,25 @@ class EGraph:
             right_nodes = [right_lookup[name] for name in relation.right]
             left_remains.difference_update(relation.left)
             right_remains.difference_update(relation.right)
-            match kind:
-                case Equal():
-                    self.merge(left_nodes[0].id, right_nodes[0].id)
-                case HF2VLLM(num_heads):
-                    self._apply_hf2vllm_relation(
-                        hf_node=left_nodes[0],
-                        vllm_node=right_nodes[0],
-                        num_heads=num_heads,
-                    )
-                case VLLM2HF(num_heads):
-                    self._apply_hf2vllm_relation(
-                        hf_node=right_nodes[0],
-                        vllm_node=left_nodes[0],
-                        num_heads=num_heads,
-                    )
-                case Transpose(axis1, axis2):
-                    self.transpose_case(left_nodes[0], right_nodes[0], axis1, axis2)
-                case Padding(axis, pad_width):
-                    assert self.padding_case(
-                        left_nodes[0], right_nodes[0], axis, pad_width
-                    )
-                case Merge(axis):
-                    right_node = right_nodes[0]
-                    concat_node = Node(
-                        name=f"concat_for_{right_node.name}",
-                        op="torch.cat",
-                        args=list(left_nodes),
-                        kwargs={"dim": axis},
-                        is_method=False,
-                    )
-                    concat_node.type = right_node.type
-                    self.add(concat_node)
-                    self.uf.data[right_node.id] = self.uf.data[concat_node.id]
-                    self.merge(concat_node.id, right_node.id)
-                case _:
-                    raise NotImplementedError(
-                        f"Relation kind {kind} is not supported in egraph merging."
-                    )
+            assert (
+                len(left_nodes) == len(right_nodes) == 1
+            ), "Only support one-to-one input relation for now"
+            left_node = left_nodes[0]
+            right_node = right_nodes[0]
+            if relation.reverse:
+                left_node, right_node = right_node, left_node
+            for op in ops:
+                left_node = add_op_node(op, left_node, self)
+            # # hack to make sure data is consistent after adding ops
+            self.uf.data[self.find(right_node.id)] = self.uf.data[
+                self.find(left_node.id)
+            ]
+            self.merge(left_node.id, right_node.id)
+
         if len(left_remains) != 0 or len(right_remains) != 0:
             logger.warning(
                 f"Some input relations could not be applied. Left remains: {left_remains}, Right remains: {right_remains}"
             )
-
-    def transpose_case(
-        self, f_node: Node, g_node: Node, axis1: int, axis2: int
-    ) -> bool:
-        transpose_node = Node(
-            name=f"transpose_for_{g_node.name}",
-            op="torch.transpose",
-            args=[f_node, axis1, axis2],
-            kwargs={},
-            is_method=False,
-        )
-        transpose_node.type = f_node.type.transpose(axis1, axis2)
-        self.add(transpose_node)
-        # TODO: hack to make sure
-        self.uf.data[g_node.id] = self.uf.data[transpose_node.id]
-        self.merge(transpose_node.id, g_node.id)
-
-    def padding_case(
-        self, f_node: Node, g_node: Node, axis: int, pad_width: int
-    ) -> bool:
-        """Handle the case where one parameter is padded compared to the other."""
-        f_shape = f_node.type.shape
-        g_shape = g_node.type.shape
-        dim_idx = axis
-        # This is a padding case - determine which one is padded
-        if f_shape[dim_idx] < g_shape[dim_idx]:
-            # g is padded, slice g to match f
-            slice_node = Node(
-                name=f"slice_for_{f_node.name}",
-                op="torch.narrow",
-                args=[g_node, dim_idx, 0, f_shape[dim_idx]],
-                kwargs={},
-                is_method=False,
-            )
-            slice_node.type = f_node.type
-            self.add(slice_node)
-            self.merge(slice_node.id, f_node.id)
-            # TODO: hack to make sure data
-            self.uf.data[f_node.id] = self.uf.data[slice_node.id]
-        elif f_shape[dim_idx] > g_shape[dim_idx]:
-            # f is padded, slice f to match g
-            slice_node = Node(
-                name=f"slice_for_{g_node.name}",
-                op="torch.narrow",
-                args=[f_node, dim_idx, 0, g_shape[dim_idx]],
-                kwargs={},
-                is_method=False,
-            )
-            slice_node.type = g_node.type
-            self.add(slice_node)
-            self.merge(slice_node.id, g_node.id)
-            self.uf.data[g_node.id] = self.uf.data[slice_node.id]
-        return True
-
-    def _apply_hf2vllm_relation(
-        self,
-        hf_node: Node,
-        vllm_node: Node,
-        num_heads: int,
-    ) -> None:
-        convert_node = self._build_hf2vllm_node(hf_node, vllm_node, num_heads)
-        self.uf.data[vllm_node.id] = self.uf.data[convert_node.id]
-        self.merge(convert_node.id, vllm_node.id)
-
-    def _build_hf2vllm_node(
-        self,
-        hf_node: Node,
-        target_node: Node,
-        num_heads: int,
-    ) -> Node:
-        op = self._hf2vllm_op_for_node(hf_node)
-        convert_node = Node(
-            name=f"{op}_for_{hf_node.name}",
-            op=op,
-            args=[hf_node, num_heads],
-            kwargs={},
-            is_method=False,
-        )
-        convert_node.type = target_node.type
-        self.add(convert_node)
-        return convert_node
-
-    @staticmethod
-    def _hf2vllm_op_for_node(node: Node) -> str:
-        dtype = getattr(node, "type", None)
-        shape = getattr(dtype, "shape", None)
-        if shape is None:
-            raise ValueError(f"Node {node.name} is missing shape information")
-        rank = len(shape)
-        if rank == 2:
-            return "hf_to_vllm_qkv"
-        if rank == 1:
-            return "hf_to_vllm_qkv_bias"
-        raise ValueError(
-            f"Unsupported tensor rank {rank} for HF/VLLM conversion on node {node.name}"
-        )
 
     def congruence(self, a, b) -> bool:
         def congruence_list(a_list, b_list) -> bool:

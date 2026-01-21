@@ -1,4 +1,5 @@
 from graph import Graph, Node
+from add_node import add_op_node
 from convert import Converter
 from dtype import DType
 from egraph import EGraph
@@ -9,7 +10,7 @@ from config import setup_logging
 from infer_input import load_relations_from_json
 from utils import hf_to_vllm_qkv, hf_to_vllm_qkv_bias
 from constant_analysis import ConstantAnalyzer
-import relation
+from relation import relate, equal, UnRelated
 
 
 import torch
@@ -71,15 +72,19 @@ def compare(f_path: str, g_path: str, relations_path: str | None) -> bool:
         egraph.rebuild()
         candidates = find_matches(egraph, bad_id, gs, i)
         for candidate in candidates:
-            a, b = candidate
+            a, b, relations = candidate
+
+            for op in relations:
+                a = add_op_node(op, a, egraph)
             # we already know they are equivalent
             if egraph.find(a.id) == egraph.find(b.id):
                 continue
 
             a_value = egraph.uf.data[egraph.find(a.id)]
             b_value = egraph.uf.data[egraph.find(b.id)]
+
             # oh no, they are not equivalent
-            if relation.try_relate(a_value, b_value) != relation.Equal():
+            if not equal(a_value, b_value, atol=1e-2, rtol=1e-2, max_depth=1):
                 continue
 
             # we can use rules to prove they are equivalent
@@ -141,32 +146,26 @@ def find_matches(egraph: EGraph, bad_id: set, gs, iteration: int):
             continue
         a_node = egraph.G.id2node[a]
         b_node = egraph.G.id2node[b]
-        if a_node.type.size() != b_node.type.size():
+        size_a = a_node.type.size()
+        size_b = b_node.type.size()
+        if size_a is None or size_b is None:
+            continue
+        if not (size_a == size_b or size_a // size_b == 2 or size_b // size_a == 2):
             continue
         if ConstantAnalyzer.is_constant(a_node) or ConstantAnalyzer.is_constant(b_node):
             continue
         a_value = egraph.uf.data[a]
         b_value = egraph.uf.data[b]
-        match relation.try_relate(a_value, b_value):
-            case relation.Equal() | relation.Reshape():
-                if graph_index_of(a_node, gs) != graph_index_of(b_node, gs):
-                    logging.info(f"{a_node.name} <-> {b_node.name}")
-                yield (a_node, b_node)
-                # candidates.append((a_node, b_node))
-                # reshape_node = Node(
-                #     name=f"reshape_for_{a_node.name}",
-                #     op="torch.reshape",
-                #     args=[a_node, b_node.type.shape],
-                #     kwargs={},
-                #     is_method=False,
-                # )
-                # reshape_node.type = b_node.type
-                # egraph.add(reshape_node)
-            case relation.UnRelated():
-                pass
-            case _:
-                pass
-    # return candidates
+        relations = relate(
+            a_value,
+            b_value,
+            max_depth=iteration,
+        )
+        if isinstance(relations, UnRelated):
+            continue
+        if graph_index_of(a_node, gs) != graph_index_of(b_node, gs):
+            logging.info(f"{a_node.name} <-> {b_node.name}")
+        yield (a_node, b_node, relations)
 
 
 def execute(node: Node, env, G: Graph, uf: UnionFind):
@@ -195,8 +194,7 @@ def execute(node: Node, env, G: Graph, uf: UnionFind):
         else:
             return parameter
 
-    nid = uf.find(node.id)
-    assert nid == node.id  # we only execute root nodes
+    nid = node.id
     if isinstance(env[nid], torch.Tensor) and is_batchedtensor(env[nid]):
         return env[nid]
     if node.op == "input":
@@ -224,6 +222,10 @@ def execute(node: Node, env, G: Graph, uf: UnionFind):
         node.type = DType.infer(value)
     if isinstance(value, torch.Tensor):
         value = value.contiguous()
+    if isinstance(value, (tuple, list)):
+        value = type(value)(
+            v.contiguous() if isinstance(v, torch.Tensor) else v for v in value
+        )
     return value
 
 

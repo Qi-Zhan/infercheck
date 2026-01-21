@@ -2,15 +2,12 @@ from convert import Converter
 from config import setup_logging
 from llm import LLMService, build_default_llm_service, LLMRelationResolver
 from relation import (
-    try_relate,
-    Equal,
+    relate,
     UnRelated,
     Padding,
     Reshape,
     Transpose,
-    Merge,
     HF2VLLM,
-    VLLM2HF,
 )
 
 import json
@@ -29,18 +26,19 @@ logger = logging.getLogger(__name__)
 @dataclass_json
 @dataclass
 class InputRelation:
-    kind: Union[
-        Equal,
-        Reshape,
-        Transpose,
-        Merge,
-        Padding,
-        HF2VLLM,
-        VLLM2HF,
-        UnRelated,
+    # tuple of operations describing how left transforms to right
+    kind: list[
+        Union[
+            Reshape,
+            Transpose,
+            Padding,
+            HF2VLLM,
+        ],
     ]
     left: list[str]
     right: list[str]
+    # whether the relation is reversed
+    reverse: bool = False
 
 
 @dataclass
@@ -123,9 +121,7 @@ def infer_special_relations(
             if name in na:
                 for nb in nodes_b:
                     if name in nb:
-                        relations.append(
-                            InputRelation(kind=Equal(), left=[na], right=[nb])
-                        )
+                        relations.append(InputRelation(kind=(), left=[na], right=[nb]))
                         removed_names.append((na, nb))
                         break
                 else:
@@ -154,15 +150,27 @@ def infer_relations(
         left_tensor = dict_a[left_name]
         right_tensor = dict_b[right_name]
         # atol/rtol is more strict here since we are comparing actual tensors
-        relation_kind = try_relate(
-            left_tensor, right_tensor, atol=1e-5, rtol=1e-5, is_input=True
+        relation_kinds = relate(
+            left_tensor, right_tensor, atol=1e-5, rtol=1e-5, is_input=True, max_depth=3
         )
-        if not isinstance(relation_kind, UnRelated):
+        reverse = False
+        if isinstance(relation_kinds, UnRelated):
+            relation_kinds = relate(
+                right_tensor,
+                left_tensor,
+                atol=1e-5,
+                rtol=1e-5,
+                is_input=True,
+                max_depth=3,
+            )
+            reverse = not isinstance(relation_kinds, UnRelated)
+        if not isinstance(relation_kinds, UnRelated):
             relations.append(
                 InputRelation(
-                    kind=relation_kind,
+                    kind=relation_kinds,
                     left=[left_name],
                     right=[right_name],
+                    reverse=reverse,
                 )
             )
             l_inputs.remove(left_name)

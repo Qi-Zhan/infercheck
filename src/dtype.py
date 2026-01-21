@@ -16,6 +16,9 @@ class DType:
     def size(self) -> None | int:
         raise NotImplementedError(f"Implement in subclass {self.__class__.__name__}")
 
+    def clone(self) -> "DType":
+        raise NotImplementedError(f"Implement in subclass {self.__class__.__name__}")
+
     @classmethod
     def infer(cls, value: Any) -> "DType":
         if value is None:
@@ -50,6 +53,9 @@ class ScalarType(DType):
             return True  # scalar placeholder value
         return 2  # scalar placeholder value
 
+    def clone(self) -> "ScalarType":
+        return ScalarType(dtype=self.dtype)
+
 
 class TensorType(DType):
     def __init__(self, dtype: torch.dtype, shape: tuple):
@@ -73,12 +79,15 @@ class TensorType(DType):
             return torch.randn(self.shape, dtype=self.dtype, device=DEVICE) / 10
 
     def transpose(self, axis0, axis1):
-        if len(self.shape) != 2:
-            raise ValueError("Can only transpose 2D shapes")
+        shapes = list(self.shape)
+        shapes[axis0], shapes[axis1] = shapes[axis1], shapes[axis0]
         return TensorType(
             dtype=self.dtype,
-            shape=(self.shape[axis1], self.shape[axis0]),
+            shape=tuple(shapes),
         )
+
+    def clone(self) -> "TensorType":
+        return TensorType(dtype=self.dtype, shape=self.shape)
 
 
 class ListType(DType):
@@ -91,6 +100,9 @@ class ListType(DType):
     def size(self) -> int:
         return sum(elem.size() for elem in self.elem_type if elem.size() is not None)
 
+    def clone(self) -> "ListType":
+        return ListType(elem_type=[elem.clone() for elem in self.elem_type])
+
 
 class TupleType(DType):
     def __init__(self, elem_type: list[DType]):
@@ -101,6 +113,9 @@ class TupleType(DType):
 
     def size(self) -> int:
         return sum(elem.size() for elem in self.elem_type if elem.size() is not None)
+
+    def clone(self) -> "TupleType":
+        return TupleType(elem_type=[elem.clone() for elem in self.elem_type])
 
 
 class SymbolType(DType):
@@ -113,6 +128,9 @@ class SymbolType(DType):
     def size(self) -> int:
         return 1
 
+    def clone(self) -> "SymbolType":
+        return self
+
 
 class NoneType(DType):
     def __init__(self):
@@ -123,6 +141,9 @@ class NoneType(DType):
 
     def size(self) -> None:
         return None
+
+    def clone(self) -> "NoneType":
+        return self
 
 
 NoneType = NoneType()

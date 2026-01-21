@@ -3,14 +3,12 @@ class UnionFind:
 
     def __init__(self, n):
         self.parent = list(range(n))
-        self.size = [1] * n
         self.comp = [[i] for i in range(n)]  # root only
         self.data = [None] * n
 
     def mkset(self):
         nid = len(self.parent)
         self.parent.append(nid)
-        self.size.append(1)
         self.comp.append([nid])
         self.data.append(None)
         return nid
@@ -25,13 +23,8 @@ class UnionFind:
         if rx == ry:
             return rx
 
-        # union by size
-        if self.size[rx] < self.size[ry]:
-            rx, ry = ry, rx
-
         # attach ry to rx
         self.parent[ry] = rx
-        self.size[rx] += self.size[ry]
 
         # merge list
         self.comp[rx].extend(self.comp[ry])
@@ -57,6 +50,12 @@ def join(rx, ry):
     if isinstance(rx, torch.Tensor) and isinstance(ry, torch.Tensor):
         if rx.dtype == ry.dtype:
             return rx
+        if len(rx.shape) != len(ry.shape):
+            # return the one with smaller ndim
+            if len(rx.shape) < len(ry.shape):
+                return rx
+            else:
+                return ry
         # Both floating point: use lower precision
         if torch.is_floating_point(rx) and torch.is_floating_point(ry):
             bits1 = torch.finfo(rx.dtype).bits
