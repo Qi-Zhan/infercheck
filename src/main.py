@@ -10,6 +10,7 @@ from config import setup_logging
 from infer_input import load_relations_from_json
 from utils import hf_to_vllm_qkv, hf_to_vllm_qkv_bias
 from constant_analysis import ConstantAnalyzer
+from dependency_analysis import DependencyAnalyzer
 from relation import relate, equal, UnRelated
 
 
@@ -68,7 +69,7 @@ def compare(f_path: str, g_path: str, relations_path: str | None) -> bool:
         for node1, node2 in matches:
             if graph_index_of(node1, gs) != graph_index_of(node2, gs):
                 logger.info(f"By Rule: {node1.name} <-> {node2.name}")
-                egraph.merge(node1.id, node2.id)
+            egraph.merge(node1.id, node2.id)
         egraph.rebuild()
         candidates = find_matches(egraph, bad_id, gs, i)
         for candidate in candidates:
@@ -90,20 +91,20 @@ def compare(f_path: str, g_path: str, relations_path: str | None) -> bool:
             # we can use rules to prove they are equivalent
             if not any(rule.match_nodes(a, b, egraph) for rule in rules):
                 # we may learn new rules from the match
-                if rule := learn_from_match(a, b, egraph):
+                if rule := learn_from_match(a, b, egraph, gs):
                     # TODO: remove this assertion after debugging
                     assert rule not in rules
                     if not validate(rule):
                         # don't merge nodes if the rule is invalid
                         continue
                     rules.append(rule)
-                    if graph_index_of(a, gs) != graph_index_of(b, gs):
-                        logging.info(f"Learned new rule: {rule}")
+                    # if graph_index_of(a, gs) != graph_index_of(b, gs):
+                    logging.info(f"Learned new rule: {rule}")
                 else:
                     continue  # unable to learn rule, skip merging
             egraph.merge(a.id, b.id)
-            if graph_index_of(a, gs) != graph_index_of(b, gs):
-                logging.info(f"By Rule: {a.name} <-> {b.name}")
+            # if graph_index_of(a, gs) != graph_index_of(b, gs):
+            logging.info(f"By Rule: {a.name} <-> {b.name}")
             egraph.rebuild()
 
         if match_output(rules, egraph, gs):
@@ -139,33 +140,35 @@ def graph_index_of(n: Node, gs: list[Graph]) -> int:
 
 def find_matches(egraph: EGraph, bad_id: set, gs, iteration: int):
     """Try to establish equivalence between eclass."""
-    roots = set(egraph.uf.parent)
-    # TODO: we only need to consider eclasses that could possibly match
-    for a, b in itertools.combinations(roots, 2):
-        if a in bad_id or b in bad_id:
-            continue
-        a_node = egraph.G.id2node[a]
-        b_node = egraph.G.id2node[b]
-        size_a = a_node.type.size()
-        size_b = b_node.type.size()
-        if size_a is None or size_b is None:
-            continue
-        if not (size_a == size_b or size_a // size_b == 2 or size_b // size_a == 2):
-            continue
-        if ConstantAnalyzer.is_constant(a_node) or ConstantAnalyzer.is_constant(b_node):
-            continue
-        a_value = egraph.uf.data[a]
-        b_value = egraph.uf.data[b]
-        relations = relate(
-            a_value,
-            b_value,
-            max_depth=iteration,
-        )
-        if isinstance(relations, UnRelated):
-            continue
-        if graph_index_of(a_node, gs) != graph_index_of(b_node, gs):
-            logging.info(f"{a_node.name} <-> {b_node.name}")
-        yield (a_node, b_node, relations)
+    groups = DependencyAnalyzer().analyze(egraph)
+    for group in groups.values():
+        for a, b in itertools.combinations(group, 2):
+            if a in bad_id or b in bad_id:
+                continue
+            a_node = egraph.G.id2node[a]
+            b_node = egraph.G.id2node[b]
+            size_a = a_node.type.size()
+            size_b = b_node.type.size()
+            if size_a is None or size_b is None:
+                continue
+            if not (size_a == size_b or size_a // size_b == 2 or size_b // size_a == 2):
+                continue
+            if ConstantAnalyzer.is_constant(a_node) or ConstantAnalyzer.is_constant(
+                b_node
+            ):
+                continue
+            a_value = egraph.uf.data[a]
+            b_value = egraph.uf.data[b]
+            relations = relate(
+                a_value,
+                b_value,
+                max_depth=iteration,
+            )
+            if isinstance(relations, UnRelated):
+                continue
+            # if graph_index_of(a_node, gs) != graph_index_of(b_node, gs):
+            logging.info(f"{a_node.name}: {a_node.src} <-> {b_node.name}: {b_node.src}")
+            yield (a_node, b_node, relations)
 
 
 def execute(node: Node, env, G: Graph, uf: UnionFind):

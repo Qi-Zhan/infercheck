@@ -9,9 +9,7 @@ DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 SHAPE_DIV = int(os.environ.get("SHAPE_DIV", "1"))
 
 LLM_CACHE_ENV = "INFERCHECK_LLM_CACHE"
-DEFAULT_LLM_CACHE_PATH: Path = (
-    Path.home() / ".cache" / "infercheck" / "llm_cache.json"
-)
+DEFAULT_LLM_CACHE_PATH: Path = Path.home() / ".cache" / "infercheck" / "llm_cache.json"
 LLM_API_KEY_ENV = "key"
 LLM_BASE_URL_ENV = "base_url"
 DEFAULT_LLM_BASE_URL = "https://api.deepseek.com"
