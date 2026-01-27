@@ -4,7 +4,13 @@ from dataclasses import dataclass
 from relation import equal
 from typing import Any
 from egraph import EGraph
-from extract import extract, staircase_product, ExtractNode, extract_max, exist_cache
+from utils import graph_index_of
+from extract import (
+    extract,
+    staircase_product,
+    ExtractNode,
+    extract_special,
+)
 
 
 @dataclass
@@ -258,48 +264,6 @@ class Rule:
         return self.lhs.eq(other.lhs, mapping) and self.rhs.eq(other.rhs, mapping)
 
 
-def build_pattern(
-    node, eg: EGraph, root_map: dict[int, str], path: set[int]
-) -> Pattern:
-    if isinstance(node, (tuple, list)):
-        return node.__class__(
-            [
-                (
-                    build_pattern(n, eg, root_map, path)
-                    if isinstance(n, Node)
-                    else ConstPattern(n)
-                )
-                for n in node
-            ]
-        )
-    elif isinstance(node, Node):
-        nid = eg.find(node.id)
-        if nid in root_map:
-            return AtomPattern(name=root_map[nid])
-        if ConstantAnalyzer.is_constant(node):
-            data = eg.uf.data[eg.find(node.id)]
-            return ConstPattern(value=data)
-
-        for node in eg.nodes_in_eclass(nid):
-            if node.id in path:
-                assert node.op != "input"
-                args_pattern = [
-                    build_pattern(arg, eg, root_map, path) for arg in node.args
-                ]
-                kwargs_patterns = {
-                    key: build_pattern(value, eg, root_map, path)
-                    for key, value in node.kwargs.items()
-                }
-                return OpPattern(op=node.op, args=args_pattern, kwargs=kwargs_patterns)
-        raise ValueError(f"{node} not found in egraph.")
-    else:
-        # we do not care about strings such as "transformer.h.0.attn.attn"
-        if isinstance(node, str):
-            return WildcardPattern()
-        else:
-            return ConstPattern(value=node)
-
-
 import torch
 
 
@@ -353,27 +317,27 @@ class Wudi(Rule):
         return []
 
 
-def learn_from_match(node1: Node, node2: Node, egraph: EGraph) -> Rule | None:
+def learn_from_match(node1: Node, node2: Node, egraph: EGraph, gs: list) -> Rule | None:
     """Learn rules from equivalent nodes to simplify future comparisons."""
 
     if node1 in node2.users:
         root_map = {egraph.find(node2.id): "b"}
         pattern2 = AtomPattern(name="b")
-        for n1 in extract(node1, egraph, max_depth=2):
+        for n1 in extract(node1, egraph, max_depth=2, same_graph=True):
             if n1[0] == {egraph.find(node2.id)}:
                 pattern1 = build_pattern(n1[1], egraph, root_map)
                 return Rule(pattern1, pattern2)
     if node2 in node1.users:
         root_map = {egraph.find(node1.id): "a"}
         pattern1 = AtomPattern(name="a")
-        for n2 in extract(node2, egraph, max_depth=2):
+        for n2 in extract(node2, egraph, max_depth=2, same_graph=True):
             if n2[0] == {egraph.find(node1.id)}:
                 pattern2 = build_pattern(n2[1], egraph, root_map)
                 return Rule(pattern2, pattern1)
-
     assert egraph.find(node1.id) != egraph.find(node2.id)
-    node1_cover = extract(node1, egraph, root_node=node1)
-    node2_cover = extract(node2, egraph, root_node=node2)
+    same_graph = graph_index_of(node1, gs) == graph_index_of(node2, gs)
+    node1_cover = extract(node1, egraph, root_node=node1, same_graph=same_graph)
+    node2_cover = extract(node2, egraph, root_node=node2, same_graph=same_graph)
     for n1, n2 in staircase_product(node1_cover, node2_cover):
         # find common extraction
         if n1[0] == n2[0]:
@@ -387,23 +351,16 @@ def learn_from_match(node1: Node, node2: Node, egraph: EGraph) -> Rule | None:
                 return Rule(pattern2, pattern1)
             return Rule(pattern1, pattern2)
 
-    if exist_cache(node1) and exist_cache(node2):
-        return Wudi()
-
-    # print(node1.name, node2.name)
-    # node1_max = extract_max(node1, egraph, max_depth=15)
-    # node2_max = extract_max(node2, egraph, max_depth=15)
-    # print(node1_max[0], node2_max[0])
-    # breakpoint()
-    # if node1_max[0] == node2_max[0]:
-    #     root_set = node1_max[0]
-    #     assert len(root_set) <= 26
-    #     root_map = {rid: chr(ord("a") + i) for i, rid in enumerate(root_set)}
-    #     pattern1 = build_pattern(node1_max[1], egraph, root_map)
-    #     pattern2 = build_pattern(node2_max[1], egraph, root_map)
-    #     if len(str(pattern1)) < len(str(pattern2)):
-    #         return Rule(pattern2, pattern1)
-    #     return Rule(pattern1, pattern2)
+    node1_max = extract_special(node1, egraph, max_depth=15, gs=gs)
+    node2_max = extract_special(node2, egraph, max_depth=15, gs=gs)
+    if node1_max[0] == node2_max[0]:
+        root_set = node1_max[0]
+        root_map = {rid: chr(ord("a") + i) for i, rid in enumerate(root_set)}
+        pattern1 = build_pattern(node1_max[1], egraph, root_map)
+        pattern2 = build_pattern(node2_max[1], egraph, root_map)
+        if len(str(pattern1)) < len(str(pattern2)):
+            return Rule(pattern2, pattern1)
+        return Rule(pattern1, pattern2)
     return None
 
 

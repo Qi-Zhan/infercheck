@@ -106,3 +106,11 @@ def hf_to_vllm_qkv_bias(bias: torch.Tensor, num_heads: int):
         .permute(1, 0, 2)
         .reshape(3 * num_heads * head_dim)
     )
+
+
+# determine which graph each node belongs to
+def graph_index_of(n, gs) -> int:
+    for i, g in enumerate(gs):
+        if n.id in g.id2node:
+            return i
+    return -1  # new_added nodes

@@ -8,7 +8,7 @@ from rule import Rule, learn_from_match
 from validate import validate
 from config import setup_logging
 from infer_input import load_relations_from_json
-from utils import hf_to_vllm_qkv, hf_to_vllm_qkv_bias
+from utils import hf_to_vllm_qkv, hf_to_vllm_qkv_bias, graph_index_of
 from constant_analysis import ConstantAnalyzer
 from dependency_analysis import DependencyAnalyzer
 from relation import relate, equal, UnRelated
@@ -130,19 +130,14 @@ def compare(f_path: str, g_path: str, relations_path: str | None) -> bool:
     return False
 
 
-# determine which graph each node belongs to
-def graph_index_of(n: Node, gs: list[Graph]) -> int:
-    for i, g in enumerate(gs):
-        if n.id in g.id2node:
-            return i
-    return -1  # new_added nodes
-
-
 def find_matches(egraph: EGraph, bad_id: set, gs, iteration: int):
     """Try to establish equivalence between eclass."""
     groups = DependencyAnalyzer().analyze(egraph)
     for group in groups.values():
         for a, b in itertools.combinations(group, 2):
+            # already equivalent
+            if egraph.find(a) == egraph.find(b):
+                continue
             if a in bad_id or b in bad_id:
                 continue
             a_node = egraph.G.id2node[a]
