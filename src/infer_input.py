@@ -134,11 +134,17 @@ def infer_and_dump_relations_parallel(
     relations = []
     for idx, r_inputs in enumerate(r_inputses):
         r_inputs_with_idx = [f"{name}_{idx}" for name in r_inputs]
-        relations += infer_special_relations(l_inputs, r_inputs_with_idx)
-        for r in relations:
+        l_inputs_temp = l_inputs.copy()
+        relations_temp = infer_special_relations(l_inputs_temp, r_inputs_with_idx)
+        for r in relations_temp:
             for name in r.left:
                 assert name in r_inputs
                 r_inputs.remove(name)
+        relations += relations_temp
+    for r in relations:
+        for name in r.left:
+            if name in l_inputs:
+                l_inputs.remove(name)
 
     f_dict = load_any(f_dict)
     g_dicts = [load_any(g_dict) for g_dict in g_dicts]
