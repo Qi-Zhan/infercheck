@@ -114,3 +114,21 @@ def graph_index_of(n, gs) -> int:
         if n.id in g.id2node:
             return i
     return -1  # new_added nodes
+
+
+from safetensors.torch import load_file
+from safetensors import safe_open
+
+
+def load_any(path):
+    if path.endswith(".safetensors"):
+        state_dict = load_file(path, device="cuda")
+        with safe_open(path, framework="pt", device="cpu") as f:
+            if header := f.metadata():
+                for key, value in header.items():
+                    state_dict[key] = state_dict[value]
+        return state_dict
+    elif path.endswith(".pth") or path.endswith(".pt"):
+        return torch.load(path, map_location="cpu", weights_only=True)
+    else:
+        raise ValueError("Unknown format")

@@ -1,13 +1,16 @@
 from convert import Converter
 from config import setup_logging
 from llm import LLMService, build_default_llm_service, LLMRelationResolver
+from utils import load_any
 from relation import (
     relate,
+    relates,
     UnRelated,
     Padding,
     Reshape,
     Transpose,
     HF2VLLM,
+    Concat,
 )
 
 import json
@@ -33,6 +36,7 @@ class InputRelation:
             Transpose,
             Padding,
             HF2VLLM,
+            Concat,
         ],
     ]
     left: list[str]
@@ -70,9 +74,8 @@ def infer_and_dump_relations(
     relations = infer_special_relations(l_inputs, r_inputs)
     resolved_llm_client = llm_client or build_default_llm_service(llm_cache_path)
 
-    f_dict = torch.load(f_dict)
-    g_dict = torch.load(g_dict)
-    # to cuda
+    f_dict = load_any(f_dict)
+    g_dict = load_any(g_dict)
     f_dict = {k: v.to(device="cuda") for k, v in f_dict.items()}
     g_dict = {k: v.to(device="cuda") for k, v in g_dict.items()}
     state_lookup_a, missing_inputs_a = _build_state_lookup(
@@ -101,6 +104,92 @@ def infer_and_dump_relations(
         r_inputs,
         state_lookup_a,
         state_lookup_b,
+    )
+    dump_relations_to_json(
+        relations,
+        output,
+    )
+    logger.info("Wrote %d relations to %s", len(relations), output)
+
+
+def infer_and_dump_relations_parallel(
+    f_path: str,
+    g_paths: list[str],
+    f_dict: str,
+    g_dicts: list[str],
+    output_path: str | Path,
+) -> None:
+    output = Path(output_path)
+    logger.info("Converting graphs: %s vs %s", f_path, g_paths)
+    left_graph = Converter.convert(f_path)
+    right_graphs = [Converter.convert(g_path) for g_path in g_paths]
+    # filter s49 like symbolic-inputs
+    l_inputs: list[str] = [
+        n.name for n in left_graph.inputs if not re.match(r"s\d+", n.name)
+    ]
+    r_inputses = []
+    for right_graph in right_graphs:
+        r_inputs = [n.name for n in right_graph.inputs if not re.match(r"s\d+", n.name)]
+        r_inputses.append(r_inputs)
+    relations = []
+    for idx, r_inputs in enumerate(r_inputses):
+        r_inputs_with_idx = [f"{name}_{idx}" for name in r_inputs]
+        relations += infer_special_relations(l_inputs, r_inputs_with_idx)
+        for r in relations:
+            for name in r.left:
+                assert name in r_inputs
+                r_inputs.remove(name)
+
+    f_dict = load_any(f_dict)
+    g_dicts = [load_any(g_dict) for g_dict in g_dicts]
+    f_dict = {k: v.to(device="cuda") for k, v in f_dict.items()}
+    g_dicts = [
+        {k: v.to(device="cuda") for k, v in g_dict.items()} for g_dict in g_dicts
+    ]
+    state_lookup_a, missing_inputs_a = _build_state_lookup(
+        f_dict,
+        set(l_inputs),
+    )
+    state_lookup_bs = []
+    missing_inputs_bs = []
+    for g_dict in g_dicts:
+        state_lookup_b, missing_inputs_b = _build_state_lookup(
+            g_dict,
+            set(l_inputs),
+        )
+        state_lookup_bs.append(state_lookup_b)
+        missing_inputs_bs.append(missing_inputs_b)
+
+    l_inputs = [n for n in l_inputs if n not in missing_inputs_a]
+    for missing_inputs_b, r_inputs in zip(missing_inputs_bs, r_inputses):
+        for n in missing_inputs_b:
+            if n in r_inputs:
+                r_inputs.remove(n)
+    # change state
+    state_lookup_b_final = {}
+    r_inputs_final = []
+    for idx, state_lookup_b in enumerate(state_lookup_bs):
+        r_inputs = r_inputses[idx]
+        for i in r_inputs:
+            if i not in state_lookup_b:
+                continue
+            value = state_lookup_b.pop(i)
+            state_lookup_b_final[f"{i}_{idx}"] = value
+            r_inputs_final.append(f"{i}_{idx}")
+    # we can directly get possible relations since all graphs have the same inputs
+    possible_relations = []
+    for input in l_inputs:
+        left = [input]
+        right = [f"{input}_{idx}" for idx in range(len(r_inputses))]
+        right = [i for i in right if i in r_inputs_final]
+        relation = PossibleRelation(left, right)
+        possible_relations.append(relation)
+    relations += infer_relations(
+        possible_relations,
+        l_inputs,
+        r_inputs_final,
+        state_lookup_a,
+        state_lookup_b_final,
     )
     dump_relations_to_json(
         relations,
@@ -142,16 +231,19 @@ def infer_relations(
 ) -> List[InputRelation]:
     """Obtain final InputRelation list from possible relations by checking actual tensor data and synthetic rules."""
     l_inputs, r_inputs = set(l_inputs), set(r_inputs)
-    relations = []
-    for prelation in possible_relations:
-        assert len(prelation.left) == 1 and len(prelation.right) == 1
-        left_name = prelation.left[0]
-        right_name = prelation.right[0]
+    def _infer_single_relation(
+        left_name: str,
+        right_name: str,
+    ) -> Optional[InputRelation]:
         left_tensor = dict_a[left_name]
         right_tensor = dict_b[right_name]
-        # atol/rtol is more strict here since we are comparing actual tensors
         relation_kinds = relate(
-            left_tensor, right_tensor, atol=1e-5, rtol=1e-5, is_input=True, max_depth=3
+            left_tensor,
+            right_tensor,
+            atol=1e-5,
+            rtol=1e-5,
+            is_input=True,
+            max_depth=3,
         )
         reverse = False
         if isinstance(relation_kinds, UnRelated):
@@ -164,17 +256,67 @@ def infer_relations(
                 max_depth=3,
             )
             reverse = not isinstance(relation_kinds, UnRelated)
-        if not isinstance(relation_kinds, UnRelated):
-            relations.append(
-                InputRelation(
-                    kind=relation_kinds,
-                    left=[left_name],
-                    right=[right_name],
-                    reverse=reverse,
-                )
+        if isinstance(relation_kinds, UnRelated):
+            return None
+        return InputRelation(
+            kind=relation_kinds,
+            left=[left_name],
+            right=[right_name],
+            reverse=reverse,
+        )
+
+    relations = []
+    for prelation in possible_relations:
+        if len(prelation.left) == 1 and len(prelation.right) == 1:
+            left_name = prelation.left[0]
+            right_name = prelation.right[0]
+            relation = _infer_single_relation(left_name, right_name)
+            if relation is not None:
+                relations.append(relation)
+                l_inputs.remove(left_name)
+                r_inputs.remove(right_name)
+        else:
+            assert len(prelation.left) == 1
+            left_name = prelation.left[0]
+            right_names = prelation.right
+            left_tensor = dict_a[left_name]
+            right_tensors = [dict_b[rn] for rn in right_names]
+            # atol/rtol is more strict here since we are comparing actual tensors
+            relation_kinds = relates(
+                left_tensor,
+                right_tensors,
+                atol=1e-5,
+                rtol=1e-5,
+                max_depth=3,
             )
-            l_inputs.remove(left_name)
-            r_inputs.remove(right_name)
+            if not isinstance(relation_kinds, UnRelated):
+                relations.append(
+                    InputRelation(
+                        kind=relation_kinds,
+                        left=[left_name],
+                        right=right_names,
+                        # we assume concat is always right
+                        reverse=True,
+                    )
+                )
+                l_inputs.remove(left_name)
+                for right_name in right_names:
+                    r_inputs.remove(right_name)
+            else:
+                matched_rights = []
+                for right_name in right_names:
+                    relation = _infer_single_relation(left_name, right_name)
+                    if relation is not None:
+                        relations.append(relation)
+                        matched_rights.append(right_name)
+                if matched_rights:
+                    l_inputs.remove(left_name)
+                    for right_name in matched_rights:
+                        r_inputs.remove(right_name)
+                else:
+                    print(f"Failed to relate {left_name} to {right_names}")
+                    breakpoint()
+
     if len(l_inputs) == 0 or len(r_inputs) == 0:
         return relations
     else:
@@ -285,22 +427,50 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="Infer input relations and dump them to JSON"
     )
-    parser.add_argument("f_path", help="Path to the first traced model graph")
-    parser.add_argument("g_path", help="Path to the second traced model graph")
     parser.add_argument(
-        "f_state", help="Path to the first traced model graph state dict"
+        "--f_path", help="Path to the first traced model graph", required=True
     )
     parser.add_argument(
-        "g_state", help="Path to the second traced model graph state dict"
+        "--g_path",
+        nargs="+",
+        help="Path(s) to the second traced model graph(s)",
+        required=True,
     )
-    parser.add_argument("output", help="Destination JSON file for inferred relations")
+    parser.add_argument(
+        "--f_state",
+        help="Path to the first traced model graph state dict",
+        required=True,
+    )
+    parser.add_argument(
+        "--g_state",
+        nargs="+",
+        help="Path(s) to the second traced model graph state dict(s)",
+        required=True,
+    )
+    parser.add_argument(
+        "--output",
+        help="Destination JSON file (single) or output directory/prefix (multi)",
+        required=True,
+    )
     args = parser.parse_args()
 
     setup_logging()
-    infer_and_dump_relations(
-        args.f_path,
-        args.g_path,
-        args.f_state,
-        args.g_state,
-        args.output,
-    )
+    assert len(args.g_path) == len(
+        args.g_state
+    ), "Number of g_path and g_state must match"
+    if len(args.g_path) == 1:
+        infer_and_dump_relations(
+            args.f_path,
+            args.g_path[0],
+            args.f_state,
+            args.g_state[0],
+            args.output,
+        )
+    else:
+        infer_and_dump_relations_parallel(
+            args.f_path,
+            args.g_path,
+            args.f_state,
+            args.g_state,
+            args.output,
+        )

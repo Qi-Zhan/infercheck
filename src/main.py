@@ -38,6 +38,7 @@ EXEC_GLOBALS = {
     "Neg": operator.neg,
     "MatMult": operator.matmul,
     "Gt": operator.gt,
+    "Invert": operator.invert,
     "hf_to_vllm_qkv": hf_to_vllm_qkv,
     "hf_to_vllm_qkv_bias": hf_to_vllm_qkv_bias,
 }

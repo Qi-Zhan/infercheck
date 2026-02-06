@@ -68,11 +68,23 @@ class Split(Relation):
 
 @dataclass_json
 @dataclass(frozen=True)
+class Concat(Relation):
+    axis: int
+
+    def apply(self, tensors: list[torch.Tensor]) -> torch.Tensor:
+        return torch.cat(tensors, dim=self.axis)
+
+    def __str__(self) -> str:
+        return f"concat({self.axis})"
+
+
+@dataclass_json
+@dataclass(frozen=True)
 class Padding(Relation):
     axis: int
     pad_width: int
 
-    def apply(self, tensor):
+    def apply(self, tensor: torch.Tensor) -> torch.Tensor:
         shape = list(tensor.shape)
         shape[self.axis] -= self.pad_width
         return tensor.narrow(self.axis, 0, shape[self.axis])
@@ -238,6 +250,59 @@ def synthesis(
         # HF2VLLM
         if (num_heads := is_hf2vllm(a, b)) is not None:
             yield b, (HF2VLLM(num_heads=num_heads),)
+
+
+def relates(
+    a: torch.Tensor,
+    b: list[torch.Tensor],
+    atol=1e-2,
+    rtol=1e-2,
+    max_depth=0,
+) -> tuple[Relation, ...] | UnRelated:
+    assert isinstance(b, list)
+    assert isinstance(a, torch.Tensor)
+    for target in b:
+        assert isinstance(target, torch.Tensor)
+    # use synthesis to find relation
+    for tensor, ops in synthesises(
+        a,
+        b,
+        max_depth=max_depth,
+    ):
+        if tensor.shape == a.shape and torch.allclose(tensor, a, atol=atol, rtol=rtol):
+            return ops
+    return UnRelated()
+
+
+def synthesises(
+    a: torch.Tensor,
+    b: list[torch.Tensor],
+    max_depth: int = 0,
+):
+    # simple implementation: try concatenation along each axis
+    for axis in range(a.ndim):
+        concatenated = torch.cat(b, dim=axis)
+        yield concatenated, (Concat(axis=axis),)
+
+    # try reshape -> concat -> reshape using existing ops
+    if a.numel() == sum(t.numel() for t in b):
+        numels = {t.numel() for t in b}
+        if len(numels) == 1:
+            base_numel = next(iter(numels))
+            for k in _divisors(base_numel):
+                if k <= 1:
+                    continue
+                if base_numel % k != 0:
+                    continue
+                reshaped = [t.reshape(k, base_numel // k) for t in b]
+                for dim in range(reshaped[0].ndim):
+                    concatenated = torch.cat(reshaped, dim=dim)
+                    result = concatenated.reshape(a.shape)
+                    yield result, (
+                        Reshape((k, base_numel // k)),
+                        Concat(axis=dim),
+                        Reshape(a.shape),
+                    )
 
 
 def _padding_relation_info(

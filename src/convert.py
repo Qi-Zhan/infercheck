@@ -223,6 +223,16 @@ class Converter(ast.NodeVisitor):
                 )
                 self.graph.add_node(node)
                 return node
+        elif isinstance(node.op, ast.Invert):
+            node = Node(
+                name=None,
+                op="Invert",
+                args=[value],
+                kwargs={},
+                is_method=False,
+            )
+            self.graph.add_node(node)
+            return node
         else:
             raise NotImplementedError(f"Unary op {type(node.op)} not implemented")
 
