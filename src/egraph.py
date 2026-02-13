@@ -1,6 +1,7 @@
 from graph import Node, Graph
 from uf import UnionFind
-from relation import equal
+from relation import equal, Concat, Reshape
+from dtype import TensorType
 from infer_input import InputRelation
 from utils import special_input_value
 from add_node import add_op_node
@@ -15,7 +16,7 @@ class EGraph:
     """Specialized egraph for our use"""
 
     def __init__(self):
-        self.G = Graph("<egraph>")
+        self.G = Graph("<egraph>", suffix="")
         self.uf = UnionFind(0)
         self.worklist = []
         self.analysis = lambda node, data, G, uf: None
@@ -120,7 +121,6 @@ class EGraph:
                     self.worklist.append(p_eclass)
 
     def add(self, node: Node, initialize_parent=True):
-        # TODO: assume the node is unique?
         self.G.add_node(node)
         nid = self.uf.mkset()
         if initialize_parent:
@@ -150,22 +150,61 @@ class EGraph:
                 continue
             left_nodes = [left_lookup[name] for name in relation.left]
             right_nodes = [right_lookup[name] for name in relation.right]
+            assert (
+                len(left_nodes) == 1
+            ), "Only support one-to-one or one-to-many input relation"
+            left_node = left_nodes[0]
+            if len(right_nodes) == 1:
+                right_node = right_nodes[0]
+                if relation.reverse:
+                    left_node, right_node = right_node, left_node
+                for op in ops:
+                    left_node = add_op_node(op, left_node, self)
+                # hack to make sure data is consistent after adding ops
+                self.uf.data[self.find(right_node.id)] = self.uf.data[
+                    self.find(left_node.id)
+                ]
+                self.merge(left_node.id, right_node.id)
+            else:
+                # one-to-many: apply ops on the right nodes and merge into left
+                assert relation.reverse is True
+
+                def concat_nodes(nodes: list[Node], axis: int) -> Node:
+                    concat_node = Node(
+                        name=f"concat_{axis}_for_{left_node.name}",
+                        op="torch.cat",
+                        args=[nodes, axis],
+                        kwargs={},
+                        is_method=False,
+                    )
+                    base_type = nodes[0].type.clone()
+                    assert isinstance(base_type, TensorType)
+                    shape = list(base_type.shape)
+                    shape[axis] = sum(n.type.shape[axis] for n in nodes)
+                    base_type.shape = tuple(shape)
+                    concat_node.type = base_type
+                    return self.add(concat_node)
+
+                current: Node | list[Node] = right_nodes
+                for op in ops:
+                    if isinstance(op, Concat):
+                        assert isinstance(current, list)
+                        current = concat_nodes(current, op.axis)
+                    else:
+                        if isinstance(current, list):
+                            current = [add_op_node(op, n, self) for n in current]
+                        else:
+                            current = add_op_node(op, current, self)
+
+                if isinstance(current, list):
+                    assert len(current) == 1
+                    current = current[0]
+                self.uf.data[self.find(left_node.id)] = self.uf.data[
+                    self.find(current.id)
+                ]
+                self.merge(current.id, left_node.id)
             left_remains.difference_update(relation.left)
             right_remains.difference_update(relation.right)
-            assert (
-                len(left_nodes) == len(right_nodes) == 1
-            ), "Only support one-to-one input relation for now"
-            left_node = left_nodes[0]
-            right_node = right_nodes[0]
-            if relation.reverse:
-                left_node, right_node = right_node, left_node
-            for op in ops:
-                left_node = add_op_node(op, left_node, self)
-            # # hack to make sure data is consistent after adding ops
-            self.uf.data[self.find(right_node.id)] = self.uf.data[
-                self.find(left_node.id)
-            ]
-            self.merge(left_node.id, right_node.id)
 
         if len(left_remains) != 0 or len(right_remains) != 0:
             logger.warning(

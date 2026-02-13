@@ -61,10 +61,9 @@ class TensorType(DType):
     def __init__(self, dtype: torch.dtype, shape: tuple):
         self.dtype = dtype
         self.shape = tuple(shape)
-        self._size = prod(self.shape)
 
     def size(self) -> int:
-        return self._size
+        return prod(self.shape)
 
     def materialize(self):
         if (

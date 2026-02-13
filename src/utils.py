@@ -31,6 +31,16 @@ def naive_attention(
     return attn_output
 
 
+torch.ops.vllm.unified_attention_with_output = naive_attention
+
+
+def all_reduce(a, b, **kwargs):
+    return a + b
+
+
+torch.ops.vllm.all_reduce = all_reduce
+
+
 def make_rotary_inv_cache(shape, dtype, device=DEVICE):
     assert len(shape) >= 1, "Rotary inv cache must be at least 1D"
     dim = shape[0]
@@ -83,10 +93,6 @@ def special_input_value(name: str, dtype_obj):
     ):
         return make_rotary_cos_sin_cache(shape, dtype)
     return None
-
-
-# patch in place
-torch.ops.vllm.unified_attention_with_output = naive_attention
 
 
 def hf_to_vllm_qkv(weight: torch.Tensor, num_heads: int):

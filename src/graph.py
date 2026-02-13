@@ -42,13 +42,14 @@ class Node:
 
 
 class Graph:
-    def __init__(self, path: str):
+    def __init__(self, path: str, suffix: str):
         self.path = path
         self.inputs: list[Node] = []
         self.outputs = None
         self.nodes: list[Node] = []
         self.id2node: dict[int, Node] = {}
         self.op2nodes: dict[str, list[Node]] = {}
+        self.suffix = suffix
 
     def add_node(self, node: Node):
         self.nodes.append(node)
@@ -67,7 +68,7 @@ class Graph:
                 print(f"{node}")
 
     def union(self, other: "Graph"):
-        graph = Graph("<union>")
+        graph = Graph("<union>", suffix="")
         graph.inputs = self.inputs + other.inputs
         graph.outputs = self.outputs + other.outputs
         graph.nodes = (
@@ -82,4 +83,50 @@ class Graph:
             if op not in graph.op2nodes:
                 graph.op2nodes[op] = []
             graph.op2nodes[op].extend(nodes)
+        return graph
+
+    def union_parallel(self, other: "Graph"):
+        """union + handle all-reduce nodes by pairing their inputs."""
+        graph = Graph("<union_parallel>", suffix="")
+        # use suffix
+        for inputs in self.inputs:
+            inputs.name += self.suffix
+        for inputs in other.inputs:
+            inputs.name += other.suffix
+        graph.inputs = self.inputs + other.inputs
+        graph.outputs = self.outputs + other.outputs
+        left_body = self.nodes[len(self.inputs) :]
+        right_body = other.nodes[len(other.inputs) :]
+        assert len(left_body) == len(right_body)
+        interleaved = [n for pair in zip(left_body, right_body) for n in pair]
+        graph.nodes = self.inputs + other.inputs + interleaved
+        graph.id2node = self.id2node | other.id2node
+        graph.op2nodes = self.op2nodes.copy()
+        for op, nodes in other.op2nodes.items():
+            if op not in graph.op2nodes:
+                graph.op2nodes[op] = []
+            graph.op2nodes[op].extend(nodes)
+
+        def is_all_reduce(node: Node) -> bool:
+            return "all_reduce" in node.op
+
+        def attach_user(arg, user: Node):
+            if user not in arg.users:
+                arg.users.append(user)
+
+        left_all = [n for n in self.nodes if is_all_reduce(n)]
+        right_all = [n for n in other.nodes if is_all_reduce(n)]
+        assert len(left_all) == len(right_all)
+        for left, right in zip(left_all, right_all):
+            # TODO: improve later
+            assert len(left.args) == len(right.args) == 1
+            left_input = left.args[0]
+            right_input = right.args[0]
+            left.args = [left_input, right_input]
+            right.args = [right_input, left_input]
+            attach_user(left_input, left)
+            attach_user(right_input, right)
+            attach_user(left_input, right)
+            attach_user(right_input, left)
+
         return graph

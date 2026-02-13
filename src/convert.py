@@ -8,18 +8,23 @@ EXEC_GLOBALS = {"torch": torch, "device": torch.device}
 
 
 class Converter(ast.NodeVisitor):
-    def __init__(self, path: str):
-        self.graph = Graph(path)
+    def __init__(self, path: str, suffix: str):
+        self.graph = Graph(path, suffix=suffix)
         self.functions = {}
         self.stacks = [{}]
         self.imports = {}
         self.envs = {}
 
     @staticmethod
-    def convert(path: str) -> Graph:
-        converter = Converter(path)
+    def convert(path: str, suffix: str="") -> Graph:
+        converter = Converter(path, suffix)
         with open(path, "r") as f:
             source_code = f.read()
+        # eliminate device index
+        for i in range(2):
+            src = f"device(type='cuda', index={i})"
+            dst = f"device(type='cuda')"
+            source_code = source_code.replace(src, dst)
         source_code = source_code.replace("cpu", "cuda")
         source_code = source_code.replace("cuda", DEVICE.type)
         tree = ast.parse(source_code)
