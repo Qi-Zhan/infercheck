@@ -5,11 +5,11 @@ from relation import equal
 from typing import Any
 from egraph import EGraph
 from utils import graph_index_of
+from collections import deque
 from extract import (
     extract,
     staircase_product,
     ExtractNode,
-    extract_special,
 )
 
 
@@ -197,8 +197,7 @@ class Rule:
     def __init__(self, lhs: Pattern, rhs: Pattern):
         self.lhs = lhs
         self.rhs = rhs
-        # TODO: add conditions later
-        self.conditions = []
+        self.precondition = []
 
     def match_nodes(self, node1: Node, node2: Node, egraph: EGraph) -> bool:
 
@@ -317,51 +316,60 @@ class Wudi(Rule):
         return []
 
 
+def _reachable_eclasses(node: Node, egraph: EGraph) -> set[int]:
+    """BFS from *node* collecting all reachable e-class roots (non-constant)."""
+    visited: set[int] = set()
+    queue: deque[Node] = deque()
+    queue.append(node)
+
+    while queue:
+        n = queue.popleft()
+        if not isinstance(n, Node):
+            continue
+        root = egraph.find(n.id)
+        if root in visited:
+            continue
+        if ConstantAnalyzer.is_constant(n):
+            continue
+        visited.add(root)
+        # Traverse all children of every node in this e-class
+        for member_node in egraph.nodes_in_eclass(root):
+            if member_node.op == "input":
+                continue
+            for arg in member_node.args:
+                if isinstance(arg, Node):
+                    queue.append(arg)
+                elif isinstance(arg, (list, tuple)):
+                    for item in arg:
+                        if isinstance(item, Node):
+                            queue.append(item)
+            for v in member_node.kwargs.values():
+                if isinstance(v, Node):
+                    queue.append(v)
+                elif isinstance(v, (list, tuple)):
+                    for item in v:
+                        if isinstance(item, Node):
+                            queue.append(item)
+    return visited
+
+
 def learn_from_match(node1: Node, node2: Node, egraph: EGraph, gs: list) -> Rule | None:
     """Learn rules from equivalent nodes to simplify future comparisons."""
 
-    if node1 in node2.users:
-        root_map = {egraph.find(node2.id): "b"}
-        pattern2 = AtomPattern(name="b")
-        for n1 in extract(node1, egraph, max_depth=2, same_graph=True):
-            if n1[0] == {egraph.find(node2.id)}:
-                pattern1 = build_pattern(n1[1], egraph, root_map)
-                return Rule(pattern1, pattern2)
-    if node2 in node1.users:
-        root_map = {egraph.find(node1.id): "a"}
-        pattern1 = AtomPattern(name="a")
-        for n2 in extract(node2, egraph, max_depth=2, same_graph=True):
-            if n2[0] == {egraph.find(node1.id)}:
-                pattern2 = build_pattern(n2[1], egraph, root_map)
-                return Rule(pattern2, pattern1)
     assert egraph.find(node1.id) != egraph.find(node2.id)
-    same_graph = graph_index_of(node1, gs) == graph_index_of(node2, gs)
-    node1_cover = extract(node1, egraph, root_node=node1, same_graph=same_graph)
-    node2_cover = extract(node2, egraph, root_node=node2, same_graph=same_graph)
-    for n1, n2 in staircase_product(node1_cover, node2_cover):
+    common = _reachable_eclasses(node1, egraph) & _reachable_eclasses(node2, egraph)
+    node1_cover = extract(node1, egraph, common=common)
+    node2_cover = extract(node2, egraph, common=common)
+    for i, (n1, n2) in enumerate(staircase_product(node1_cover, node2_cover)):
         # find common extraction
         if n1[0] == n2[0]:
             root_set = n1[0]
-            assert len(root_set) <= 26
             root_map = {rid: chr(ord("a") + i) for i, rid in enumerate(root_set)}
             pattern1 = build_pattern(n1[1], egraph, root_map)
             pattern2 = build_pattern(n2[1], egraph, root_map)
-            # TODO: fix this
             if len(str(pattern1)) < len(str(pattern2)):
                 return Rule(pattern2, pattern1)
             return Rule(pattern1, pattern2)
-
-    node1_max = extract_special(node1, egraph, max_depth=15, gs=gs)
-    node2_max = extract_special(node2, egraph, max_depth=15, gs=gs)
-    if node1_max[0] == node2_max[0]:
-        root_set = node1_max[0]
-        root_map = {rid: chr(ord("a") + i) for i, rid in enumerate(root_set)}
-        pattern1 = build_pattern(node1_max[1], egraph, root_map)
-        pattern2 = build_pattern(node2_max[1], egraph, root_map)
-        if len(str(pattern1)) < len(str(pattern2)):
-            return Rule(pattern2, pattern1)
-        return Rule(pattern1, pattern2)
-    return None
 
 
 def make_linear_rule(bias: str, weight: str, matrix: str) -> Rule:
@@ -429,7 +437,7 @@ if __name__ == "__main__":
     egraph.add(node_b, initialize_parent=False)
     egraph.add(node_c, initialize_parent=False)
     egraph.add(node_d, initialize_parent=False)
-    rule = learn_from_match(node_c, node_d, egraph)
+    rule = learn_from_match(node_c, node_d, egraph, [])
     assert rule is not None
     print(rule)
 
@@ -450,7 +458,7 @@ if __name__ == "__main__":
     egraph.add(node_g, initialize_parent=False)
     egraph.merge(node_a.id, node_c.id)  # a = c
     egraph.merge(node_b.id, node_d.id)  # b = d
-    rule = learn_from_match(node_f, node_g, egraph)
+    rule = learn_from_match(node_f, node_g, egraph, [])
     assert rule is not None
     print(rule)
 
@@ -466,7 +474,7 @@ if __name__ == "__main__":
     egraph.add(node_transpose, initialize_parent=False)
     egraph.add(node_d, initialize_parent=False)
     egraph.add(node_e, initialize_parent=False)
-    rule = learn_from_match(node_d, node_e, egraph)
+    rule = learn_from_match(node_d, node_e, egraph, [])
     assert rule is not None
     print(rule)
     test_rule_equivalence_permutations()

@@ -79,15 +79,18 @@ class ExtractNode:
 def extract(
     node,
     egraph: EGraph,
-    depth: int = 0,
-    max_depth: int = 3,
-    root_node: Node = None,
-    same_graph: bool = False,
+    common: set[int] = set(),
+    _path: frozenset[int] = frozenset(),
 ) -> Generator[tuple[set[int], ExtractNode], None, None]:
     if not isinstance(node, Node):
         if isinstance(node, (list, tuple)):
             extracted = [
-                extract(n, egraph, depth + 1, max_depth, root_node, same_graph)
+                extract(
+                    n,
+                    egraph,
+                    common,
+                    _path,
+                )
                 for n in node
             ]
             for combination in staircase_product(*extracted):
@@ -105,24 +108,22 @@ def extract(
         yield (set(), egraph.uf.data[node_root])
         return
     nodes = egraph.nodes_in_eclass(node_root)
-    if (
-        len(nodes) > 1
-        or len(node.users) > 1
-        or (len(node.users) > 0 and node.users[0] == root_node)
-        or node == root_node
-        or same_graph
-    ):
+    if node_root in common:
         yield ({node_root}, ExtractNode(node.id, "input", node.name, [], {}))
-    else:
-        depth -= 1
-    if depth > max_depth:
+    # Cycle detection: skip e-classes already on the current extraction path
+    if node_root in _path:
         return
-    nodes = clean_nodes(nodes)
+    child_path = _path | {node_root}
     for eclass_node in nodes:
         if eclass_node.op == "input":
             continue
         args_extracted = [
-            extract(arg, egraph, depth + 1, max_depth, root_node, same_graph)
+            extract(
+                arg,
+                egraph,
+                common,
+                child_path,
+            )
             for arg in eclass_node.args + list(eclass_node.kwargs.values())
         ]
 
