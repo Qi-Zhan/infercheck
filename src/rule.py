@@ -197,6 +197,9 @@ class Rule:
         self.lhs = lhs
         self.rhs = rhs
         self.precondition = []
+        self.validation_strength = "unvalidated"
+        self.validation_method = None
+        self.validation_reason = None
 
     def match_nodes(self, node1: Node, node2: Node, egraph: EGraph) -> bool:
 

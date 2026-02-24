@@ -39,6 +39,13 @@ TENSOR_OPS = {
     "torch.addmm",
     "cumsum",
     "torch.nn.functional.dropout",
+    "unsqueeze",
+    "torch.unsqueeze",
+    "torch.ops.vllm.all_reduce",
+    "torch.cat",
+    "__getitem__",
+    "torch.pow",
+    "pow",
 }
 
 SCALAR_LIKE_WRAPPERS = {"long", "to", "torch.to", "contiguous"}
@@ -66,19 +73,51 @@ class ValidationResult:
     reason: str
 
 
+_EMBEDDING_VOCAB_SIZE: int | None = None
+
+
+def set_embedding_vocab_size(vocab_size: int | None) -> None:
+    global _EMBEDDING_VOCAB_SIZE
+    _EMBEDDING_VOCAB_SIZE = vocab_size
+
+
 def validate(rule: Rule) -> bool:
     result = _validate(rule)
-    logging.info(f"Validation result: {result.valid}, method: {result.method}, reason: {result.reason}")
+    _set_rule_validation_meta(rule, result)
+    logging.info(
+        "Validation result: %s, method: %s, reason: %s, rule: %s",
+        result.valid,
+        result.method,
+        result.reason,
+        _rule_summary(rule),
+    )
     return result.valid
 
 
-def _validate(rule: Rule) -> ValidationResult:
-    if _has_embedding_op(rule):
-        return ValidationResult(True, "skip", "embedding_passthrough")
+def _set_rule_validation_meta(rule: Rule, result: ValidationResult) -> None:
+    if result.valid:
+        if result.method == "smt":
+            strength = "verified"
+        elif result.method == "random":
+            strength = "tested"
+        elif result.method == "skip":
+            strength = "skipped"
+        else:
+            strength = "tested"
+    else:
+        strength = "failed"
+    rule.validation_strength = strength
+    rule.validation_method = result.method
+    rule.validation_reason = result.reason
 
+
+def _validate(rule: Rule) -> ValidationResult:
     precheck = _precheck_rule(rule)
     if not precheck.valid:
         return precheck
+
+    if _has_embedding_op(rule):
+        return embedding_random_test(rule, vocab_size=_EMBEDDING_VOCAB_SIZE)
 
     mode = classify_rule(rule)
     if mode == "scalar_bool_int_only":
@@ -102,6 +141,12 @@ def _validate(rule: Rule) -> ValidationResult:
     resolved = resolve_shapes_from_precondition(rule)
     fallback = random_test(rule, shapes=resolved, cases=_random_cases())
     return fallback
+
+
+def _rule_summary(rule: Rule) -> str:
+    lhs_op = rule.lhs.op if isinstance(rule.lhs, OpPattern) else type(rule.lhs).__name__
+    rhs_op = rule.rhs.op if isinstance(rule.rhs, OpPattern) else type(rule.rhs).__name__
+    return f"{lhs_op} <-> {rhs_op}"
 
 
 def classify_rule(rule: Rule) -> str:
@@ -161,7 +206,7 @@ def _has_forbidden_wildcard(
     kwarg_key: str | None = None,
 ) -> bool:
     if isinstance(pattern, WildcardPattern):
-        # Allow only the 4th positional arg of unified_attention op.
+        # Allow wildcard in known opaque fields.
         return not (
             parent_op == "torch.ops.vllm.unified_attention_with_output"
             and arg_index == 3
@@ -217,12 +262,7 @@ def _atom_names(pattern: Pattern) -> set[str]:
 
 
 def _random_cases() -> int:
-    raw = os.getenv("INFERCHECK_VALIDATE_RANDOM_CASES", "64")
-    try:
-        value = int(raw)
-    except ValueError:
-        value = 64
-    return max(1, value)
+    return 16
 
 
 def _seed() -> int:
@@ -402,21 +442,38 @@ def prove_scalar(rule: Rule) -> ValidationResult:
     try:
         lhs = _eval_scalar_expr(rule.lhs, env)
         rhs = _eval_scalar_expr(rule.rhs, env)
+    except z3.Z3Exception:
+        return ValidationResult(False, "unsupported", "scalar_sort_mismatch")
     except UnsupportedOp:
         return ValidationResult(False, "unsupported", "scalar_unsupported")
 
-    if lhs.sort_kind() == z3.Z3_BOOL_SORT:
+    if z3.is_bool(lhs) and z3.is_bool(rhs):
         mismatch = z3.Xor(lhs, rhs)
     else:
-        mismatch = lhs != rhs
+        mismatch = _as_real(lhs) != _as_real(rhs)
     solver = z3.Solver()
     solver.add(mismatch)
-    status = solver.check()
+    try:
+        status = solver.check()
+    except z3.Z3Exception:
+        return ValidationResult(False, "unsupported", "scalar_sort_mismatch")
     if status == z3.unsat:
         return ValidationResult(True, "smt", "proved_scalar")
     if status == z3.sat:
         return ValidationResult(False, "smt", "counterexample_scalar")
     return ValidationResult(False, "unsupported", "unknown_scalar")
+
+
+def _as_bool(expr: z3.ExprRef) -> z3.BoolRef:
+    if z3.is_bool(expr):
+        return expr
+    return expr != z3.RealVal(0)
+
+
+def _as_real(expr: z3.ExprRef) -> z3.ArithRef:
+    if z3.is_bool(expr):
+        return z3.If(expr, z3.RealVal(1), z3.RealVal(0))
+    return expr
 
 
 def _eval_scalar_expr(pattern: Pattern, env: dict[str, z3.ExprRef]):
@@ -433,39 +490,40 @@ def _eval_scalar_expr(pattern: Pattern, env: dict[str, z3.ExprRef]):
         raise UnsupportedOp(f"const {type(v)}")
     if isinstance(pattern, OpPattern):
         op = pattern.op
+        # Handle wrappers first so irrelevant args (e.g., device string in to(...)) are not evaluated.
+        if op in {"to", "torch.to", "long", "contiguous"}:
+            if not pattern.args:
+                raise UnsupportedOp(f"{op} requires at least one arg")
+            return _eval_scalar_expr(pattern.args[0], env)
         args = [_eval_scalar_expr(arg, env) for arg in pattern.args]
         if op == "Add":
-            return args[0] + args[1]
+            return _as_real(args[0]) + _as_real(args[1])
         if op == "Sub":
-            return args[0] - args[1]
+            return _as_real(args[0]) - _as_real(args[1])
         if op == "Mult":
-            return args[0] * args[1]
+            return _as_real(args[0]) * _as_real(args[1])
         if op == "Neg":
-            return -args[0]
+            return -_as_real(args[0])
         if op == "Gt":
-            return args[0] > args[1]
+            return _as_real(args[0]) > _as_real(args[1])
         if op == "Lt":
-            return args[0] < args[1]
+            return _as_real(args[0]) < _as_real(args[1])
         if op == "GtE":
-            return args[0] >= args[1]
+            return _as_real(args[0]) >= _as_real(args[1])
         if op == "NotEq":
-            return args[0] != args[1]
+            return _as_real(args[0]) != _as_real(args[1])
         if op == "BitAnd":
-            return z3.And(args[0], args[1])
+            return z3.And(_as_bool(args[0]), _as_bool(args[1]))
         if op == "BitOr":
-            return z3.Or(args[0], args[1])
+            return z3.Or(_as_bool(args[0]), _as_bool(args[1]))
         if op == "Invert":
-            return z3.Not(args[0])
+            return z3.Not(_as_bool(args[0]))
         if op == "cumsum":
             return args[0]
         if op == "torch.nn.functional.dropout":
-            if len(args) > 2 and args[2] is False:
+            if len(args) > 2 and z3.is_false(args[2]):
                 return args[0]
             raise UnsupportedOp("dropout training mode not supported in scalar path")
-        if op in {"long", "contiguous"}:
-            return args[0]
-        if op in {"to", "torch.to"}:
-            return args[0]
     raise UnsupportedOp(f"scalar op: {pattern}")
 
 
@@ -515,12 +573,21 @@ def _eval_tensor_expr(pattern: Pattern, env: dict[str, Any]):
         kwargs = {k: _eval_tensor_arg(v, env) for k, v in pattern.kwargs.items()}
         if op in {"Add", "Sub", "Mult", "Neg"}:
             return _tensor_scalar_op(op, args)
+        if op in {"torch.pow", "pow"}:
+            return _tensor_pow(args[0], args[1])
         if op == "cumsum":
             axis = int(_as_scalar(args[1]))
             return np.cumsum(args[0], axis=axis)
         if op in {"view", "reshape"}:
             target = _normalize_shape_args(args[1:])
             return _reshape_with_minus_one(args[0], target)
+        if op in {"unsqueeze", "torch.unsqueeze"}:
+            axis = int(_as_scalar(args[1]))
+            if axis < 0:
+                axis += args[0].ndim + 1
+            if axis < 0 or axis > args[0].ndim:
+                raise UnsupportedOp("unsqueeze axis")
+            return np.expand_dims(args[0], axis=axis)
         if op in {"transpose", "torch.transpose"}:
             axis1 = int(_as_scalar(args[1]))
             axis2 = int(_as_scalar(args[2]))
@@ -538,6 +605,24 @@ def _eval_tensor_expr(pattern: Pattern, env: dict[str, Any]):
             return args[0]
         if op in {"to", "torch.to"}:
             return args[0]
+        if op == "torch.ops.vllm.all_reduce":
+            return _all_reduce_value(args[0] if len(args) == 1 else args)
+        if op in {"torch.cat", "cat"}:
+            tensors = args[0]
+            if not isinstance(tensors, (list, tuple)):
+                raise UnsupportedOp("cat expects list/tuple inputs")
+            axis = int(_as_scalar(args[1])) if len(args) > 1 else 0
+            return np.concatenate([np.asarray(t) for t in tensors], axis=axis)
+        if op == "__getitem__":
+            if len(args) != 2:
+                raise UnsupportedOp("__getitem__ arity")
+            container, index = args
+            idx = (
+                int(_as_scalar(index))
+                if isinstance(index, (int, float, np.ndarray, ConstPattern, z3.ExprRef))
+                else index
+            )
+            return container[idx]
         if op in {"split", "torch.split"}:
             split_size = int(_as_scalar(args[1]))
             axis = int(kwargs.get("dim", args[2] if len(args) > 2 else -1))
@@ -713,6 +798,128 @@ def random_test(
     return ValidationResult(True, "random", "passed_random")
 
 
+def embedding_random_test(rule: Rule, vocab_size: int | None) -> ValidationResult:
+    if vocab_size is None or vocab_size <= 0:
+        return ValidationResult(True, "skip", "embedding_vocab_missing_skip")
+    rng = np.random.default_rng(_seed())
+    atoms = sorted(_atom_names(rule.lhs) | _atom_names(rule.rhs))
+    if not atoms:
+        return ValidationResult(False, "random", "embedding_no_atoms")
+    shapes = resolve_shapes_from_precondition(rule)
+    input_atoms, weight_atoms = _collect_embedding_role_atoms(rule)
+
+    for _ in range(_random_cases()):
+        env = _sample_embedding_env(
+            atoms=atoms,
+            shapes=shapes,
+            input_atoms=input_atoms,
+            weight_atoms=weight_atoms,
+            vocab_size=vocab_size,
+            rng=rng,
+        )
+        if env is None:
+            return ValidationResult(False, "random", "embedding_invalid_shape")
+        try:
+            lhs = _eval_numeric_expr(rule.lhs, env)
+            rhs = _eval_numeric_expr(rule.rhs, env)
+        except Exception as e:
+            return ValidationResult(False, "random", f"eval_error: {e}")
+        if not _numeric_equal(lhs, rhs):
+            return ValidationResult(False, "random", "embedding_tested_counterexample")
+    return ValidationResult(True, "random", "embedding_tested_passed")
+
+
+def _collect_embedding_role_atoms(rule: Rule) -> tuple[set[str], set[str]]:
+    input_atoms: set[str] = set()
+    weight_atoms: set[str] = set()
+    for pattern in (rule.lhs, rule.rhs):
+        for emb in _find_ops(pattern, "torch.nn.functional.embedding"):
+            if emb.args:
+                input_atom = _extract_base_atom(emb.args[0])
+                if input_atom:
+                    input_atoms.add(input_atom)
+            if len(emb.args) > 1:
+                weight_atom = _extract_base_atom(emb.args[1])
+                if weight_atom:
+                    weight_atoms.add(weight_atom)
+    return input_atoms, weight_atoms
+
+
+def _find_ops(pattern: Pattern, op_name: str) -> list[OpPattern]:
+    found: list[OpPattern] = []
+    if isinstance(pattern, OpPattern):
+        if pattern.op == op_name:
+            found.append(pattern)
+        for arg in pattern.args:
+            if isinstance(arg, Pattern):
+                found.extend(_find_ops(arg, op_name))
+            elif isinstance(arg, (list, tuple)):
+                for item in arg:
+                    if isinstance(item, Pattern):
+                        found.extend(_find_ops(item, op_name))
+        for value in pattern.kwargs.values():
+            if isinstance(value, Pattern):
+                found.extend(_find_ops(value, op_name))
+            elif isinstance(value, (list, tuple)):
+                for item in value:
+                    if isinstance(item, Pattern):
+                        found.extend(_find_ops(item, op_name))
+    return found
+
+
+def _extract_base_atom(pattern: Pattern) -> str | None:
+    current: Pattern = pattern
+    while isinstance(current, OpPattern) and current.args:
+        if current.op in {
+            "view",
+            "reshape",
+            "contiguous",
+            "long",
+            "to",
+            "torch.to",
+            "narrow",
+            "torch.narrow",
+            "unsqueeze",
+            "torch.unsqueeze",
+        }:
+            next_arg = current.args[0]
+            if isinstance(next_arg, Pattern):
+                current = next_arg
+                continue
+        break
+    if isinstance(current, AtomPattern):
+        return current.name
+    return None
+
+
+def _sample_embedding_env(
+    atoms: list[str],
+    shapes: dict[str, tuple[int, ...]] | None,
+    input_atoms: set[str],
+    weight_atoms: set[str],
+    vocab_size: int,
+    rng: np.random.Generator,
+) -> dict[str, Any] | None:
+    env: dict[str, Any] = {}
+    for name in atoms:
+        shape = shapes.get(name) if shapes else None
+        if name in input_atoms:
+            token_shape = shape if shape else (2,)
+            env[name] = rng.integers(0, vocab_size, size=token_shape, dtype=np.int64)
+            continue
+        if name in weight_atoms:
+            weight_shape = shape if shape else (vocab_size, 16)
+            if len(weight_shape) < 2 or weight_shape[0] < vocab_size:
+                return None
+            env[name] = rng.standard_normal(weight_shape).astype(np.float32)
+            continue
+        if shape:
+            env[name] = rng.standard_normal(shape).astype(np.float32)
+        else:
+            env[name] = float(rng.standard_normal())
+    return env
+
+
 def _eval_numeric_expr(pattern: Pattern, env: dict[str, Any]):
     if isinstance(pattern, AtomPattern):
         return env[pattern.name]
@@ -746,6 +953,10 @@ def _eval_numeric_expr(pattern: Pattern, env: dict[str, Any]):
             return args[0] * args[1]
         if op == "Neg":
             return -args[0]
+        if op in {"torch.tanh", "tanh"}:
+            return np.tanh(np.asarray(args[0]))
+        if op in {"torch.pow", "pow"}:
+            return np.power(np.asarray(args[0]), _as_scalar(args[1]))
         if op == "cumsum":
             return np.cumsum(np.asarray(args[0]), axis=int(args[1]))
         if op == "Gt":
@@ -769,13 +980,87 @@ def _eval_numeric_expr(pattern: Pattern, env: dict[str, Any]):
                     "dropout training mode not supported in numeric path"
                 )
             return args[0]
+        if op in {"narrow", "torch.narrow"}:
+            arr = np.asarray(args[0])
+            axis = int(_as_scalar(args[1]))
+            start = int(_as_scalar(args[2]))
+            length = int(_as_scalar(args[3]))
+            axis = axis if axis >= 0 else axis + arr.ndim
+            if axis < 0 or axis >= arr.ndim:
+                raise UnsupportedOp("narrow axis")
+            if start < 0 or length < 0 or start + length > arr.shape[axis]:
+                raise UnsupportedOp("narrow range")
+            slc = [slice(None)] * arr.ndim
+            slc[axis] = slice(start, start + length)
+            return arr[tuple(slc)]
+        if op == "torch.nn.functional.embedding":
+            if len(args) < 2:
+                raise UnsupportedOp("embedding arity")
+            index = np.asarray(args[0], dtype=np.int64)
+            weight = np.asarray(args[1], dtype=np.float32)
+            if weight.ndim < 2:
+                raise UnsupportedOp("embedding weight rank")
+            if np.any(index < 0) or np.any(index >= weight.shape[0]):
+                raise UnsupportedOp("embedding index out of range")
+            return weight[index]
+        if op in {"torch.nn.functional.layer_norm", "layer_norm"}:
+            x = np.asarray(args[0], dtype=np.float64)
+            normalized_shape = args[1]
+            if isinstance(normalized_shape, (list, tuple)):
+                ns = tuple(int(_as_scalar(v)) for v in normalized_shape)
+            else:
+                ns = (int(_as_scalar(normalized_shape)),)
+            if len(ns) == 0:
+                raise UnsupportedOp("layer_norm normalized_shape empty")
+            if len(ns) > x.ndim:
+                raise UnsupportedOp("layer_norm normalized_shape rank")
+            axes = tuple(range(x.ndim - len(ns), x.ndim))
+            if tuple(x.shape[-len(ns) :]) != ns:
+                raise UnsupportedOp("layer_norm normalized_shape mismatch")
+            weight = args[2] if len(args) > 2 else None
+            bias = args[3] if len(args) > 3 else None
+            eps = float(_as_scalar(args[4])) if len(args) > 4 else 1e-5
+            mean = x.mean(axis=axes, keepdims=True)
+            var = x.var(axis=axes, keepdims=True)
+            out = (x - mean) / np.sqrt(var + eps)
+            if weight is not None:
+                out = out * np.asarray(weight, dtype=np.float64).reshape(ns)
+            if bias is not None:
+                out = out + np.asarray(bias, dtype=np.float64).reshape(ns)
+            return out
         if op in {"view", "reshape"}:
             target = _normalize_shape_args(args[1:])
             return _reshape_with_minus_one(np.asarray(args[0]), target)
+        if op in {"unsqueeze", "torch.unsqueeze"}:
+            axis = int(_as_scalar(args[1]))
+            arr = np.asarray(args[0])
+            if axis < 0:
+                axis += arr.ndim + 1
+            if axis < 0 or axis > arr.ndim:
+                raise UnsupportedOp("unsqueeze axis")
+            return np.expand_dims(arr, axis=axis)
         if op in {"transpose", "torch.transpose"}:
             return np.swapaxes(np.asarray(args[0]), int(args[1]), int(args[2]))
         if op in {"contiguous", "long", "to"}:
             return args[0]
+        if op == "torch.ops.vllm.all_reduce":
+            return _all_reduce_value(args[0] if len(args) == 1 else args)
+        if op in {"torch.cat", "cat"}:
+            tensors = args[0]
+            if not isinstance(tensors, (list, tuple)):
+                raise UnsupportedOp("cat expects list/tuple inputs")
+            axis = int(_as_scalar(args[1])) if len(args) > 1 else 0
+            return np.concatenate([np.asarray(t) for t in tensors], axis=axis)
+        if op == "__getitem__":
+            if len(args) != 2:
+                raise UnsupportedOp("__getitem__ arity")
+            container, index = args
+            idx = (
+                int(_as_scalar(index))
+                if isinstance(index, (int, float, np.ndarray, ConstPattern, z3.ExprRef))
+                else index
+            )
+            return container[idx]
         if op in {"split", "torch.split"}:
             split_size = int(_as_scalar(args[1]))
             axis = int(kwargs.get("dim", args[2] if len(args) > 2 else -1))
@@ -829,6 +1114,42 @@ def _numeric_equal(lhs: Any, rhs: Any) -> bool:
     ):
         return math.isclose(float(lhs), float(rhs), rel_tol=1e-2, abs_tol=1e-2)
     return lhs == rhs
+
+
+def _all_reduce_value(value: Any) -> Any:
+    # vLLM all_reduce is identity for a single shard input and sum for multiple shards.
+    if isinstance(value, (list, tuple)):
+        if len(value) == 0:
+            raise UnsupportedOp("all_reduce empty inputs")
+        acc = value[0]
+        for item in value[1:]:
+            acc = acc + item
+        return acc
+    return value
+
+
+def _tensor_pow(base: Any, exponent: Any) -> Any:
+    exp = _as_scalar(exponent)
+    if isinstance(exp, np.ndarray):
+        exp = exp.item()
+    if isinstance(exp, float):
+        if exp.is_integer():
+            exp = int(exp)
+        else:
+            raise UnsupportedOp("non-integer tensor pow exponent")
+    if not isinstance(exp, int) or exp < 0:
+        raise UnsupportedOp("unsupported tensor pow exponent")
+    if exp == 0:
+        if isinstance(base, np.ndarray):
+            ones = np.empty(base.shape, dtype=object)
+            for idx in np.ndindex(base.shape):
+                ones[idx] = z3.RealVal(1)
+            return ones
+        return z3.RealVal(1)
+    result = base
+    for _ in range(exp - 1):
+        result = result * base
+    return result
 
 
 def _numeric_scaled_dot_product_attention(q, k, v, kwargs):

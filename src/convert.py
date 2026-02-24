@@ -96,7 +96,6 @@ class Converter(ast.NodeVisitor):
                 self.stacks[-1][target.id] = value
                 if isinstance(value, Node):
                     value.name = target.id  # give the node a name
-                    value.lineno = node.lineno
                     if "submod_" not in ast.unparse(node.value):
                         value.src = ast.unparse(
                             node.value
@@ -108,7 +107,6 @@ class Converter(ast.NodeVisitor):
         assert isinstance(value, Node)
         assert isinstance(node.target, ast.Name)
         value.name = node.target.id  # give the node a name
-        value.lineno = node.lineno
         self.stacks[-1][node.target.id] = value
         assert isinstance(node.annotation.value, str)
         # give the node a type

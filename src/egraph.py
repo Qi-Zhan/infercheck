@@ -115,7 +115,7 @@ class EGraph:
                 self.uf.data[p_eclass] = new_data
                 self.worklist.append(p_eclass)
             else:
-                flag = equal(new_data, old_data, atol=1e-2)
+                flag = equal(new_data, old_data, atol=1e-4)
                 if not flag:
                     self.uf.data[p_eclass] = new_data
                     self.worklist.append(p_eclass)

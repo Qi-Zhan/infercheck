@@ -116,17 +116,25 @@ class Graph:
 
         left_all = [n for n in self.nodes if is_all_reduce(n)]
         right_all = [n for n in other.nodes if is_all_reduce(n)]
-        assert len(left_all) == len(right_all)
+        assert len(left_all) == len(
+            right_all
+        ), f"Number of all-reduce nodes must match for parallel union, but got {len(left_all)} and {len(right_all)}"
+        # Store pairs to be merged in the egraph later
+        graph.all_reduce_pairs = []
         for left, right in zip(left_all, right_all):
-            # TODO: improve later
             assert len(left.args) == len(right.args) == 1
             left_input = left.args[0]
             right_input = right.args[0]
+            left.kwargs.clear()
+            right.kwargs.clear()
+            # Give both all_reduce nodes both inputs
             left.args = [left_input, right_input]
-            right.args = [right_input, left_input]
+            right.args = [left_input, right_input]
             attach_user(left_input, left)
-            attach_user(right_input, right)
-            attach_user(left_input, right)
             attach_user(right_input, left)
+            attach_user(left_input, right)
+            attach_user(right_input, right)
+            # Record pair for egraph merging
+            graph.all_reduce_pairs.append((left, right))
 
         return graph
