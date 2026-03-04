@@ -1,15 +1,30 @@
 from __future__ import annotations
-from typing import Any
+from typing import Any, Iterator
 
 from dataclasses import dataclass
 import math
 import os
 import numpy as np
+import torch
+import torch.nn.functional as F
 import z3
 import logging
 
 from rule import AtomPattern, ConstPattern, OpPattern, Pattern, Rule, WildcardPattern
 
+
+# ---------------------------------------------------------------------------
+# Exceptions
+# ---------------------------------------------------------------------------
+
+
+class UnsupportedOp(Exception):
+    pass
+
+
+# ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
 
 SCALAR_OPS = {
     "Add",
@@ -25,27 +40,41 @@ SCALAR_OPS = {
     "Invert",
 }
 
-TENSOR_OPS = {
+# All ops that the SMT verification paths (scalar z3 + tensor z3) can
+# handle.  If every op in a rule belongs to this set we attempt a formal
+# proof before falling back to random testing.  Any op outside this set
+# makes the rule random-test-only.
+SMT_SUPPORTED_OPS = SCALAR_OPS | {
+    # Tensor shape manipulation
     "view",
     "reshape",
     "transpose",
+    "torch.transpose",
+    "unsqueeze",
+    "torch.unsqueeze",
+    "narrow",
+    "torch.narrow",
+    "split",
+    "torch.split",
+    "chunk",
+    "torch.chunk",
+    # Passthrough / type conversion
     "contiguous",
     "long",
     "to",
-    "split",
-    "chunk",
-    "narrow",
-    "torch._C._nn.linear",
-    "torch.addmm",
+    "torch.to",
+    # Reduction / communication
     "cumsum",
-    "torch.nn.functional.dropout",
-    "unsqueeze",
-    "torch.unsqueeze",
     "torch.ops.vllm.all_reduce",
+    # Container
     "torch.cat",
+    "cat",
     "__getitem__",
+    # Element-wise
     "torch.pow",
     "pow",
+    # Dropout (inference mode only)
+    "torch.nn.functional.dropout",
 }
 
 SCALAR_LIKE_WRAPPERS = {"long", "to", "torch.to", "contiguous"}
@@ -65,6 +94,24 @@ SHAPE_SENSITIVE_OPS = {
     "torch.addmm",
 }
 
+_TRANSPARENT_OPS = {
+    "view",
+    "reshape",
+    "contiguous",
+    "long",
+    "to",
+    "torch.to",
+    "narrow",
+    "torch.narrow",
+    "unsqueeze",
+    "torch.unsqueeze",
+}
+
+
+# ---------------------------------------------------------------------------
+# Data types
+# ---------------------------------------------------------------------------
+
 
 @dataclass
 class ValidationResult:
@@ -72,6 +119,10 @@ class ValidationResult:
     method: str
     reason: str
 
+
+# ---------------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------------
 
 _EMBEDDING_VOCAB_SIZE: int | None = None
 
@@ -81,122 +132,69 @@ def set_embedding_vocab_size(vocab_size: int | None) -> None:
     _EMBEDDING_VOCAB_SIZE = vocab_size
 
 
-def validate(rule: Rule) -> bool:
-    result = _validate(rule)
-    _set_rule_validation_meta(rule, result)
-    logging.info(
-        "Validation result: %s, method: %s, reason: %s, rule: %s",
-        result.valid,
-        result.method,
-        result.reason,
-        _rule_summary(rule),
-    )
-    return result.valid
+def _random_cases() -> int:
+    return 16
 
 
-def _set_rule_validation_meta(rule: Rule, result: ValidationResult) -> None:
-    if result.valid:
-        if result.method == "smt":
-            strength = "verified"
-        elif result.method == "random":
-            strength = "tested"
-        elif result.method == "skip":
-            strength = "skipped"
-        else:
-            strength = "tested"
-    else:
-        strength = "failed"
-    rule.validation_strength = strength
-    rule.validation_method = result.method
-    rule.validation_reason = result.reason
+def _seed() -> int:
+    raw = os.getenv("INFERCHECK_VALIDATE_SEED", "0")
+    try:
+        return int(raw)
+    except ValueError:
+        return 0
 
 
-def _validate(rule: Rule) -> ValidationResult:
-    precheck = _precheck_rule(rule)
-    if not precheck.valid:
-        return precheck
-
-    if _has_embedding_op(rule):
-        return embedding_random_test(rule, vocab_size=_EMBEDDING_VOCAB_SIZE)
-
-    mode = classify_rule(rule)
-    if mode == "scalar_bool_int_only":
-        scalar_result = prove_scalar(rule)
-        if scalar_result.method != "unsupported":
-            return scalar_result
-        fallback = random_test(rule, shapes=None, cases=_random_cases())
-        return fallback
-
-    if mode == "tensor_rearrange_or_linear":
-        resolved = resolve_shapes_from_precondition(rule)
-        if _requires_shape_precondition(rule) and resolved is None:
-            return ValidationResult(False, "reject", "shape_unresolved")
-        if resolved is not None:
-            tensor_result = prove_tensor_numpy_z3(rule, resolved)
-            if tensor_result.method != "unsupported":
-                return tensor_result
-        fallback = random_test(rule, shapes=resolved, cases=_random_cases())
-        return fallback
-
-    resolved = resolve_shapes_from_precondition(rule)
-    fallback = random_test(rule, shapes=resolved, cases=_random_cases())
-    return fallback
+# ---------------------------------------------------------------------------
+# Pattern tree utilities
+# ---------------------------------------------------------------------------
 
 
-def _rule_summary(rule: Rule) -> str:
-    lhs_op = rule.lhs.op if isinstance(rule.lhs, OpPattern) else type(rule.lhs).__name__
-    rhs_op = rule.rhs.op if isinstance(rule.rhs, OpPattern) else type(rule.rhs).__name__
-    return f"{lhs_op} <-> {rhs_op}"
+def _iter_child_patterns(
+    pattern: OpPattern,
+) -> Iterator[tuple[Pattern, int | None, str | None]]:
+    """Yield ``(child, arg_index, kwarg_key)`` for every Pattern child.
 
-
-def classify_rule(rule: Rule) -> str:
-    ops = set(_collect_ops(rule.lhs)) | set(_collect_ops(rule.rhs))
-    if not ops:
-        return "unsupported_heavy_op"
-    if ops.issubset(SCALAR_OPS | SCALAR_LIKE_WRAPPERS):
-        return "scalar_bool_int_only"
-    if ops.issubset(SCALAR_OPS | TENSOR_OPS):
-        return "tensor_rearrange_or_linear"
-    return "unsupported_heavy_op"
-
-
-def _has_embedding_op(rule: Rule) -> bool:
-    ops = set(_collect_ops(rule.lhs)) | set(_collect_ops(rule.rhs))
-    return "torch.nn.functional.embedding" in ops
+    For positional args *arg_index* is set and *kwarg_key* is ``None``.
+    For keyword args *kwarg_key* is set and *arg_index* is ``None``.
+    Items nested in list/tuple arguments are yielded with the same index/key
+    as their container.
+    """
+    for i, arg in enumerate(pattern.args):
+        if isinstance(arg, Pattern):
+            yield arg, i, None
+        elif isinstance(arg, (list, tuple)):
+            for item in arg:
+                if isinstance(item, Pattern):
+                    yield item, i, None
+    for key, value in pattern.kwargs.items():
+        if isinstance(value, Pattern):
+            yield value, None, key
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                if isinstance(item, Pattern):
+                    yield item, None, key
 
 
 def _collect_ops(pattern: Pattern) -> list[str]:
+    """Return all op names found in *pattern* (depth-first)."""
     if isinstance(pattern, OpPattern):
-        res = [pattern.op]
-        for arg in pattern.args:
-            if isinstance(arg, Pattern):
-                res.extend(_collect_ops(arg))
-            elif isinstance(arg, (list, tuple)):
-                for item in arg:
-                    if isinstance(item, Pattern):
-                        res.extend(_collect_ops(item))
-        for value in pattern.kwargs.values():
-            if isinstance(value, Pattern):
-                res.extend(_collect_ops(value))
-            elif isinstance(value, (list, tuple)):
-                for item in value:
-                    if isinstance(item, Pattern):
-                        res.extend(_collect_ops(item))
-        return res
+        ops = [pattern.op]
+        for child, _, _ in _iter_child_patterns(pattern):
+            ops.extend(_collect_ops(child))
+        return ops
     return []
 
 
-def _requires_shape_precondition(rule: Rule) -> bool:
-    ops = set(_collect_ops(rule.lhs)) | set(_collect_ops(rule.rhs))
-    return any(op in SHAPE_SENSITIVE_OPS for op in ops)
-
-
-def _precheck_rule(rule: Rule) -> ValidationResult:
-    if not isinstance(rule.lhs, Pattern) or not isinstance(rule.rhs, Pattern):
-        return ValidationResult(False, "reject", "invalid_pattern")
-    if _has_forbidden_wildcard(rule.lhs) or _has_forbidden_wildcard(rule.rhs):
-        return ValidationResult(False, "reject", "wildcard_not_supported")
-    return ValidationResult(True, "precheck", "ok")
+def _atom_names(pattern: Pattern) -> set[str]:
+    """Return the set of atom names referenced in *pattern*."""
+    if isinstance(pattern, AtomPattern):
+        return {pattern.name}
+    if isinstance(pattern, OpPattern):
+        names: set[str] = set()
+        for child, _, _ in _iter_child_patterns(pattern):
+            names.update(_atom_names(child))
+        return names
+    return set()
 
 
 def _has_forbidden_wildcard(
@@ -213,64 +211,133 @@ def _has_forbidden_wildcard(
             and kwarg_key is None
         )
     if isinstance(pattern, OpPattern):
-        for i, arg in enumerate(pattern.args):
-            if isinstance(arg, Pattern) and _has_forbidden_wildcard(
-                arg, parent_op=pattern.op, arg_index=i
+        for child, idx, kw in _iter_child_patterns(pattern):
+            if _has_forbidden_wildcard(
+                child, parent_op=pattern.op, arg_index=idx, kwarg_key=kw
             ):
                 return True
-            if isinstance(arg, (list, tuple)):
-                for item in arg:
-                    if isinstance(item, Pattern) and _has_forbidden_wildcard(
-                        item, parent_op=pattern.op, arg_index=i
-                    ):
-                        return True
-        for key, value in pattern.kwargs.items():
-            if isinstance(value, Pattern) and _has_forbidden_wildcard(
-                value, parent_op=pattern.op, kwarg_key=key
-            ):
-                return True
-            if isinstance(value, (list, tuple)):
-                for item in value:
-                    if isinstance(item, Pattern) and _has_forbidden_wildcard(
-                        item, parent_op=pattern.op, kwarg_key=key
-                    ):
-                        return True
     return False
 
 
-def _atom_names(pattern: Pattern) -> set[str]:
-    if isinstance(pattern, AtomPattern):
-        return {pattern.name}
+def _find_ops(pattern: Pattern, op_name: str) -> list[OpPattern]:
+    """Find all ``OpPattern`` nodes with the given *op_name*."""
+    found: list[OpPattern] = []
     if isinstance(pattern, OpPattern):
-        res: set[str] = set()
-        for arg in pattern.args:
-            if isinstance(arg, Pattern):
-                res.update(_atom_names(arg))
-            elif isinstance(arg, (list, tuple)):
-                for item in arg:
-                    if isinstance(item, Pattern):
-                        res.update(_atom_names(item))
-        for value in pattern.kwargs.values():
-            if isinstance(value, Pattern):
-                res.update(_atom_names(value))
-            elif isinstance(value, (list, tuple)):
-                for item in value:
-                    if isinstance(item, Pattern):
-                        res.update(_atom_names(item))
-        return res
-    return set()
+        if pattern.op == op_name:
+            found.append(pattern)
+        for child, _, _ in _iter_child_patterns(pattern):
+            found.extend(_find_ops(child, op_name))
+    return found
 
 
-def _random_cases() -> int:
-    return 16
+def _extract_base_atom(pattern: Pattern) -> str | None:
+    """Walk through transparent wrappers and return the underlying atom name."""
+    current: Pattern = pattern
+    while isinstance(current, OpPattern) and current.args:
+        if current.op in _TRANSPARENT_OPS:
+            next_arg = current.args[0]
+            if isinstance(next_arg, Pattern):
+                current = next_arg
+                continue
+        break
+    return current.name if isinstance(current, AtomPattern) else None
 
 
-def _seed() -> int:
-    raw = os.getenv("INFERCHECK_VALIDATE_SEED", "0")
-    try:
-        return int(raw)
-    except ValueError:
-        return 0
+def _has_embedding_op(rule: Rule) -> bool:
+    ops = set(_collect_ops(rule.lhs)) | set(_collect_ops(rule.rhs))
+    return "torch.nn.functional.embedding" in ops
+
+
+def _requires_shape_precondition(rule: Rule) -> bool:
+    ops = set(_collect_ops(rule.lhs)) | set(_collect_ops(rule.rhs))
+    return bool(ops & SHAPE_SENSITIVE_OPS)
+
+
+def _rule_summary(rule: Rule) -> str:
+    lhs_op = rule.lhs.op if isinstance(rule.lhs, OpPattern) else type(rule.lhs).__name__
+    rhs_op = rule.rhs.op if isinstance(rule.rhs, OpPattern) else type(rule.rhs).__name__
+    return f"{lhs_op} <-> {rhs_op}"
+
+
+# ---------------------------------------------------------------------------
+# Public API
+# ---------------------------------------------------------------------------
+
+
+def validate(rule: Rule) -> bool:
+    """Validate a rewrite rule and annotate it with validation metadata."""
+    result = _validate(rule)
+    _set_rule_validation_meta(rule, result)
+    logging.info(
+        "Validation result: %s, method: %s, reason: %s, rule: %s",
+        result.valid,
+        result.method,
+        result.reason,
+        _rule_summary(rule),
+    )
+    return result.valid
+
+
+# ---------------------------------------------------------------------------
+# Validation orchestration
+# ---------------------------------------------------------------------------
+
+
+def _set_rule_validation_meta(rule: Rule, result: ValidationResult) -> None:
+    if result.valid:
+        strength = {"smt": "verified", "random": "tested", "skip": "skipped"}.get(
+            result.method, "tested"
+        )
+    else:
+        strength = "failed"
+    rule.validation_strength = strength
+    rule.validation_method = result.method
+    rule.validation_reason = result.reason
+
+
+def _validate(rule: Rule) -> ValidationResult:
+    precheck = _precheck_rule(rule)
+    if not precheck.valid:
+        return precheck
+
+    if _has_embedding_op(rule):
+        return embedding_random_test(rule, vocab_size=_EMBEDDING_VOCAB_SIZE)
+
+    ops = set(_collect_ops(rule.lhs)) | set(_collect_ops(rule.rhs))
+    smt_eligible = bool(ops) and ops.issubset(SMT_SUPPORTED_OPS)
+    scalar_only = smt_eligible and ops.issubset(SCALAR_OPS | SCALAR_LIKE_WRAPPERS)
+
+    # Resolve shapes (needed by tensor SMT and random testing).
+    shapes = None if scalar_only else resolve_shapes_from_precondition(rule)
+
+    if smt_eligible:
+        if scalar_only:
+            result = prove_scalar(rule)
+            if result.method != "unsupported":
+                return result
+        else:
+            if _requires_shape_precondition(rule) and shapes is None:
+                return ValidationResult(False, "reject", "shape_unresolved")
+            if shapes is not None:
+                result = prove_tensor_smt(rule, shapes)
+                if result.method != "unsupported":
+                    return result
+
+    # Fallback: random testing.
+    return random_test(rule, shapes=shapes, cases=_random_cases())
+
+
+def _precheck_rule(rule: Rule) -> ValidationResult:
+    if not isinstance(rule.lhs, Pattern) or not isinstance(rule.rhs, Pattern):
+        return ValidationResult(False, "reject", "invalid_pattern")
+    if _has_forbidden_wildcard(rule.lhs) or _has_forbidden_wildcard(rule.rhs):
+        return ValidationResult(False, "reject", "wildcard_not_supported")
+    return ValidationResult(True, "precheck", "ok")
+
+
+# ---------------------------------------------------------------------------
+# Shape resolution from preconditions
+# ---------------------------------------------------------------------------
 
 
 def resolve_shapes_from_precondition(rule: Rule) -> dict[str, tuple[int, ...]] | None:
@@ -324,12 +391,10 @@ def resolve_shapes_from_precondition(rule: Rule) -> dict[str, tuple[int, ...]] |
                 left, right = payload
                 if left not in shapes or right not in shapes:
                     continue
-                if (
-                    _known_product(shapes[left]) is not None
-                    and _known_product(shapes[right]) is not None
-                ):
-                    if _known_product(shapes[left]) != _known_product(shapes[right]):
-                        return None
+                lp = _known_product(shapes[left])
+                rp = _known_product(shapes[right])
+                if lp is not None and rp is not None and lp != rp:
+                    return None
             elif kind == "shape_dim_divisible":
                 name, axis, value = payload
                 if name not in shapes:
@@ -435,13 +500,55 @@ def _parse_constraint_pattern(pattern: OpPattern) -> tuple[str, tuple] | None:
     return None
 
 
+# ---------------------------------------------------------------------------
+# Shared utilities
+# ---------------------------------------------------------------------------
+
+
+def _as_scalar(value: Any):
+    """Extract a Python scalar from numpy/torch/ConstPattern wrappers."""
+    if isinstance(value, torch.Tensor):
+        return value.item()
+    if isinstance(value, np.ndarray):
+        if value.shape == ():
+            return value.item()
+        raise UnsupportedOp("ndarray scalar expected")
+    if isinstance(value, ConstPattern):
+        return value.value
+    return value
+
+
+def _normalize_shape_args(args: list[Any]) -> tuple[int, ...]:
+    if len(args) == 1 and isinstance(args[0], (list, tuple)):
+        return tuple(int(_as_scalar(v)) for v in args[0])
+    return tuple(int(_as_scalar(v)) for v in args)
+
+
+def _all_reduce_value(value: Any) -> Any:
+    """vLLM all_reduce: identity for single input, sum for multiple shards."""
+    if isinstance(value, (list, tuple)):
+        if len(value) == 0:
+            raise UnsupportedOp("all_reduce empty inputs")
+        acc = value[0]
+        for item in value[1:]:
+            acc = acc + item
+        return acc
+    return value
+
+
+# ---------------------------------------------------------------------------
+# SMT verification — scalar (z3)
+# ---------------------------------------------------------------------------
+
+
 def prove_scalar(rule: Rule) -> ValidationResult:
+    """Attempt to prove scalar rule equivalence via z3."""
     atoms = sorted(_atom_names(rule.lhs) | _atom_names(rule.rhs))
     env: dict[str, z3.ExprRef] = {name: z3.Real(name) for name in atoms}
 
     try:
-        lhs = _eval_scalar_expr(rule.lhs, env)
-        rhs = _eval_scalar_expr(rule.rhs, env)
+        lhs = _eval_scalar_z3(rule.lhs, env)
+        rhs = _eval_scalar_z3(rule.rhs, env)
     except z3.Z3Exception:
         return ValidationResult(False, "unsupported", "scalar_sort_mismatch")
     except UnsupportedOp:
@@ -450,7 +557,8 @@ def prove_scalar(rule: Rule) -> ValidationResult:
     if z3.is_bool(lhs) and z3.is_bool(rhs):
         mismatch = z3.Xor(lhs, rhs)
     else:
-        mismatch = _as_real(lhs) != _as_real(rhs)
+        mismatch = _z3_as_real(lhs) != _z3_as_real(rhs)
+
     solver = z3.Solver()
     solver.add(mismatch)
     try:
@@ -464,60 +572,59 @@ def prove_scalar(rule: Rule) -> ValidationResult:
     return ValidationResult(False, "unsupported", "unknown_scalar")
 
 
-def _as_bool(expr: z3.ExprRef) -> z3.BoolRef:
+def _z3_as_bool(expr: z3.ExprRef) -> z3.BoolRef:
     if z3.is_bool(expr):
         return expr
     return expr != z3.RealVal(0)
 
 
-def _as_real(expr: z3.ExprRef) -> z3.ArithRef:
+def _z3_as_real(expr: z3.ExprRef) -> z3.ArithRef:
     if z3.is_bool(expr):
         return z3.If(expr, z3.RealVal(1), z3.RealVal(0))
     return expr
 
 
-def _eval_scalar_expr(pattern: Pattern, env: dict[str, z3.ExprRef]):
+def _eval_scalar_z3(pattern: Pattern, env: dict[str, z3.ExprRef]):
+    """Evaluate a pattern into a z3 expression for scalar SMT verification."""
     if isinstance(pattern, AtomPattern):
         return env[pattern.name]
     if isinstance(pattern, ConstPattern):
         v = pattern.value
         if isinstance(v, bool):
             return z3.BoolVal(v)
-        if isinstance(v, int):
-            return z3.RealVal(v)
-        if isinstance(v, float):
+        if isinstance(v, (int, float)):
             return z3.RealVal(v)
         raise UnsupportedOp(f"const {type(v)}")
     if isinstance(pattern, OpPattern):
         op = pattern.op
-        # Handle wrappers first so irrelevant args (e.g., device string in to(...)) are not evaluated.
+        # Handle wrappers first to skip irrelevant args (e.g. device string).
         if op in {"to", "torch.to", "long", "contiguous"}:
             if not pattern.args:
                 raise UnsupportedOp(f"{op} requires at least one arg")
-            return _eval_scalar_expr(pattern.args[0], env)
-        args = [_eval_scalar_expr(arg, env) for arg in pattern.args]
+            return _eval_scalar_z3(pattern.args[0], env)
+        args = [_eval_scalar_z3(arg, env) for arg in pattern.args]
         if op == "Add":
-            return _as_real(args[0]) + _as_real(args[1])
+            return _z3_as_real(args[0]) + _z3_as_real(args[1])
         if op == "Sub":
-            return _as_real(args[0]) - _as_real(args[1])
+            return _z3_as_real(args[0]) - _z3_as_real(args[1])
         if op == "Mult":
-            return _as_real(args[0]) * _as_real(args[1])
+            return _z3_as_real(args[0]) * _z3_as_real(args[1])
         if op == "Neg":
-            return -_as_real(args[0])
+            return -_z3_as_real(args[0])
         if op == "Gt":
-            return _as_real(args[0]) > _as_real(args[1])
+            return _z3_as_real(args[0]) > _z3_as_real(args[1])
         if op == "Lt":
-            return _as_real(args[0]) < _as_real(args[1])
+            return _z3_as_real(args[0]) < _z3_as_real(args[1])
         if op == "GtE":
-            return _as_real(args[0]) >= _as_real(args[1])
+            return _z3_as_real(args[0]) >= _z3_as_real(args[1])
         if op == "NotEq":
-            return _as_real(args[0]) != _as_real(args[1])
+            return _z3_as_real(args[0]) != _z3_as_real(args[1])
         if op == "BitAnd":
-            return z3.And(_as_bool(args[0]), _as_bool(args[1]))
+            return z3.And(_z3_as_bool(args[0]), _z3_as_bool(args[1]))
         if op == "BitOr":
-            return z3.Or(_as_bool(args[0]), _as_bool(args[1]))
+            return z3.Or(_z3_as_bool(args[0]), _z3_as_bool(args[1]))
         if op == "Invert":
-            return z3.Not(_as_bool(args[0]))
+            return z3.Not(_z3_as_bool(args[0]))
         if op == "cumsum":
             return args[0]
         if op == "torch.nn.functional.dropout":
@@ -527,13 +634,19 @@ def _eval_scalar_expr(pattern: Pattern, env: dict[str, z3.ExprRef]):
     raise UnsupportedOp(f"scalar op: {pattern}")
 
 
-def prove_tensor_numpy_z3(
+# ---------------------------------------------------------------------------
+# SMT verification — tensor (z3 + numpy)
+# ---------------------------------------------------------------------------
+
+
+def prove_tensor_smt(
     rule: Rule, shapes: dict[str, tuple[int, ...]]
 ) -> ValidationResult:
+    """Attempt to prove tensor rule equivalence via z3 symbolic arrays."""
     env = {name: _make_symbolic_array(name, shape) for name, shape in shapes.items()}
     try:
-        lhs = _eval_tensor_expr(rule.lhs, env)
-        rhs = _eval_tensor_expr(rule.rhs, env)
+        lhs = _eval_tensor_z3(rule.lhs, env)
+        rhs = _eval_tensor_z3(rule.rhs, env)
     except UnsupportedOp:
         return ValidationResult(False, "unsupported", "tensor_unsupported")
     except Exception:
@@ -542,6 +655,7 @@ def prove_tensor_numpy_z3(
     mismatch = _build_tensor_mismatch(lhs, rhs)
     if mismatch is None:
         return ValidationResult(False, "smt", "shape_mismatch")
+
     solver = z3.Solver()
     timeout_ms = int(os.getenv("INFERCHECK_VALIDATE_TIMEOUT_MS", "200"))
     solver.set("timeout", timeout_ms)
@@ -562,25 +676,33 @@ def _make_symbolic_array(name: str, shape: tuple[int, ...]) -> np.ndarray:
     return arr
 
 
-def _eval_tensor_expr(pattern: Pattern, env: dict[str, Any]):
+def _eval_tensor_z3(pattern: Pattern, env: dict[str, Any]):
+    """Evaluate a pattern over z3-symbolic numpy arrays (SMT path)."""
     if isinstance(pattern, AtomPattern):
         return env[pattern.name]
     if isinstance(pattern, ConstPattern):
         return pattern.value
     if isinstance(pattern, OpPattern):
         op = pattern.op
-        args = [_eval_tensor_arg(arg, env) for arg in pattern.args]
-        kwargs = {k: _eval_tensor_arg(v, env) for k, v in pattern.kwargs.items()}
-        if op in {"Add", "Sub", "Mult", "Neg"}:
-            return _tensor_scalar_op(op, args)
+        args = [_eval_tensor_z3_arg(arg, env) for arg in pattern.args]
+        kwargs = {k: _eval_tensor_z3_arg(v, env) for k, v in pattern.kwargs.items()}
+        # Arithmetic
+        if op == "Add":
+            return args[0] + args[1]
+        if op == "Sub":
+            return args[0] - args[1]
+        if op == "Mult":
+            return args[0] * args[1]
+        if op == "Neg":
+            return -args[0]
         if op in {"torch.pow", "pow"}:
-            return _tensor_pow(args[0], args[1])
+            return _z3_tensor_pow(args[0], args[1])
         if op == "cumsum":
-            axis = int(_as_scalar(args[1]))
-            return np.cumsum(args[0], axis=axis)
+            return np.cumsum(args[0], axis=int(_as_scalar(args[1])))
+        # Shape manipulation
         if op in {"view", "reshape"}:
             target = _normalize_shape_args(args[1:])
-            return _reshape_with_minus_one(args[0], target)
+            return _np_reshape_infer(args[0], target)
         if op in {"unsqueeze", "torch.unsqueeze"}:
             axis = int(_as_scalar(args[1]))
             if axis < 0:
@@ -589,24 +711,30 @@ def _eval_tensor_expr(pattern: Pattern, env: dict[str, Any]):
                 raise UnsupportedOp("unsqueeze axis")
             return np.expand_dims(args[0], axis=axis)
         if op in {"transpose", "torch.transpose"}:
-            axis1 = int(_as_scalar(args[1]))
-            axis2 = int(_as_scalar(args[2]))
-            return np.swapaxes(args[0], axis1, axis2)
-        if op == "contiguous":
+            return np.swapaxes(
+                args[0], int(_as_scalar(args[1])), int(_as_scalar(args[2]))
+            )
+        if op in {"narrow", "torch.narrow"}:
+            axis = int(_as_scalar(args[1]))
+            start = int(_as_scalar(args[2]))
+            length = int(_as_scalar(args[3]))
+            slc = [slice(None)] * args[0].ndim
+            slc[axis] = slice(start, start + length)
+            return args[0][tuple(slc)]
+        # Passthrough
+        if op in {"contiguous", "long"}:
             return args[0]
-        if op == "long":
+        if op in {"to", "torch.to"}:
             return args[0]
         if op == "torch.nn.functional.dropout":
             training = bool(_as_scalar(args[2])) if len(args) > 2 else False
             if training:
-                raise UnsupportedOp(
-                    "dropout training mode not supported in tensor path"
-                )
+                raise UnsupportedOp("dropout training mode not supported")
             return args[0]
-        if op in {"to", "torch.to"}:
-            return args[0]
+        # Reduction / communication
         if op == "torch.ops.vllm.all_reduce":
             return _all_reduce_value(args[0] if len(args) == 1 else args)
+        # Container ops
         if op in {"torch.cat", "cat"}:
             tensors = args[0]
             if not isinstance(tensors, (list, tuple)):
@@ -626,21 +754,15 @@ def _eval_tensor_expr(pattern: Pattern, env: dict[str, Any]):
         if op in {"split", "torch.split"}:
             split_size = int(_as_scalar(args[1]))
             axis = int(kwargs.get("dim", args[2] if len(args) > 2 else -1))
-            return _split_tensor(args[0], split_size, axis)
+            return _np_split(args[0], split_size, axis)
         if op in {"chunk", "torch.chunk"}:
             chunks_value = kwargs.get("chunks", args[1] if len(args) > 1 else None)
             if chunks_value is None:
                 raise UnsupportedOp("missing chunks argument")
             chunks = int(chunks_value)
             axis = int(kwargs.get("dim", args[2] if len(args) > 2 else -1))
-            return _chunk_tensor(args[0], chunks, axis)
-        if op in {"narrow", "torch.narrow"}:
-            axis = int(_as_scalar(args[1]))
-            start = int(_as_scalar(args[2]))
-            length = int(_as_scalar(args[3]))
-            slc = [slice(None)] * args[0].ndim
-            slc[axis] = slice(start, start + length)
-            return args[0][tuple(slc)]
+            return _np_chunk(args[0], chunks, axis)
+        # Linear algebra — fall back to random testing
         if op == "torch.addmm":
             raise UnsupportedOp("force_random_for_addmm")
         if op == "torch._C._nn.linear":
@@ -648,45 +770,43 @@ def _eval_tensor_expr(pattern: Pattern, env: dict[str, Any]):
     raise UnsupportedOp(f"tensor op: {pattern}")
 
 
-def _eval_tensor_arg(value, env: dict[str, Any]):
+def _eval_tensor_z3_arg(value, env: dict[str, Any]):
     if isinstance(value, Pattern):
-        return _eval_tensor_expr(value, env)
+        return _eval_tensor_z3(value, env)
     if isinstance(value, list):
-        return [_eval_tensor_arg(v, env) for v in value]
+        return [_eval_tensor_z3_arg(v, env) for v in value]
     if isinstance(value, tuple):
-        return tuple(_eval_tensor_arg(v, env) for v in value)
+        return tuple(_eval_tensor_z3_arg(v, env) for v in value)
     return value
 
 
-def _tensor_scalar_op(op: str, args: list[Any]):
-    if op == "Add":
-        return args[0] + args[1]
-    if op == "Sub":
-        return args[0] - args[1]
-    if op == "Mult":
-        return args[0] * args[1]
-    if op == "Neg":
-        return -args[0]
-    raise UnsupportedOp(op)
+def _z3_tensor_pow(base: Any, exponent: Any) -> Any:
+    """Compute integer power of z3-symbolic numpy array."""
+    exp = _as_scalar(exponent)
+    if isinstance(exp, np.ndarray):
+        exp = exp.item()
+    if isinstance(exp, float):
+        if exp.is_integer():
+            exp = int(exp)
+        else:
+            raise UnsupportedOp("non-integer tensor pow exponent")
+    if not isinstance(exp, int) or exp < 0:
+        raise UnsupportedOp("unsupported tensor pow exponent")
+    if exp == 0:
+        if isinstance(base, np.ndarray):
+            ones = np.empty(base.shape, dtype=object)
+            for idx in np.ndindex(base.shape):
+                ones[idx] = z3.RealVal(1)
+            return ones
+        return z3.RealVal(1)
+    result = base
+    for _ in range(exp - 1):
+        result = result * base
+    return result
 
 
-def _normalize_shape_args(args: list[Any]) -> tuple[int, ...]:
-    if len(args) == 1 and isinstance(args[0], (list, tuple)):
-        return tuple(int(_as_scalar(v)) for v in args[0])
-    return tuple(int(_as_scalar(v)) for v in args)
-
-
-def _as_scalar(value: Any):
-    if isinstance(value, np.ndarray):
-        if value.shape == ():
-            return value.item()
-        raise UnsupportedOp("ndarray scalar expected")
-    if isinstance(value, ConstPattern):
-        return value.value
-    return value
-
-
-def _reshape_with_minus_one(arr: np.ndarray, target: tuple[int, ...]) -> np.ndarray:
+def _np_reshape_infer(arr: np.ndarray, target: tuple[int, ...]) -> np.ndarray:
+    """Reshape *arr* to *target*, inferring at most one ``-1`` dimension."""
     target_list = list(target)
     neg_one = [i for i, v in enumerate(target_list) if v == -1]
     if len(neg_one) > 1:
@@ -705,7 +825,7 @@ def _reshape_with_minus_one(arr: np.ndarray, target: tuple[int, ...]) -> np.ndar
     return arr.reshape(target_tuple)
 
 
-def _split_tensor(arr: np.ndarray, split_size: int, axis: int):
+def _np_split(arr: np.ndarray, split_size: int, axis: int):
     axis = axis if axis >= 0 else axis + arr.ndim
     if axis < 0 or axis >= arr.ndim:
         raise UnsupportedOp("split axis")
@@ -715,7 +835,7 @@ def _split_tensor(arr: np.ndarray, split_size: int, axis: int):
     return tuple(np.split(arr, sections, axis=axis))
 
 
-def _chunk_tensor(arr: np.ndarray, chunks: int, axis: int):
+def _np_chunk(arr: np.ndarray, chunks: int, axis: int):
     axis = axis if axis >= 0 else axis + arr.ndim
     if axis < 0 or axis >= arr.ndim:
         raise UnsupportedOp("chunk axis")
@@ -740,6 +860,7 @@ def _z3_matmul(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 
 def _build_tensor_mismatch(lhs: Any, rhs: Any):
+    """Build a z3 formula that is satisfiable iff *lhs* != *rhs*."""
     if isinstance(lhs, tuple) and isinstance(rhs, tuple):
         if len(lhs) != len(rhs):
             return z3.BoolVal(True)
@@ -770,35 +891,44 @@ def _build_tensor_mismatch(lhs: Any, rhs: Any):
     return None
 
 
+# ---------------------------------------------------------------------------
+# Random testing (PyTorch)
+# ---------------------------------------------------------------------------
+
+
 def random_test(
     rule: Rule,
     shapes: dict[str, tuple[int, ...]] | None,
     cases: int,
 ) -> ValidationResult:
+    """Test rule equivalence by evaluating with random torch tensors."""
     rng = np.random.default_rng(_seed())
     atoms = sorted(_atom_names(rule.lhs) | _atom_names(rule.rhs))
     if not atoms:
         return ValidationResult(False, "random", "no_atoms")
 
     for _ in range(cases):
-        env = {}
+        env: dict[str, Any] = {}
         for name in atoms:
             shape = shapes.get(name) if shapes else None
             if shape:
-                env[name] = rng.standard_normal(shape).astype(np.float32)
+                env[name] = torch.from_numpy(
+                    rng.standard_normal(shape).astype(np.float32)
+                )
             else:
                 env[name] = float(rng.standard_normal())
         try:
-            lhs = _eval_numeric_expr(rule.lhs, env)
-            rhs = _eval_numeric_expr(rule.rhs, env)
+            lhs = _eval_torch_expr(rule.lhs, env)
+            rhs = _eval_torch_expr(rule.rhs, env)
         except Exception as e:
             return ValidationResult(False, "random", f"eval_error: {e}")
-        if not _numeric_equal(lhs, rhs):
+        if not _torch_equal(lhs, rhs):
             return ValidationResult(False, "random", "counterexample_random")
     return ValidationResult(True, "random", "passed_random")
 
 
 def embedding_random_test(rule: Rule, vocab_size: int | None) -> ValidationResult:
+    """Test embedding-containing rules with appropriate random inputs."""
     if vocab_size is None or vocab_size <= 0:
         return ValidationResult(True, "skip", "embedding_vocab_missing_skip")
     rng = np.random.default_rng(_seed())
@@ -820,16 +950,17 @@ def embedding_random_test(rule: Rule, vocab_size: int | None) -> ValidationResul
         if env is None:
             return ValidationResult(False, "random", "embedding_invalid_shape")
         try:
-            lhs = _eval_numeric_expr(rule.lhs, env)
-            rhs = _eval_numeric_expr(rule.rhs, env)
+            lhs = _eval_torch_expr(rule.lhs, env)
+            rhs = _eval_torch_expr(rule.rhs, env)
         except Exception as e:
             return ValidationResult(False, "random", f"eval_error: {e}")
-        if not _numeric_equal(lhs, rhs):
+        if not _torch_equal(lhs, rhs):
             return ValidationResult(False, "random", "embedding_tested_counterexample")
     return ValidationResult(True, "random", "embedding_tested_passed")
 
 
 def _collect_embedding_role_atoms(rule: Rule) -> tuple[set[str], set[str]]:
+    """Identify atoms used as embedding indices vs. weight tables."""
     input_atoms: set[str] = set()
     weight_atoms: set[str] = set()
     for pattern in (rule.lhs, rule.rhs):
@@ -845,53 +976,6 @@ def _collect_embedding_role_atoms(rule: Rule) -> tuple[set[str], set[str]]:
     return input_atoms, weight_atoms
 
 
-def _find_ops(pattern: Pattern, op_name: str) -> list[OpPattern]:
-    found: list[OpPattern] = []
-    if isinstance(pattern, OpPattern):
-        if pattern.op == op_name:
-            found.append(pattern)
-        for arg in pattern.args:
-            if isinstance(arg, Pattern):
-                found.extend(_find_ops(arg, op_name))
-            elif isinstance(arg, (list, tuple)):
-                for item in arg:
-                    if isinstance(item, Pattern):
-                        found.extend(_find_ops(item, op_name))
-        for value in pattern.kwargs.values():
-            if isinstance(value, Pattern):
-                found.extend(_find_ops(value, op_name))
-            elif isinstance(value, (list, tuple)):
-                for item in value:
-                    if isinstance(item, Pattern):
-                        found.extend(_find_ops(item, op_name))
-    return found
-
-
-def _extract_base_atom(pattern: Pattern) -> str | None:
-    current: Pattern = pattern
-    while isinstance(current, OpPattern) and current.args:
-        if current.op in {
-            "view",
-            "reshape",
-            "contiguous",
-            "long",
-            "to",
-            "torch.to",
-            "narrow",
-            "torch.narrow",
-            "unsqueeze",
-            "torch.unsqueeze",
-        }:
-            next_arg = current.args[0]
-            if isinstance(next_arg, Pattern):
-                current = next_arg
-                continue
-        break
-    if isinstance(current, AtomPattern):
-        return current.name
-    return None
-
-
 def _sample_embedding_env(
     atoms: list[str],
     shapes: dict[str, tuple[int, ...]] | None,
@@ -905,208 +989,225 @@ def _sample_embedding_env(
         shape = shapes.get(name) if shapes else None
         if name in input_atoms:
             token_shape = shape if shape else (2,)
-            env[name] = rng.integers(0, vocab_size, size=token_shape, dtype=np.int64)
-            continue
-        if name in weight_atoms:
+            env[name] = torch.from_numpy(
+                rng.integers(0, vocab_size, size=token_shape).astype(np.int64)
+            )
+        elif name in weight_atoms:
             weight_shape = shape if shape else (vocab_size, 16)
             if len(weight_shape) < 2 or weight_shape[0] < vocab_size:
                 return None
-            env[name] = rng.standard_normal(weight_shape).astype(np.float32)
-            continue
-        if shape:
-            env[name] = rng.standard_normal(shape).astype(np.float32)
+            env[name] = torch.from_numpy(
+                rng.standard_normal(weight_shape).astype(np.float32)
+            )
+        elif shape:
+            env[name] = torch.from_numpy(
+                rng.standard_normal(shape).astype(np.float32)
+            )
         else:
             env[name] = float(rng.standard_normal())
     return env
 
 
-def _eval_numeric_expr(pattern: Pattern, env: dict[str, Any]):
+# -- Torch expression evaluator --------------------------------------------
+
+
+def _to_tensor(value: Any) -> torch.Tensor:
+    """Convert a value to a ``torch.Tensor`` if it isn't already."""
+    if isinstance(value, torch.Tensor):
+        return value
+    if isinstance(value, np.ndarray):
+        return torch.from_numpy(np.ascontiguousarray(value))
+    if isinstance(value, (int, float, bool)):
+        return torch.tensor(value)
+    return torch.as_tensor(value)
+
+
+def _eval_torch_expr(pattern: Pattern, env: dict[str, Any]):
+    """Evaluate a pattern using real PyTorch operations."""
     if isinstance(pattern, AtomPattern):
         return env[pattern.name]
     if isinstance(pattern, WildcardPattern):
-        # Wildcard value is intentionally ignored by operators that support it.
         return None
     if isinstance(pattern, ConstPattern):
         return pattern.value
-    if isinstance(pattern, OpPattern):
-        op = pattern.op
-        if op == "torch.ops.vllm.unified_attention_with_output":
-            q = _eval_numeric_arg(pattern.args[0], env)
-            k = _eval_numeric_arg(pattern.args[1], env)
-            v = _eval_numeric_arg(pattern.args[2], env)
-            return _numeric_unified_attention(q, k, v)
-        if op == "torch._C._nn.scaled_dot_product_attention":
-            q = _eval_numeric_arg(pattern.args[0], env)
-            k = _eval_numeric_arg(pattern.args[1], env)
-            v = _eval_numeric_arg(pattern.args[2], env)
-            kwargs = {
-                k2: _eval_numeric_arg(v2, env) for k2, v2 in pattern.kwargs.items()
-            }
-            return _numeric_scaled_dot_product_attention(q, k, v, kwargs)
-        args = [_eval_numeric_arg(arg, env) for arg in pattern.args]
-        kwargs = {k: _eval_numeric_arg(v, env) for k, v in pattern.kwargs.items()}
-        if op == "Add":
-            return args[0] + args[1]
-        if op == "Sub":
-            return args[0] - args[1]
-        if op == "Mult":
-            return args[0] * args[1]
-        if op == "Neg":
-            return -args[0]
-        if op in {"torch.tanh", "tanh"}:
-            return np.tanh(np.asarray(args[0]))
-        if op in {"torch.pow", "pow"}:
-            return np.power(np.asarray(args[0]), _as_scalar(args[1]))
-        if op == "cumsum":
-            return np.cumsum(np.asarray(args[0]), axis=int(args[1]))
-        if op == "Gt":
-            return args[0] > args[1]
-        if op == "Lt":
-            return args[0] < args[1]
-        if op == "GtE":
-            return args[0] >= args[1]
-        if op == "NotEq":
-            return args[0] != args[1]
-        if op == "BitAnd":
-            return np.logical_and(args[0], args[1])
-        if op == "BitOr":
-            return np.logical_or(args[0], args[1])
-        if op == "Invert":
-            return np.logical_not(args[0])
-        if op == "torch.nn.functional.dropout":
-            training = bool(args[2]) if len(args) > 2 else False
-            if training:
-                raise UnsupportedOp(
-                    "dropout training mode not supported in numeric path"
-                )
-            return args[0]
-        if op in {"narrow", "torch.narrow"}:
-            arr = np.asarray(args[0])
-            axis = int(_as_scalar(args[1]))
-            start = int(_as_scalar(args[2]))
-            length = int(_as_scalar(args[3]))
-            axis = axis if axis >= 0 else axis + arr.ndim
-            if axis < 0 or axis >= arr.ndim:
-                raise UnsupportedOp("narrow axis")
-            if start < 0 or length < 0 or start + length > arr.shape[axis]:
-                raise UnsupportedOp("narrow range")
-            slc = [slice(None)] * arr.ndim
-            slc[axis] = slice(start, start + length)
-            return arr[tuple(slc)]
-        if op == "torch.nn.functional.embedding":
-            if len(args) < 2:
-                raise UnsupportedOp("embedding arity")
-            index = np.asarray(args[0], dtype=np.int64)
-            weight = np.asarray(args[1], dtype=np.float32)
-            if weight.ndim < 2:
-                raise UnsupportedOp("embedding weight rank")
-            if np.any(index < 0) or np.any(index >= weight.shape[0]):
-                raise UnsupportedOp("embedding index out of range")
-            return weight[index]
-        if op in {"torch.nn.functional.layer_norm", "layer_norm"}:
-            x = np.asarray(args[0], dtype=np.float64)
-            normalized_shape = args[1]
-            if isinstance(normalized_shape, (list, tuple)):
-                ns = tuple(int(_as_scalar(v)) for v in normalized_shape)
-            else:
-                ns = (int(_as_scalar(normalized_shape)),)
-            if len(ns) == 0:
-                raise UnsupportedOp("layer_norm normalized_shape empty")
-            if len(ns) > x.ndim:
-                raise UnsupportedOp("layer_norm normalized_shape rank")
-            axes = tuple(range(x.ndim - len(ns), x.ndim))
-            if tuple(x.shape[-len(ns) :]) != ns:
-                raise UnsupportedOp("layer_norm normalized_shape mismatch")
-            weight = args[2] if len(args) > 2 else None
-            bias = args[3] if len(args) > 3 else None
-            eps = float(_as_scalar(args[4])) if len(args) > 4 else 1e-5
-            mean = x.mean(axis=axes, keepdims=True)
-            var = x.var(axis=axes, keepdims=True)
-            out = (x - mean) / np.sqrt(var + eps)
-            if weight is not None:
-                out = out * np.asarray(weight, dtype=np.float64).reshape(ns)
-            if bias is not None:
-                out = out + np.asarray(bias, dtype=np.float64).reshape(ns)
-            return out
-        if op in {"view", "reshape"}:
-            target = _normalize_shape_args(args[1:])
-            return _reshape_with_minus_one(np.asarray(args[0]), target)
-        if op in {"unsqueeze", "torch.unsqueeze"}:
-            axis = int(_as_scalar(args[1]))
-            arr = np.asarray(args[0])
-            if axis < 0:
-                axis += arr.ndim + 1
-            if axis < 0 or axis > arr.ndim:
-                raise UnsupportedOp("unsqueeze axis")
-            return np.expand_dims(arr, axis=axis)
-        if op in {"transpose", "torch.transpose"}:
-            return np.swapaxes(np.asarray(args[0]), int(args[1]), int(args[2]))
-        if op in {"contiguous", "long", "to"}:
-            return args[0]
-        if op == "torch.ops.vllm.all_reduce":
-            return _all_reduce_value(args[0] if len(args) == 1 else args)
-        if op in {"torch.cat", "cat"}:
-            tensors = args[0]
-            if not isinstance(tensors, (list, tuple)):
-                raise UnsupportedOp("cat expects list/tuple inputs")
-            axis = int(_as_scalar(args[1])) if len(args) > 1 else 0
-            return np.concatenate([np.asarray(t) for t in tensors], axis=axis)
-        if op == "__getitem__":
-            if len(args) != 2:
-                raise UnsupportedOp("__getitem__ arity")
-            container, index = args
-            idx = (
-                int(_as_scalar(index))
-                if isinstance(index, (int, float, np.ndarray, ConstPattern, z3.ExprRef))
-                else index
-            )
-            return container[idx]
-        if op in {"split", "torch.split"}:
-            split_size = int(_as_scalar(args[1]))
-            axis = int(kwargs.get("dim", args[2] if len(args) > 2 else -1))
-            return _split_tensor(np.asarray(args[0]), split_size, axis)
-        if op in {"chunk", "torch.chunk"}:
-            chunks_value = kwargs.get("chunks", args[1] if len(args) > 1 else None)
-            if chunks_value is None:
-                raise UnsupportedOp("missing chunks argument")
-            chunks = int(chunks_value)
-            axis = int(kwargs.get("dim", args[2] if len(args) > 2 else -1))
-            return _chunk_tensor(np.asarray(args[0]), chunks, axis)
-        if op == "torch.addmm":
-            return np.asarray(args[0]) + np.asarray(args[1]) @ np.asarray(args[2])
-        if op == "torch._C._nn.linear":
-            out = np.asarray(args[0]) @ np.asarray(args[1]).T
-            if args[2] is None:
-                return out
-            return out + np.asarray(args[2])
-    raise UnsupportedOp(f"numeric op: {pattern}")
+    if not isinstance(pattern, OpPattern):
+        raise UnsupportedOp(f"torch op: {pattern}")
+
+    op = pattern.op
+
+    # Special ops that need selective arg evaluation
+    if op == "torch.ops.vllm.unified_attention_with_output":
+        q = _eval_torch_arg(pattern.args[0], env)
+        k = _eval_torch_arg(pattern.args[1], env)
+        v = _eval_torch_arg(pattern.args[2], env)
+        return _torch_unified_attention(q, k, v)
+    if op == "torch._C._nn.scaled_dot_product_attention":
+        q = _eval_torch_arg(pattern.args[0], env)
+        k = _eval_torch_arg(pattern.args[1], env)
+        v = _eval_torch_arg(pattern.args[2], env)
+        kw = {k2: _eval_torch_arg(v2, env) for k2, v2 in pattern.kwargs.items()}
+        return _torch_sdpa(q, k, v, kw)
+
+    # Standard arg evaluation
+    args = [_eval_torch_arg(arg, env) for arg in pattern.args]
+    kwargs = {k: _eval_torch_arg(v, env) for k, v in pattern.kwargs.items()}
+
+    # Arithmetic
+    if op == "Add":
+        return args[0] + args[1]
+    if op == "Sub":
+        return args[0] - args[1]
+    if op == "Mult":
+        return args[0] * args[1]
+    if op == "Neg":
+        return -args[0]
+    if op in {"torch.tanh", "tanh"}:
+        return torch.tanh(_to_tensor(args[0]))
+    if op in {"torch.pow", "pow"}:
+        return torch.pow(_to_tensor(args[0]).float(), _as_scalar(args[1]))
+    if op == "cumsum":
+        return torch.cumsum(_to_tensor(args[0]), dim=int(args[1]))
+
+    # Comparison / logical
+    if op == "Gt":
+        return args[0] > args[1]
+    if op == "Lt":
+        return args[0] < args[1]
+    if op == "GtE":
+        return args[0] >= args[1]
+    if op == "NotEq":
+        return args[0] != args[1]
+    if op == "BitAnd":
+        return torch.logical_and(_to_tensor(args[0]), _to_tensor(args[1]))
+    if op == "BitOr":
+        return torch.logical_or(_to_tensor(args[0]), _to_tensor(args[1]))
+    if op == "Invert":
+        return torch.logical_not(_to_tensor(args[0]))
+
+    # Passthrough
+    if op in {"contiguous", "long", "to"}:
+        return args[0]
+    if op == "torch.nn.functional.dropout":
+        training = bool(args[2]) if len(args) > 2 else False
+        if training:
+            raise UnsupportedOp("dropout training mode not supported")
+        return args[0]
+
+    # Shape manipulation
+    if op in {"view", "reshape"}:
+        return _to_tensor(args[0]).reshape(_normalize_shape_args(args[1:]))
+    if op in {"unsqueeze", "torch.unsqueeze"}:
+        return _to_tensor(args[0]).unsqueeze(int(_as_scalar(args[1])))
+    if op in {"transpose", "torch.transpose"}:
+        return _to_tensor(args[0]).transpose(int(args[1]), int(args[2]))
+    if op in {"narrow", "torch.narrow"}:
+        return _to_tensor(args[0]).narrow(
+            int(_as_scalar(args[1])),
+            int(_as_scalar(args[2])),
+            int(_as_scalar(args[3])),
+        )
+
+    # Container ops
+    if op == "torch.ops.vllm.all_reduce":
+        return _all_reduce_value(args[0] if len(args) == 1 else args)
+    if op in {"torch.cat", "cat"}:
+        tensors = args[0]
+        if not isinstance(tensors, (list, tuple)):
+            raise UnsupportedOp("cat expects list/tuple")
+        dim = int(_as_scalar(args[1])) if len(args) > 1 else 0
+        return torch.cat([_to_tensor(t) for t in tensors], dim=dim)
+    if op == "__getitem__":
+        if len(args) != 2:
+            raise UnsupportedOp("__getitem__ arity")
+        container, index = args
+        idx = (
+            int(_as_scalar(index))
+            if isinstance(index, (int, float, torch.Tensor, ConstPattern))
+            else index
+        )
+        return container[idx]
+    if op in {"split", "torch.split"}:
+        split_size = int(_as_scalar(args[1]))
+        dim = int(kwargs.get("dim", args[2] if len(args) > 2 else -1))
+        return tuple(_to_tensor(args[0]).split(split_size, dim=dim))
+    if op in {"chunk", "torch.chunk"}:
+        chunks_value = kwargs.get("chunks", args[1] if len(args) > 1 else None)
+        if chunks_value is None:
+            raise UnsupportedOp("missing chunks argument")
+        dim = int(kwargs.get("dim", args[2] if len(args) > 2 else -1))
+        return tuple(_to_tensor(args[0]).chunk(int(chunks_value), dim=dim))
+
+    # Neural network ops
+    if op == "torch.nn.functional.embedding":
+        if len(args) < 2:
+            raise UnsupportedOp("embedding arity")
+        return F.embedding(_to_tensor(args[0]).long(), _to_tensor(args[1]).float())
+    if op in {"torch.nn.functional.layer_norm", "layer_norm"}:
+        x = _to_tensor(args[0]).double()
+        normalized_shape = args[1]
+        ns = (
+            [int(_as_scalar(v)) for v in normalized_shape]
+            if isinstance(normalized_shape, (list, tuple))
+            else [int(_as_scalar(normalized_shape))]
+        )
+        weight = (
+            _to_tensor(args[2]).double()
+            if len(args) > 2 and args[2] is not None
+            else None
+        )
+        bias = (
+            _to_tensor(args[3]).double()
+            if len(args) > 3 and args[3] is not None
+            else None
+        )
+        eps = float(_as_scalar(args[4])) if len(args) > 4 else 1e-5
+        return F.layer_norm(x, ns, weight=weight, bias=bias, eps=eps)
+
+    # Linear algebra
+    if op == "torch.addmm":
+        bias = _to_tensor(args[0]).float()
+        inp = _to_tensor(args[1]).float()
+        weight = _to_tensor(args[2]).float()
+        return torch.matmul(inp, weight) + bias
+    if op == "torch._C._nn.linear":
+        bias = _to_tensor(args[2]).float() if args[2] is not None else None
+        return F.linear(
+            _to_tensor(args[0]).float(), _to_tensor(args[1]).float(), bias
+        )
+
+    raise UnsupportedOp(f"torch op: {pattern}")
 
 
-def _eval_numeric_arg(value, env):
+def _eval_torch_arg(value, env):
     if isinstance(value, Pattern):
-        return _eval_numeric_expr(value, env)
+        return _eval_torch_expr(value, env)
     if isinstance(value, list):
-        return [_eval_numeric_arg(v, env) for v in value]
+        return [_eval_torch_arg(v, env) for v in value]
     if isinstance(value, tuple):
-        return tuple(_eval_numeric_arg(v, env) for v in value)
+        return tuple(_eval_torch_arg(v, env) for v in value)
     return value
 
 
-def _numeric_equal(lhs: Any, rhs: Any) -> bool:
+# -- Torch comparison -------------------------------------------------------
+
+
+def _torch_equal(lhs: Any, rhs: Any) -> bool:
+    """Check approximate equality of two random-test results."""
     if isinstance(lhs, tuple) and isinstance(rhs, tuple):
         if len(lhs) != len(rhs):
             return False
-        return all(_numeric_equal(a, b) for a, b in zip(lhs, rhs))
-    if isinstance(lhs, np.ndarray) or isinstance(rhs, np.ndarray):
-        lhs_arr = np.asarray(lhs)
-        rhs_arr = np.asarray(rhs)
-        if lhs_arr.shape != rhs_arr.shape:
-            if lhs_arr.size != rhs_arr.size:
+        return all(_torch_equal(a, b) for a, b in zip(lhs, rhs))
+    if isinstance(lhs, (torch.Tensor, np.ndarray)) or isinstance(
+        rhs, (torch.Tensor, np.ndarray)
+    ):
+        lhs_t = _to_tensor(lhs).float()
+        rhs_t = _to_tensor(rhs).float()
+        if lhs_t.shape != rhs_t.shape:
+            if lhs_t.numel() != rhs_t.numel():
                 return False
-            # Same policy as SMT path: trivial reshape by numel before compare.
-            lhs_arr = lhs_arr.reshape(-1)
-            rhs_arr = rhs_arr.reshape(-1)
-        return np.allclose(lhs_arr, rhs_arr, atol=1e-2, rtol=1e-2)
+            lhs_t = lhs_t.reshape(-1)
+            rhs_t = rhs_t.reshape(-1)
+        return torch.allclose(lhs_t, rhs_t, atol=1e-2, rtol=1e-2)
     if isinstance(lhs, (bool, np.bool_)) or isinstance(rhs, (bool, np.bool_)):
         return bool(lhs) == bool(rhs)
     if isinstance(lhs, (int, float, np.number)) and isinstance(
@@ -1116,94 +1217,37 @@ def _numeric_equal(lhs: Any, rhs: Any) -> bool:
     return lhs == rhs
 
 
-def _all_reduce_value(value: Any) -> Any:
-    # vLLM all_reduce is identity for a single shard input and sum for multiple shards.
-    if isinstance(value, (list, tuple)):
-        if len(value) == 0:
-            raise UnsupportedOp("all_reduce empty inputs")
-        acc = value[0]
-        for item in value[1:]:
-            acc = acc + item
-        return acc
-    return value
+# -- Attention helpers ------------------------------------------------------
 
 
-def _tensor_pow(base: Any, exponent: Any) -> Any:
-    exp = _as_scalar(exponent)
-    if isinstance(exp, np.ndarray):
-        exp = exp.item()
-    if isinstance(exp, float):
-        if exp.is_integer():
-            exp = int(exp)
-        else:
-            raise UnsupportedOp("non-integer tensor pow exponent")
-    if not isinstance(exp, int) or exp < 0:
-        raise UnsupportedOp("unsupported tensor pow exponent")
-    if exp == 0:
-        if isinstance(base, np.ndarray):
-            ones = np.empty(base.shape, dtype=object)
-            for idx in np.ndindex(base.shape):
-                ones[idx] = z3.RealVal(1)
-            return ones
-        return z3.RealVal(1)
-    result = base
-    for _ in range(exp - 1):
-        result = result * base
-    return result
-
-
-def _numeric_scaled_dot_product_attention(q, k, v, kwargs):
-    q_arr = np.asarray(q, dtype=np.float32)
-    k_arr = np.asarray(k, dtype=np.float32)
-    v_arr = np.asarray(v, dtype=np.float32)
-    if q_arr.ndim < 2 or k_arr.ndim < 2 or v_arr.ndim < 2:
-        raise UnsupportedOp("sdpa_rank")
-    if q_arr.shape[:-2] != k_arr.shape[:-2] or q_arr.shape[:-2] != v_arr.shape[:-2]:
-        raise UnsupportedOp("sdpa_batch_shape")
-    if q_arr.shape[-1] != k_arr.shape[-1]:
-        raise UnsupportedOp("sdpa_head_dim")
-    if k_arr.shape[-2] != v_arr.shape[-2]:
-        raise UnsupportedOp("sdpa_seq_dim")
-
+def _torch_sdpa(q, k, v, kwargs):
+    q_t = _to_tensor(q).float()
+    k_t = _to_tensor(k).float()
+    v_t = _to_tensor(v).float()
     scale = kwargs.get("scale")
-    if scale is None:
-        scale = 1.0 / math.sqrt(float(q_arr.shape[-1]))
-    scores = np.matmul(q_arr, np.swapaxes(k_arr, -1, -2)) * float(scale)
-
+    if isinstance(scale, torch.Tensor):
+        scale = scale.item()
     attn_mask = kwargs.get("attn_mask")
     if attn_mask is not None:
-        mask = np.asarray(attn_mask)
-        if mask.dtype == np.bool_:
-            scores = np.where(mask, scores, -1e9)
-        else:
-            scores = scores + mask.astype(np.float32)
-
-    scores = scores - np.max(scores, axis=-1, keepdims=True)
-    probs = np.exp(scores)
-    probs = probs / np.sum(probs, axis=-1, keepdims=True)
-    return np.matmul(probs, v_arr)
-
-
-def _numeric_unified_attention(q, k, v):
-    q_arr = np.asarray(q, dtype=np.float32)
-    k_arr = np.asarray(k, dtype=np.float32)
-    v_arr = np.asarray(v, dtype=np.float32)
-    q_t = np.swapaxes(q_arr, 1, 2)
-    k_t = np.swapaxes(k_arr, 1, 2)
-    v_t = np.swapaxes(v_arr, 1, 2)
-    out = _numeric_scaled_dot_product_attention(
+        attn_mask = _to_tensor(attn_mask)
+    return F.scaled_dot_product_attention(
         q_t,
         k_t,
         v_t,
-        {
-            "attn_mask": np.array([[[[True, False], [False, True]]]], dtype=bool),
-            "dropout_p": 0.0,
-            "scale": None,
-            "is_causal": False,
-        },
+        attn_mask=attn_mask,
+        scale=scale,
     )
-    return np.swapaxes(out, 1, 2)
 
 
-class UnsupportedOp(Exception):
-    pass
+def _torch_unified_attention(q, k, v):
+    q_t = _to_tensor(q).float()
+    k_t = _to_tensor(k).float()
+    v_t = _to_tensor(v).float()
+    # (batch, seq, heads, head_dim) -> (batch, heads, seq, head_dim)
+    q_t = q_t.transpose(1, 2)
+    k_t = k_t.transpose(1, 2)
+    v_t = v_t.transpose(1, 2)
+    seq_len = q_t.size(-2)
+    mask = torch.eye(seq_len, dtype=torch.bool).unsqueeze(0).unsqueeze(0)
+    out = F.scaled_dot_product_attention(q_t, k_t, v_t, attn_mask=mask)
+    return out.transpose(1, 2)
