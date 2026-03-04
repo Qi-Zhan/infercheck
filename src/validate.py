@@ -10,6 +10,7 @@ import torch.nn.functional as F
 import z3
 import logging
 
+from config import DEVICE
 from rule import AtomPattern, ConstPattern, OpPattern, Pattern, Rule, WildcardPattern
 
 
@@ -914,7 +915,7 @@ def random_test(
             if shape:
                 env[name] = torch.from_numpy(
                     rng.standard_normal(shape).astype(np.float32)
-                )
+                ).to(DEVICE)
             else:
                 env[name] = float(rng.standard_normal())
         try:
@@ -991,18 +992,18 @@ def _sample_embedding_env(
             token_shape = shape if shape else (2,)
             env[name] = torch.from_numpy(
                 rng.integers(0, vocab_size, size=token_shape).astype(np.int64)
-            )
+            ).to(DEVICE)
         elif name in weight_atoms:
             weight_shape = shape if shape else (vocab_size, 16)
             if len(weight_shape) < 2 or weight_shape[0] < vocab_size:
                 return None
             env[name] = torch.from_numpy(
                 rng.standard_normal(weight_shape).astype(np.float32)
-            )
+            ).to(DEVICE)
         elif shape:
             env[name] = torch.from_numpy(
                 rng.standard_normal(shape).astype(np.float32)
-            )
+            ).to(DEVICE)
         else:
             env[name] = float(rng.standard_normal())
     return env
@@ -1012,14 +1013,14 @@ def _sample_embedding_env(
 
 
 def _to_tensor(value: Any) -> torch.Tensor:
-    """Convert a value to a ``torch.Tensor`` if it isn't already."""
+    """Convert a value to a ``torch.Tensor`` on ``DEVICE``."""
     if isinstance(value, torch.Tensor):
-        return value
+        return value.to(DEVICE)
     if isinstance(value, np.ndarray):
-        return torch.from_numpy(np.ascontiguousarray(value))
+        return torch.from_numpy(np.ascontiguousarray(value)).to(DEVICE)
     if isinstance(value, (int, float, bool)):
-        return torch.tensor(value)
-    return torch.as_tensor(value)
+        return torch.tensor(value, device=DEVICE)
+    return torch.as_tensor(value, device=DEVICE)
 
 
 def _eval_torch_expr(pattern: Pattern, env: dict[str, Any]):
@@ -1248,6 +1249,6 @@ def _torch_unified_attention(q, k, v):
     k_t = k_t.transpose(1, 2)
     v_t = v_t.transpose(1, 2)
     seq_len = q_t.size(-2)
-    mask = torch.eye(seq_len, dtype=torch.bool).unsqueeze(0).unsqueeze(0)
+    mask = torch.eye(seq_len, dtype=torch.bool, device=DEVICE).unsqueeze(0).unsqueeze(0)
     out = F.scaled_dot_product_attention(q_t, k_t, v_t, attn_mask=mask)
     return out.transpose(1, 2)
