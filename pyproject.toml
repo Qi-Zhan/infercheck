@@ -1,0 +1,15 @@
+[project]
+name = "infercheck"
+version = "0.1.0"
+description = "Implementation Equivalence Checker for Large Models"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "colorlog>=6.10.1",
+    "dataclasses-json>=0.6.7",
+    "numpy>=2.4.2",
+    "openai>=2.24.0",
+    "safetensors>=0.7.0",
+    "torch==2.10.0",
+    "z3-solver>=4.16.0.0",
+]
