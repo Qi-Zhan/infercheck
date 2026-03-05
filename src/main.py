@@ -8,14 +8,14 @@ from rule import Rule, learn_from_match
 from validate import validate, set_embedding_vocab_size
 from config import setup_logging
 from infer_input import load_relations_from_json
-from utils import hf_to_vllm_qkv, hf_to_vllm_qkv_bias, graph_index_of
+from utils import graph_index_of
 from constant_analysis import ConstantAnalyzer
 from dependency_analysis import DependencyAnalyzer
 from relation import relate, equal, UnRelated
+from torch_execute import run_torch_op
 
 
 import torch
-import operator
 import itertools
 import logging
 import argparse
@@ -28,26 +28,6 @@ logger = logging.getLogger(__name__)
 
 # TODO: fix these hacks
 torch.empty = torch.zeros
-
-EXEC_GLOBALS = {
-    "torch": torch,
-    "device": torch.device,
-    "Add": operator.add,
-    "Mult": operator.mul,
-    "Sub": operator.sub,
-    "NotEq": operator.ne,
-    "Neg": operator.neg,
-    "MatMult": operator.matmul,
-    "Gt": operator.gt,
-    "Lt": operator.lt,
-    "GtE": operator.ge,
-    "BitAnd": operator.and_,
-    "BitOr": operator.or_,
-    "Invert": operator.invert,
-    "hf_to_vllm_qkv": hf_to_vllm_qkv,
-    "hf_to_vllm_qkv_bias": hf_to_vllm_qkv_bias,
-}
-
 
 def _load_vocab_size(config_json: str | None) -> int | None:
     if not config_json:
@@ -235,17 +215,14 @@ def execute(node: Node, env, G: Graph, uf: UnionFind):
     logging.debug(f"execute {node.name} = {code}")
     args = [get_arg(arg) for arg in node.args]
     kwargs = {k: get_arg(v) for k, v in node.kwargs.items()}
-    # TODO: fix this
-    kwargs.pop("attn_mask", None)
-    kwargs.pop("scale", None)
     try:
-        if node.is_method:
-            obj = args[0]
-            method = getattr(obj, node.op)
-            value = method(*args[1:], **kwargs)
-        else:
-            f = eval(node.op, EXEC_GLOBALS)
-            value = f(*args, **kwargs)
+        value = run_torch_op(
+            node.op,
+            args,
+            kwargs,
+            is_method=node.is_method,
+            drop_kwargs={"attn_mask", "scale"},
+        )
     except Exception as e:
         logging.error(f"Error when executing: {code} -> {e}")
         breakpoint()

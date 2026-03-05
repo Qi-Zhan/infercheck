@@ -1,13 +1,15 @@
-## Install
+# Install
 
-```
-pip install torch==2.9.0
-pip install colorlog
-pip install dataclasses_json
+We assume [uv](https://docs.astral.sh/uv/getting-started/installation/) is installed. Then you can run the following command to install infercheck:
+
+```bash
+uv venv
+uv sync
 ```
 
-## Run
 
-```
-python ./src/main.py ./dataset/gpt2/cg_transformers.py ./dataset/gpt2/cg_vllm.py 
-```
+# Motivating Example
+
+
+# Replicate Experiments
+

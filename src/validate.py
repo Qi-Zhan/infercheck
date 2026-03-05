@@ -12,6 +12,7 @@ import logging
 
 from config import DEVICE
 from rule import AtomPattern, ConstPattern, OpPattern, Pattern, Rule, WildcardPattern
+from torch_execute import METHOD_STYLE_OPS, run_torch_op
 
 
 # ---------------------------------------------------------------------------
@@ -1053,70 +1054,15 @@ def _eval_torch_expr(pattern: Pattern, env: dict[str, Any]):
     args = [_eval_torch_arg(arg, env) for arg in pattern.args]
     kwargs = {k: _eval_torch_arg(v, env) for k, v in pattern.kwargs.items()}
 
-    # Arithmetic
-    if op == "Add":
-        return args[0] + args[1]
-    if op == "Sub":
-        return args[0] - args[1]
-    if op == "Mult":
-        return args[0] * args[1]
-    if op == "Neg":
-        return -args[0]
-    if op in {"torch.tanh", "tanh"}:
-        return torch.tanh(_to_tensor(args[0]))
-    if op in {"torch.pow", "pow"}:
-        return torch.pow(_to_tensor(args[0]).float(), _as_scalar(args[1]))
-    if op == "cumsum":
-        return torch.cumsum(_to_tensor(args[0]), dim=int(args[1]))
-
-    # Comparison / logical
-    if op == "Gt":
-        return args[0] > args[1]
-    if op == "Lt":
-        return args[0] < args[1]
-    if op == "GtE":
-        return args[0] >= args[1]
-    if op == "NotEq":
-        return args[0] != args[1]
-    if op == "BitAnd":
-        return torch.logical_and(_to_tensor(args[0]), _to_tensor(args[1]))
-    if op == "BitOr":
-        return torch.logical_or(_to_tensor(args[0]), _to_tensor(args[1]))
-    if op == "Invert":
-        return torch.logical_not(_to_tensor(args[0]))
-
-    # Passthrough
-    if op in {"contiguous", "long", "to"}:
-        return args[0]
     if op == "torch.nn.functional.dropout":
         training = bool(args[2]) if len(args) > 2 else False
         if training:
             raise UnsupportedOp("dropout training mode not supported")
         return args[0]
 
-    # Shape manipulation
-    if op in {"view", "reshape"}:
-        return _to_tensor(args[0]).reshape(_normalize_shape_args(args[1:]))
-    if op in {"unsqueeze", "torch.unsqueeze"}:
-        return _to_tensor(args[0]).unsqueeze(int(_as_scalar(args[1])))
-    if op in {"transpose", "torch.transpose"}:
-        return _to_tensor(args[0]).transpose(int(args[1]), int(args[2]))
-    if op in {"narrow", "torch.narrow"}:
-        return _to_tensor(args[0]).narrow(
-            int(_as_scalar(args[1])),
-            int(_as_scalar(args[2])),
-            int(_as_scalar(args[3])),
-        )
-
     # Container ops
     if op == "torch.ops.vllm.all_reduce":
         return _all_reduce_value(args[0] if len(args) == 1 else args)
-    if op in {"torch.cat", "cat"}:
-        tensors = args[0]
-        if not isinstance(tensors, (list, tuple)):
-            raise UnsupportedOp("cat expects list/tuple")
-        dim = int(_as_scalar(args[1])) if len(args) > 1 else 0
-        return torch.cat([_to_tensor(t) for t in tensors], dim=dim)
     if op == "__getitem__":
         if len(args) != 2:
             raise UnsupportedOp("__getitem__ arity")
@@ -1127,56 +1073,14 @@ def _eval_torch_expr(pattern: Pattern, env: dict[str, Any]):
             else index
         )
         return container[idx]
-    if op in {"split", "torch.split"}:
-        split_size = int(_as_scalar(args[1]))
-        dim = int(kwargs.get("dim", args[2] if len(args) > 2 else -1))
-        return tuple(_to_tensor(args[0]).split(split_size, dim=dim))
-    if op in {"chunk", "torch.chunk"}:
-        chunks_value = kwargs.get("chunks", args[1] if len(args) > 1 else None)
-        if chunks_value is None:
-            raise UnsupportedOp("missing chunks argument")
-        dim = int(kwargs.get("dim", args[2] if len(args) > 2 else -1))
-        return tuple(_to_tensor(args[0]).chunk(int(chunks_value), dim=dim))
 
-    # Neural network ops
-    if op == "torch.nn.functional.embedding":
-        if len(args) < 2:
-            raise UnsupportedOp("embedding arity")
-        return F.embedding(_to_tensor(args[0]).long(), _to_tensor(args[1]).float())
-    if op in {"torch.nn.functional.layer_norm", "layer_norm"}:
-        x = _to_tensor(args[0]).double()
-        normalized_shape = args[1]
-        ns = (
-            [int(_as_scalar(v)) for v in normalized_shape]
-            if isinstance(normalized_shape, (list, tuple))
-            else [int(_as_scalar(normalized_shape))]
-        )
-        weight = (
-            _to_tensor(args[2]).double()
-            if len(args) > 2 and args[2] is not None
-            else None
-        )
-        bias = (
-            _to_tensor(args[3]).double()
-            if len(args) > 3 and args[3] is not None
-            else None
-        )
-        eps = float(_as_scalar(args[4])) if len(args) > 4 else 1e-5
-        return F.layer_norm(x, ns, weight=weight, bias=bias, eps=eps)
-
-    # Linear algebra
-    if op == "torch.addmm":
-        bias = _to_tensor(args[0]).float()
-        inp = _to_tensor(args[1]).float()
-        weight = _to_tensor(args[2]).float()
-        return torch.matmul(inp, weight) + bias
-    if op == "torch._C._nn.linear":
-        bias = _to_tensor(args[2]).float() if args[2] is not None else None
-        return F.linear(
-            _to_tensor(args[0]).float(), _to_tensor(args[1]).float(), bias
-        )
-
-    raise UnsupportedOp(f"torch op: {pattern}")
+    # Reuse the same op execution core as main.execute.
+    return run_torch_op(
+        op,
+        args,
+        kwargs,
+        is_method=op in METHOD_STYLE_OPS,
+    )
 
 
 def _eval_torch_arg(value, env):
