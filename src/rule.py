@@ -17,10 +17,17 @@ class Pattern:
     def match(self, node, binding, egraph: EGraph):
         raise NotImplementedError("Subclasses should implement this method.")
 
+    def _pformat(self, indent: int = 0) -> list[str]:
+        raise NotImplementedError("Subclasses should implement this method.")
+
+    def pprint(self, indent: int = 0) -> None:
+        print("\n".join(self._pformat(indent)))
+
 
 @dataclass
 class AtomPattern(Pattern):
     name: str
+    shape: tuple[int, ...]
 
     def match(self, node: Node, binding: dict, egraph: EGraph):
         if not isinstance(node, Node):
@@ -37,6 +44,10 @@ class AtomPattern(Pattern):
 
     def __str__(self):
         return self.name
+
+    def _pformat(self, indent: int = 0) -> list[str]:
+        shape_str = f": {self.shape}" if self.shape is not None else ""
+        return [" " * indent + f"{self.name}{shape_str}"]
 
     def eq(self, other, mapping: dict[str, str]):
         if not isinstance(other, AtomPattern):
@@ -67,6 +78,9 @@ class ConstPattern(Pattern):
             node = egraph.uf.data[egraph.find(node.id)]
         return equal(self.value, node)
 
+    def _pformat(self, indent: int = 0) -> list[str]:
+        return [" " * indent + f"Const({self.value})"]
+
     def eq(self, other, mapping: dict[str, str]):
         return isinstance(other, ConstPattern) and self.value == other.value
 
@@ -81,6 +95,9 @@ class ConstPattern(Pattern):
 class WildcardPattern(Pattern):
     def match(self, node, binding: dict, egraph: EGraph):
         return True
+
+    def _pformat(self, indent: int = 0) -> list[str]:
+        return [" " * indent + "_"]
 
     def eq(self, other, mapping: dict[str, str]):
         return isinstance(other, WildcardPattern)
@@ -97,6 +114,7 @@ class OpPattern(Pattern):
     op: str
     args: list[Pattern]
     kwargs: dict[str, Pattern]
+    shape: tuple[int, ...]
 
     def match(self, node: Node, binding: dict, egraph: EGraph):
 
@@ -147,6 +165,33 @@ class OpPattern(Pattern):
             binding.update(candidate_binding)
             return True
         return False
+
+    def _pformat(self, indent: int = 0) -> list[str]:
+        shape_str = f": {self.shape}" if self.shape is not None else ""
+        header = " " * indent + f"{self.op}{shape_str}"
+        lines = [header]
+        child_indent = indent + 2
+        for arg in self.args:
+            if isinstance(arg, Pattern):
+                lines.extend(arg._pformat(child_indent))
+            elif isinstance(arg, (list, tuple)):
+                lines.append(" " * child_indent + "[")
+                for item in arg:
+                    if isinstance(item, Pattern):
+                        lines.extend(item._pformat(child_indent + 2))
+                    else:
+                        lines.append(" " * (child_indent + 2) + repr(item))
+                lines.append(" " * child_indent + "]")
+            else:
+                lines.append(" " * child_indent + repr(arg))
+        for key, val in (self.kwargs or {}).items():
+            if isinstance(val, Pattern):
+                kv_lines = val._pformat(child_indent)
+                kv_lines[0] = " " * child_indent + f"{key}=" + kv_lines[0].lstrip()
+                lines.extend(kv_lines)
+            else:
+                lines.append(" " * child_indent + f"{key}={val!r}")
+        return lines
 
     def __repr__(self):
         return self.__str__()
@@ -306,6 +351,18 @@ class Rule:
         mapping = {}
         return self.lhs.eq(other.lhs, mapping) and self.rhs.eq(other.rhs, mapping)
 
+    def pprint(self) -> None:
+        lines = ["Rule:"]
+        lines.append("  LHS:")
+        for line in self.lhs._pformat(indent=4):
+            lines.append(line)
+        lines.append("  RHS:")
+        for line in self.rhs._pformat(indent=4):
+            lines.append(line)
+        if self.precondition:
+            lines.append(f"  where: {self._format_preconditions()}")
+        print("\n".join(lines))
+
 
 import torch
 
@@ -325,16 +382,17 @@ def build_pattern(node: ExtractNode, eg: EGraph, root_map: dict[int, str]) -> Pa
             ]
         )
     elif isinstance(node, ExtractNode):
+        shape = eg.G.id2node[node.id].type.shape
         nid = eg.find(node.id)
         if nid in root_map:
-            return AtomPattern(name=root_map[nid])
+            return AtomPattern(name=root_map[nid], shape=shape)
         assert node.op != "input"
         args_pattern = [build_pattern(arg, eg, root_map) for arg in node.args]
         kwargs_patterns = {
             key: build_pattern(value, eg, root_map)
             for key, value in node.kwargs.items()
         }
-        return OpPattern(op=node.op, args=args_pattern, kwargs=kwargs_patterns)
+        return OpPattern(op=node.op, args=args_pattern, kwargs=kwargs_patterns, shape=shape)
     else:
         # we do not care about strings such as "transformer.h.0.attn.attn"
         if isinstance(node, str):

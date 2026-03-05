@@ -92,6 +92,7 @@ class TensorType(DType):
 class ListType(DType):
     def __init__(self, elem_type: list[DType]):
         self.elem_type = elem_type
+        self.shape = tuple(elem.shape for elem in elem_type)
 
     def materialize(self):
         return [elem.materialize() for elem in self.elem_type]
@@ -106,6 +107,7 @@ class ListType(DType):
 class TupleType(DType):
     def __init__(self, elem_type: list[DType]):
         self.elem_type = elem_type
+        self.shape = tuple(elem.shape for elem in elem_type)
 
     def materialize(self):
         return tuple(elem.materialize() for elem in self.elem_type)

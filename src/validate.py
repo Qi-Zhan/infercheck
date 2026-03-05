@@ -520,12 +520,6 @@ def _as_scalar(value: Any):
     return value
 
 
-def _normalize_shape_args(args: list[Any]) -> tuple[int, ...]:
-    if len(args) == 1 and isinstance(args[0], (list, tuple)):
-        return tuple(int(_as_scalar(v)) for v in args[0])
-    return tuple(int(_as_scalar(v)) for v in args)
-
-
 def _all_reduce_value(value: Any) -> Any:
     """vLLM all_reduce: identity for single input, sum for multiple shards."""
     if isinstance(value, (list, tuple)):
@@ -681,95 +675,98 @@ def _make_symbolic_array(name: str, shape: tuple[int, ...]) -> np.ndarray:
 def _eval_tensor_z3(pattern: Pattern, env: dict[str, Any]):
     """Evaluate a pattern over z3-symbolic numpy arrays (SMT path)."""
     if isinstance(pattern, AtomPattern):
-        return env[pattern.name]
-    if isinstance(pattern, ConstPattern):
+        result = env[pattern.name]
+    elif isinstance(pattern, ConstPattern):
         return pattern.value
-    if isinstance(pattern, OpPattern):
+    elif isinstance(pattern, OpPattern):
         op = pattern.op
         args = [_eval_tensor_z3_arg(arg, env) for arg in pattern.args]
         kwargs = {k: _eval_tensor_z3_arg(v, env) for k, v in pattern.kwargs.items()}
-        # Arithmetic
-        if op == "Add":
-            return args[0] + args[1]
-        if op == "Sub":
-            return args[0] - args[1]
-        if op == "Mult":
-            return args[0] * args[1]
-        if op == "Neg":
-            return -args[0]
-        if op in {"torch.pow", "pow"}:
-            return _z3_tensor_pow(args[0], args[1])
-        if op == "cumsum":
-            return np.cumsum(args[0], axis=int(_as_scalar(args[1])))
-        # Shape manipulation
-        if op in {"view", "reshape"}:
-            target = _normalize_shape_args(args[1:])
-            return _np_reshape_infer(args[0], target)
-        if op in {"unsqueeze", "torch.unsqueeze"}:
-            axis = int(_as_scalar(args[1]))
-            if axis < 0:
-                axis += args[0].ndim + 1
-            if axis < 0 or axis > args[0].ndim:
-                raise UnsupportedOp("unsqueeze axis")
-            return np.expand_dims(args[0], axis=axis)
-        if op in {"transpose", "torch.transpose"}:
-            return np.swapaxes(
-                args[0], int(_as_scalar(args[1])), int(_as_scalar(args[2]))
-            )
-        if op in {"narrow", "torch.narrow"}:
-            axis = int(_as_scalar(args[1]))
-            start = int(_as_scalar(args[2]))
-            length = int(_as_scalar(args[3]))
-            slc = [slice(None)] * args[0].ndim
-            slc[axis] = slice(start, start + length)
-            return args[0][tuple(slc)]
-        # Passthrough
-        if op in {"contiguous", "long"}:
-            return args[0]
-        if op in {"to", "torch.to"}:
-            return args[0]
-        if op == "torch.nn.functional.dropout":
-            training = bool(_as_scalar(args[2])) if len(args) > 2 else False
-            if training:
-                raise UnsupportedOp("dropout training mode not supported")
-            return args[0]
-        # Reduction / communication
-        if op == "torch.ops.vllm.all_reduce":
-            return _all_reduce_value(args[0] if len(args) == 1 else args)
-        # Container ops
-        if op in {"torch.cat", "cat"}:
-            tensors = args[0]
-            if not isinstance(tensors, (list, tuple)):
-                raise UnsupportedOp("cat expects list/tuple inputs")
-            axis = int(_as_scalar(args[1])) if len(args) > 1 else 0
-            return np.concatenate([np.asarray(t) for t in tensors], axis=axis)
-        if op == "__getitem__":
-            if len(args) != 2:
-                raise UnsupportedOp("__getitem__ arity")
-            container, index = args
-            idx = (
-                int(_as_scalar(index))
-                if isinstance(index, (int, float, np.ndarray, ConstPattern, z3.ExprRef))
-                else index
-            )
-            return container[idx]
-        if op in {"split", "torch.split"}:
-            split_size = int(_as_scalar(args[1]))
-            axis = int(kwargs.get("dim", args[2] if len(args) > 2 else -1))
-            return _np_split(args[0], split_size, axis)
-        if op in {"chunk", "torch.chunk"}:
-            chunks_value = kwargs.get("chunks", args[1] if len(args) > 1 else None)
-            if chunks_value is None:
-                raise UnsupportedOp("missing chunks argument")
-            chunks = int(chunks_value)
-            axis = int(kwargs.get("dim", args[2] if len(args) > 2 else -1))
-            return _np_chunk(args[0], chunks, axis)
-        # Linear algebra — fall back to random testing
-        if op == "torch.addmm":
-            raise UnsupportedOp("force_random_for_addmm")
-        if op == "torch._C._nn.linear":
-            raise UnsupportedOp("force_random_for_linear")
-    raise UnsupportedOp(f"tensor op: {pattern}")
+        match op:
+            case "Add":
+                result = args[0] + args[1]
+            case "Sub":
+                result = args[0] - args[1]
+            case "Mult":
+                result = args[0] * args[1]
+            case "Neg":
+                result = -args[0]
+            case "pow" | "torch.pow":
+                result = _z3_tensor_pow(args[0], args[1])
+            case "cumsum":
+                result = np.cumsum(args[0], axis=int(_as_scalar(args[1])))
+            case "view" | "reshape":
+                target = _normalize_shape_args(args[1:])
+                result = _np_reshape_infer(args[0], target)
+            case "unsqueeze" | "torch.unsqueeze":
+                axis = int(_as_scalar(args[1]))
+                if axis < 0:
+                    axis += args[0].ndim + 1
+                if axis < 0 or axis > args[0].ndim:
+                    raise UnsupportedOp("unsqueeze axis")
+                result = np.expand_dims(args[0], axis=axis)
+            case "transpose" | "torch.transpose":
+                result = np.swapaxes(
+                    args[0], int(_as_scalar(args[1])), int(_as_scalar(args[2]))
+                )
+            case "narrow" | "torch.narrow":
+                axis = int(_as_scalar(args[1]))
+                start = int(_as_scalar(args[2]))
+                length = int(_as_scalar(args[3]))
+                slc = [slice(None)] * args[0].ndim
+                slc[axis] = slice(start, start + length)
+                result = args[0][tuple(slc)]
+            case "contiguous" | "long" | "to" | "torch.to":
+                result = args[0]
+            case "torch.nn.functional.dropout":
+                if len(args) > 2 and bool(_as_scalar(args[2])):
+                    raise UnsupportedOp("dropout training mode not supported")
+                result = args[0]
+            case "torch.ops.vllm.all_reduce":
+                result = _all_reduce_value(args[0] if len(args) == 1 else args)
+            case "torch.cat" | "cat":
+                tensors = args[0]
+                if not isinstance(tensors, (list, tuple)):
+                    raise UnsupportedOp("cat expects list/tuple inputs")
+                axis = int(_as_scalar(args[1])) if len(args) > 1 else 0
+                result = np.concatenate([np.asarray(t) for t in tensors], axis=axis)
+            case "__getitem__":
+                if len(args) != 2:
+                    raise UnsupportedOp("__getitem__ arity")
+                container, index = args
+                idx = (
+                    int(_as_scalar(index))
+                    if isinstance(
+                        index, (int, float, np.ndarray, ConstPattern, z3.ExprRef)
+                    )
+                    else index
+                )
+                result = container[idx]
+            case "split" | "torch.split":
+                split_size = int(_as_scalar(args[1]))
+                axis = int(kwargs.get("dim", args[2] if len(args) > 2 else -1))
+                result = _np_split(args[0], split_size, axis)
+            case "chunk" | "torch.chunk":
+                chunks_value = kwargs.get("chunks", args[1] if len(args) > 1 else None)
+                if chunks_value is None:
+                    raise UnsupportedOp("missing chunks argument")
+                result = _np_chunk(
+                    args[0],
+                    int(chunks_value),
+                    int(kwargs.get("dim", args[2] if len(args) > 2 else -1)),
+                )
+            case "torch.addmm":
+                raise UnsupportedOp("force_random_for_addmm")
+            case "torch._C._nn.linear":
+                raise UnsupportedOp("force_random_for_linear")
+            case _:
+                raise UnsupportedOp(f"tensor op: {op}")
+    else:
+        raise UnsupportedOp(f"tensor op: {pattern}")
+    # Apply shape constraint (reshape to known output shape).
+    if pattern.shape is not None and isinstance(result, np.ndarray):
+        result = _np_reshape_infer(result, pattern.shape)
+    return result
 
 
 def _eval_tensor_z3_arg(value, env: dict[str, Any]):
@@ -805,6 +802,12 @@ def _z3_tensor_pow(base: Any, exponent: Any) -> Any:
     for _ in range(exp - 1):
         result = result * base
     return result
+
+
+def _normalize_shape_args(args: list[Any]) -> tuple[int, ...]:
+    if len(args) == 1 and isinstance(args[0], (list, tuple)):
+        return tuple(int(_as_scalar(v)) for v in args[0])
+    return tuple(int(_as_scalar(v)) for v in args)
 
 
 def _np_reshape_infer(arr: np.ndarray, target: tuple[int, ...]) -> np.ndarray:
@@ -1027,60 +1030,22 @@ def _to_tensor(value: Any) -> torch.Tensor:
 def _eval_torch_expr(pattern: Pattern, env: dict[str, Any]):
     """Evaluate a pattern using real PyTorch operations."""
     if isinstance(pattern, AtomPattern):
-        return env[pattern.name]
-    if isinstance(pattern, WildcardPattern):
+        result = env[pattern.name]
+    elif isinstance(pattern, WildcardPattern):
         return None
-    if isinstance(pattern, ConstPattern):
+    elif isinstance(pattern, ConstPattern):
         return pattern.value
-    if not isinstance(pattern, OpPattern):
+    elif isinstance(pattern, OpPattern):
+        op = pattern.op
+        args = [_eval_torch_arg(arg, env) for arg in pattern.args]
+        kwargs = {k: _eval_torch_arg(v, env) for k, v in pattern.kwargs.items()}
+        result = run_torch_op(op, args, kwargs, is_method=op in METHOD_STYLE_OPS)
+    else:
         raise UnsupportedOp(f"torch op: {pattern}")
-
-    op = pattern.op
-
-    # Special ops that need selective arg evaluation
-    if op == "torch.ops.vllm.unified_attention_with_output":
-        q = _eval_torch_arg(pattern.args[0], env)
-        k = _eval_torch_arg(pattern.args[1], env)
-        v = _eval_torch_arg(pattern.args[2], env)
-        return _torch_unified_attention(q, k, v)
-    if op == "torch._C._nn.scaled_dot_product_attention":
-        q = _eval_torch_arg(pattern.args[0], env)
-        k = _eval_torch_arg(pattern.args[1], env)
-        v = _eval_torch_arg(pattern.args[2], env)
-        kw = {k2: _eval_torch_arg(v2, env) for k2, v2 in pattern.kwargs.items()}
-        return _torch_sdpa(q, k, v, kw)
-
-    # Standard arg evaluation
-    args = [_eval_torch_arg(arg, env) for arg in pattern.args]
-    kwargs = {k: _eval_torch_arg(v, env) for k, v in pattern.kwargs.items()}
-
-    if op == "torch.nn.functional.dropout":
-        training = bool(args[2]) if len(args) > 2 else False
-        if training:
-            raise UnsupportedOp("dropout training mode not supported")
-        return args[0]
-
-    # Container ops
-    if op == "torch.ops.vllm.all_reduce":
-        return _all_reduce_value(args[0] if len(args) == 1 else args)
-    if op == "__getitem__":
-        if len(args) != 2:
-            raise UnsupportedOp("__getitem__ arity")
-        container, index = args
-        idx = (
-            int(_as_scalar(index))
-            if isinstance(index, (int, float, torch.Tensor, ConstPattern))
-            else index
-        )
-        return container[idx]
-
-    # Reuse the same op execution core as main.execute.
-    return run_torch_op(
-        op,
-        args,
-        kwargs,
-        is_method=op in METHOD_STYLE_OPS,
-    )
+    # Apply shape constraint (reshape to known output shape).
+    if pattern.shape is not None and isinstance(result, torch.Tensor):
+        result = result.reshape(pattern.shape)
+    return result
 
 
 def _eval_torch_arg(value, env):
@@ -1120,39 +1085,3 @@ def _torch_equal(lhs: Any, rhs: Any) -> bool:
     ):
         return math.isclose(float(lhs), float(rhs), rel_tol=1e-2, abs_tol=1e-2)
     return lhs == rhs
-
-
-# -- Attention helpers ------------------------------------------------------
-
-
-def _torch_sdpa(q, k, v, kwargs):
-    q_t = _to_tensor(q).float()
-    k_t = _to_tensor(k).float()
-    v_t = _to_tensor(v).float()
-    scale = kwargs.get("scale")
-    if isinstance(scale, torch.Tensor):
-        scale = scale.item()
-    attn_mask = kwargs.get("attn_mask")
-    if attn_mask is not None:
-        attn_mask = _to_tensor(attn_mask)
-    return F.scaled_dot_product_attention(
-        q_t,
-        k_t,
-        v_t,
-        attn_mask=attn_mask,
-        scale=scale,
-    )
-
-
-def _torch_unified_attention(q, k, v):
-    q_t = _to_tensor(q).float()
-    k_t = _to_tensor(k).float()
-    v_t = _to_tensor(v).float()
-    # (batch, seq, heads, head_dim) -> (batch, heads, seq, head_dim)
-    q_t = q_t.transpose(1, 2)
-    k_t = k_t.transpose(1, 2)
-    v_t = v_t.transpose(1, 2)
-    seq_len = q_t.size(-2)
-    mask = torch.eye(seq_len, dtype=torch.bool, device=DEVICE).unsqueeze(0).unsqueeze(0)
-    out = F.scaled_dot_product_attention(q_t, k_t, v_t, attn_mask=mask)
-    return out.transpose(1, 2)
