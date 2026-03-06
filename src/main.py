@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 
 # TODO: fix these hacks
 torch.empty = torch.zeros
+torch.manual_seed(1000)
 
 def _load_vocab_size(config_json: str | None) -> int | None:
     if not config_json:
@@ -221,7 +222,6 @@ def execute(node: Node, env, G: Graph, uf: UnionFind):
             args,
             kwargs,
             is_method=node.is_method,
-            drop_kwargs={"attn_mask", "scale"},
         )
     except Exception as e:
         logging.error(f"Error when executing: {code} -> {e}")

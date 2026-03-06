@@ -199,6 +199,39 @@ def _atom_names(pattern: Pattern) -> set[str]:
     return set()
 
 
+def _collect_atom_shape_hints(pattern: Pattern) -> dict[str, list[Any]]:
+    """Collect all runtime shape hints from AtomPattern annotations."""
+    if isinstance(pattern, AtomPattern):
+        return {pattern.name: [pattern.shape]}
+    if isinstance(pattern, OpPattern):
+        hints: dict[str, list[Any]] = {}
+        for child, _, _ in _iter_child_patterns(pattern):
+            child_hints = _collect_atom_shape_hints(child)
+            for name, shapes in child_hints.items():
+                hints.setdefault(name, []).extend(shapes)
+        return hints
+    return {}
+
+
+def _prefer_shape_hint(left: Any, right: Any) -> Any:
+    """Choose the more informative of two competing shape hints."""
+    if _is_container_shape(left) and not _is_container_shape(right):
+        return left
+    if _is_container_shape(right) and not _is_container_shape(left):
+        return right
+    if _is_tensor_shape(right) and _is_tensor_shape(left):
+        return right if (len(right), right) > (len(left), left) else left
+    return left
+
+
+def _is_container_shape(shape: Any) -> bool:
+    return isinstance(shape, tuple) and bool(shape) and isinstance(shape[0], tuple)
+
+
+def _is_tensor_shape(shape: Any) -> bool:
+    return isinstance(shape, tuple) and all(isinstance(dim, int) for dim in shape)
+
+
 def _has_forbidden_wildcard(
     pattern: Pattern,
     parent_op: str | None = None,
@@ -250,7 +283,7 @@ def _has_embedding_op(rule: Rule) -> bool:
     return "torch.nn.functional.embedding" in ops
 
 
-def _requires_shape_precondition(rule: Rule) -> bool:
+def _requires_tensor_shapes(rule: Rule) -> bool:
     ops = set(_collect_ops(rule.lhs)) | set(_collect_ops(rule.rhs))
     return bool(ops & SHAPE_SENSITIVE_OPS)
 
@@ -309,8 +342,8 @@ def _validate(rule: Rule) -> ValidationResult:
     smt_eligible = bool(ops) and ops.issubset(SMT_SUPPORTED_OPS)
     scalar_only = smt_eligible and ops.issubset(SCALAR_OPS | SCALAR_LIKE_WRAPPERS)
 
-    # Resolve shapes (needed by tensor SMT and random testing).
-    shapes = None if scalar_only else resolve_shapes_from_precondition(rule)
+    # Resolve shapes from pattern-tree annotations.
+    shapes = None if scalar_only else resolve_shapes_from_patterns(rule)
 
     if smt_eligible:
         if scalar_only:
@@ -318,7 +351,7 @@ def _validate(rule: Rule) -> ValidationResult:
             if result.method != "unsupported":
                 return result
         else:
-            if _requires_shape_precondition(rule) and shapes is None:
+            if _requires_tensor_shapes(rule) and shapes is None:
                 return ValidationResult(False, "reject", "shape_unresolved")
             if shapes is not None:
                 result = prove_tensor_smt(rule, shapes)
@@ -338,168 +371,26 @@ def _precheck_rule(rule: Rule) -> ValidationResult:
 
 
 # ---------------------------------------------------------------------------
-# Shape resolution from preconditions
+# Shape resolution from pattern annotations
 # ---------------------------------------------------------------------------
 
 
-def resolve_shapes_from_precondition(rule: Rule) -> dict[str, tuple[int, ...]] | None:
+def resolve_shapes_from_patterns(rule: Rule) -> dict[str, tuple[int, ...]] | None:
     atoms = sorted(_atom_names(rule.lhs) | _atom_names(rule.rhs))
     if not atoms:
         return {}
-    constraints = _extract_shape_constraints(rule.precondition)
-    if not constraints:
-        return None
 
-    shapes: dict[str, list[int | None]] = {name: [] for name in atoms}
-
-    def ensure_rank(name: str, rank: int):
-        current = shapes[name]
-        if len(current) < rank:
-            current.extend([None] * (rank - len(current)))
-
-    changed = True
-    while changed:
-        changed = False
-        for kind, payload in constraints:
-            if kind == "shape_dim_eq":
-                name, axis, value = payload
-                if name not in shapes:
-                    continue
-                idx = axis if axis >= 0 else 0
-                ensure_rank(name, idx + 1)
-                if shapes[name][idx] is None:
-                    shapes[name][idx] = value
-                    changed = True
-                elif shapes[name][idx] != value:
-                    return None
-            elif kind == "shape_eq":
-                left, right = payload
-                if left not in shapes or right not in shapes:
-                    continue
-                max_rank = max(len(shapes[left]), len(shapes[right]))
-                ensure_rank(left, max_rank)
-                ensure_rank(right, max_rank)
-                for i in range(max_rank):
-                    l, r = shapes[left][i], shapes[right][i]
-                    if l is None and r is not None:
-                        shapes[left][i] = r
-                        changed = True
-                    elif r is None and l is not None:
-                        shapes[right][i] = l
-                        changed = True
-                    elif l is not None and r is not None and l != r:
-                        return None
-            elif kind == "numel_eq":
-                left, right = payload
-                if left not in shapes or right not in shapes:
-                    continue
-                lp = _known_product(shapes[left])
-                rp = _known_product(shapes[right])
-                if lp is not None and rp is not None and lp != rp:
-                    return None
-            elif kind == "shape_dim_divisible":
-                name, axis, value = payload
-                if name not in shapes:
-                    continue
-                idx = axis if axis >= 0 else 0
-                ensure_rank(name, idx + 1)
-                dim = shapes[name][idx]
-                if dim is not None and dim % value != 0:
-                    return None
+    shape_lists = _collect_atom_shape_hints(rule.lhs)
+    for name, shapes in _collect_atom_shape_hints(rule.rhs).items():
+        shape_lists.setdefault(name, []).extend(shapes)
 
     resolved: dict[str, tuple[int, ...]] = {}
-    for name, dims in shapes.items():
-        if not dims or any(d is None for d in dims):
+    for name in atoms:
+        candidates = [shape for shape in shape_lists.get(name, []) if _is_tensor_shape(shape)]
+        if not candidates:
             return None
-        resolved[name] = tuple(int(d) for d in dims if d is not None)
+        resolved[name] = max(candidates, key=lambda shape: (len(shape), shape))
     return resolved
-
-
-def _known_product(values: list[int | None]) -> int | None:
-    if not values or any(v is None for v in values):
-        return None
-    p = 1
-    for v in values:
-        p *= int(v)
-    return p
-
-
-def _extract_shape_constraints(preconditions: list[Any]) -> list[tuple[str, tuple]]:
-    constraints: list[tuple[str, tuple]] = []
-    for item in preconditions:
-        if isinstance(item, tuple) and item:
-            tag = item[0]
-            if tag == "shape_dim_eq" and len(item) == 4:
-                constraints.append(
-                    ("shape_dim_eq", (item[1], int(item[2]), int(item[3])))
-                )
-            elif tag == "shape_eq" and len(item) == 3:
-                constraints.append(("shape_eq", (item[1], item[2])))
-            elif tag == "numel_eq" and len(item) == 3:
-                constraints.append(("numel_eq", (item[1], item[2])))
-            elif tag == "shape_dim_divisible" and len(item) == 4:
-                constraints.append(
-                    ("shape_dim_divisible", (item[1], int(item[2]), int(item[3])))
-                )
-        elif isinstance(item, OpPattern):
-            parsed = _parse_constraint_pattern(item)
-            if parsed is not None:
-                constraints.append(parsed)
-    return constraints
-
-
-def _parse_constraint_pattern(pattern: OpPattern) -> tuple[str, tuple] | None:
-    if pattern.op == "Eq" and len(pattern.args) == 2:
-        lhs, rhs = pattern.args
-        if (
-            isinstance(lhs, OpPattern)
-            and lhs.op == "ShapeDim"
-            and len(lhs.args) == 2
-            and isinstance(lhs.args[0], AtomPattern)
-            and isinstance(lhs.args[1], ConstPattern)
-            and isinstance(rhs, ConstPattern)
-        ):
-            return (
-                "shape_dim_eq",
-                (lhs.args[0].name, int(lhs.args[1].value), int(rhs.value)),
-            )
-        if (
-            isinstance(lhs, OpPattern)
-            and lhs.op == "Shape"
-            and len(lhs.args) == 1
-            and isinstance(lhs.args[0], AtomPattern)
-            and isinstance(rhs, OpPattern)
-            and rhs.op == "Shape"
-            and len(rhs.args) == 1
-            and isinstance(rhs.args[0], AtomPattern)
-        ):
-            return ("shape_eq", (lhs.args[0].name, rhs.args[0].name))
-        if (
-            isinstance(lhs, OpPattern)
-            and lhs.op == "Numel"
-            and len(lhs.args) == 1
-            and isinstance(lhs.args[0], AtomPattern)
-            and isinstance(rhs, OpPattern)
-            and rhs.op == "Numel"
-            and len(rhs.args) == 1
-            and isinstance(rhs.args[0], AtomPattern)
-        ):
-            return ("numel_eq", (lhs.args[0].name, rhs.args[0].name))
-    if pattern.op == "Divisible" and len(pattern.args) == 2:
-        lhs, rhs = pattern.args
-        if (
-            isinstance(lhs, OpPattern)
-            and lhs.op == "ShapeDim"
-            and len(lhs.args) == 2
-            and isinstance(lhs.args[0], AtomPattern)
-            and isinstance(lhs.args[1], ConstPattern)
-            and isinstance(rhs, ConstPattern)
-        ):
-            return (
-                "shape_dim_divisible",
-                (lhs.args[0].name, int(lhs.args[1].value), int(rhs.value)),
-            )
-    return None
 
 
 # ---------------------------------------------------------------------------
@@ -529,6 +420,21 @@ def _all_reduce_value(value: Any) -> Any:
         for item in value[1:]:
             acc = acc + item
         return acc
+    return value
+
+
+def _apply_pattern_shape(value: Any, shape: Any):
+    if shape is None:
+        return value
+    if _is_tensor_shape(shape):
+        if isinstance(value, (torch.Tensor, np.ndarray)):
+            return value.reshape(shape)
+        return value
+    if _is_container_shape(shape) and isinstance(value, (list, tuple)):
+        return type(value)(
+            _apply_pattern_shape(item, item_shape)
+            for item, item_shape in zip(value, shape)
+        )
     return value
 
 
@@ -675,7 +581,7 @@ def _make_symbolic_array(name: str, shape: tuple[int, ...]) -> np.ndarray:
 def _eval_tensor_z3(pattern: Pattern, env: dict[str, Any]):
     """Evaluate a pattern over z3-symbolic numpy arrays (SMT path)."""
     if isinstance(pattern, AtomPattern):
-        result = env[pattern.name]
+        result = _apply_pattern_shape(env[pattern.name], pattern.shape)
     elif isinstance(pattern, ConstPattern):
         return pattern.value
     elif isinstance(pattern, OpPattern):
@@ -696,8 +602,7 @@ def _eval_tensor_z3(pattern: Pattern, env: dict[str, Any]):
             case "cumsum":
                 result = np.cumsum(args[0], axis=int(_as_scalar(args[1])))
             case "view" | "reshape":
-                target = _normalize_shape_args(args[1:])
-                result = _np_reshape_infer(args[0], target)
+                result = _np_reshape_infer(args[0], args[1:])
             case "unsqueeze" | "torch.unsqueeze":
                 axis = int(_as_scalar(args[1]))
                 if axis < 0:
@@ -763,10 +668,7 @@ def _eval_tensor_z3(pattern: Pattern, env: dict[str, Any]):
                 raise UnsupportedOp(f"tensor op: {op}")
     else:
         raise UnsupportedOp(f"tensor op: {pattern}")
-    # Apply shape constraint (reshape to known output shape).
-    if pattern.shape is not None and isinstance(result, np.ndarray):
-        result = _np_reshape_infer(result, pattern.shape)
-    return result
+    return _apply_pattern_shape(result, pattern.shape)
 
 
 def _eval_tensor_z3_arg(value, env: dict[str, Any]):
@@ -810,24 +712,12 @@ def _normalize_shape_args(args: list[Any]) -> tuple[int, ...]:
     return tuple(int(_as_scalar(v)) for v in args)
 
 
-def _np_reshape_infer(arr: np.ndarray, target: tuple[int, ...]) -> np.ndarray:
-    """Reshape *arr* to *target*, inferring at most one ``-1`` dimension."""
-    target_list = list(target)
-    neg_one = [i for i, v in enumerate(target_list) if v == -1]
-    if len(neg_one) > 1:
-        raise UnsupportedOp("multiple -1")
-    if neg_one:
-        known = 1
-        for v in target_list:
-            if v != -1:
-                known *= v
-        if arr.size % known != 0:
-            raise UnsupportedOp("invalid -1 reshape")
-        target_list[neg_one[0]] = arr.size // known
-    target_tuple = tuple(target_list)
-    if np.prod(target_tuple) != arr.size:
-        raise UnsupportedOp("reshape numel mismatch")
-    return arr.reshape(target_tuple)
+def _np_reshape_infer(arr: np.ndarray, shape_args: list[Any]) -> np.ndarray:
+    shape = _normalize_shape_args(shape_args)
+    try:
+        return arr.reshape(shape)
+    except ValueError as exc:
+        raise UnsupportedOp("reshape incompatible") from exc
 
 
 def _np_split(arr: np.ndarray, split_size: int, axis: int):
@@ -912,16 +802,12 @@ def random_test(
     if not atoms:
         return ValidationResult(False, "random", "no_atoms")
 
+    runtime_shapes = _runtime_shape_hints(rule, shapes)
+
     for _ in range(cases):
         env: dict[str, Any] = {}
         for name in atoms:
-            shape = shapes.get(name) if shapes else None
-            if shape:
-                env[name] = torch.from_numpy(
-                    rng.standard_normal(shape).astype(np.float32)
-                ).to(DEVICE)
-            else:
-                env[name] = float(rng.standard_normal())
+            env[name] = _sample_random_value(runtime_shapes.get(name), rng)
         try:
             lhs = _eval_torch_expr(rule.lhs, env)
             rhs = _eval_torch_expr(rule.rhs, env)
@@ -940,7 +826,7 @@ def embedding_random_test(rule: Rule, vocab_size: int | None) -> ValidationResul
     atoms = sorted(_atom_names(rule.lhs) | _atom_names(rule.rhs))
     if not atoms:
         return ValidationResult(False, "random", "embedding_no_atoms")
-    shapes = resolve_shapes_from_precondition(rule)
+    shapes = resolve_shapes_from_patterns(rule)
     input_atoms, weight_atoms = _collect_embedding_role_atoms(rule)
 
     for _ in range(_random_cases()):
@@ -1013,6 +899,28 @@ def _sample_embedding_env(
     return env
 
 
+def _runtime_shape_hints(
+    rule: Rule, shapes: dict[str, tuple[int, ...]] | None
+) -> dict[str, Any]:
+    hints = _collect_atom_shape_hints(rule.lhs)
+    for name, shape in _collect_atom_shape_hints(rule.rhs).items():
+        if name not in hints:
+            hints[name] = shape
+        elif shape is not None and hints[name] != shape:
+            hints[name] = _prefer_shape_hint(hints[name], shape)
+    if shapes:
+        hints.update(shapes)
+    return hints
+
+
+def _sample_random_value(shape: Any, rng: np.random.Generator):
+    if isinstance(shape, tuple) and shape and isinstance(shape[0], tuple):
+        return tuple(_sample_random_value(item, rng) for item in shape)
+    if isinstance(shape, tuple) and all(isinstance(dim, int) for dim in shape):
+        return torch.from_numpy(rng.standard_normal(shape).astype(np.float32)).to(DEVICE)
+    return float(rng.standard_normal())
+
+
 # -- Torch expression evaluator --------------------------------------------
 
 
@@ -1030,7 +938,7 @@ def _to_tensor(value: Any) -> torch.Tensor:
 def _eval_torch_expr(pattern: Pattern, env: dict[str, Any]):
     """Evaluate a pattern using real PyTorch operations."""
     if isinstance(pattern, AtomPattern):
-        result = env[pattern.name]
+        result = _apply_pattern_shape(env[pattern.name], pattern.shape)
     elif isinstance(pattern, WildcardPattern):
         return None
     elif isinstance(pattern, ConstPattern):
@@ -1042,10 +950,7 @@ def _eval_torch_expr(pattern: Pattern, env: dict[str, Any]):
         result = run_torch_op(op, args, kwargs, is_method=op in METHOD_STYLE_OPS)
     else:
         raise UnsupportedOp(f"torch op: {pattern}")
-    # Apply shape constraint (reshape to known output shape).
-    if pattern.shape is not None and isinstance(result, torch.Tensor):
-        result = result.reshape(pattern.shape)
-    return result
+    return _apply_pattern_shape(result, pattern.shape)
 
 
 def _eval_torch_arg(value, env):

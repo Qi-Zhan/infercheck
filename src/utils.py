@@ -25,12 +25,12 @@ def naive_attention(
         attn_mask=None,
         dropout_p=0.0,
         scale=None,
-        is_causal=False,
+        is_causal=True,
     )
     attn_output = sdpa_attn_output.transpose(1, 0).contiguous()
     return attn_output
 
-
+# we assume scale is None, is_causal is True, and attn_mask is None here
 torch.ops.vllm.unified_attention_with_output = naive_attention
 
 

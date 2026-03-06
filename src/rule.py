@@ -241,7 +241,6 @@ class Rule:
     def __init__(self, lhs: Pattern, rhs: Pattern):
         self.lhs = lhs
         self.rhs = rhs
-        self.precondition = []
         self.validation_strength = "unvalidated"
         self.validation_method = None
         self.validation_reason = None
@@ -301,49 +300,7 @@ class Rule:
         return matches
 
     def __str__(self):
-        if not self.precondition:
-            return f"{self.lhs} <-> {self.rhs}"
-        return f"{self.lhs} <-> {self.rhs} | where {self._format_preconditions()}"
-
-    def _format_preconditions(self) -> str:
-        shape_dims: dict[str, dict[int, int]] = {}
-        other_terms: list[str] = []
-        for item in self.precondition:
-            if (
-                isinstance(item, tuple)
-                and len(item) == 4
-                and item[0] == "shape_dim_eq"
-                and isinstance(item[1], str)
-                and isinstance(item[2], int)
-                and isinstance(item[3], int)
-            ):
-                name, axis, dim = item[1], item[2], item[3]
-                shape_dims.setdefault(name, {})[axis] = dim
-                continue
-            if isinstance(item, tuple) and item:
-                if item[0] == "shape_eq" and len(item) == 3:
-                    other_terms.append(f"shape({item[1]})=shape({item[2]})")
-                    continue
-                if item[0] == "numel_eq" and len(item) == 3:
-                    other_terms.append(f"numel({item[1]})=numel({item[2]})")
-                    continue
-                if item[0] == "shape_dim_divisible" and len(item) == 4:
-                    other_terms.append(f"shape({item[1]})[{item[2]}]%{item[3]}=0")
-                    continue
-            other_terms.append(str(item))
-
-        for name, axis_map in sorted(shape_dims.items()):
-            max_axis = max(axis_map.keys())
-            if min(axis_map.keys()) == 0 and len(axis_map) == max_axis + 1:
-                dims = ", ".join(str(axis_map[i]) for i in range(max_axis + 1))
-                other_terms.append(f"shape({name})=({dims})")
-            else:
-                per_axis = ", ".join(
-                    f"shape({name})[{i}]={axis_map[i]}" for i in sorted(axis_map)
-                )
-                other_terms.append(per_axis)
-
-        return " and ".join(other_terms)
+        return f"{self.lhs} <-> {self.rhs}"
 
     def __eq__(self, other):
         if not isinstance(other, Rule):
@@ -359,8 +316,6 @@ class Rule:
         lines.append("  RHS:")
         for line in self.rhs._pformat(indent=4):
             lines.append(line)
-        if self.precondition:
-            lines.append(f"  where: {self._format_preconditions()}")
         print("\n".join(lines))
 
 
@@ -455,32 +410,6 @@ def _reachable_eclasses(node: Node, egraph: EGraph) -> set[int]:
     return visited
 
 
-def _extract_shape_preconditions(
-    egraph: EGraph, root_map: dict[int, str]
-) -> list[tuple[str, str, int, int]]:
-    """Build shape constraints for each atom from matched eclass roots."""
-
-    constraints: set[tuple[str, str, int, int]] = set()
-    for rid, atom_name in root_map.items():
-        candidate_shapes: list[tuple[int, ...]] = []
-        for member in egraph.nodes_in_eclass(rid):
-            t = getattr(member, "type", None)
-            shape = getattr(t, "shape", None)
-            if not isinstance(shape, tuple):
-                continue
-            if not all(isinstance(dim, int) for dim in shape):
-                continue
-            candidate_shapes.append(tuple(int(dim) for dim in shape))
-        if not candidate_shapes:
-            continue
-
-        # Prefer graph-level shapes with higher rank (e.g., keep (1,2,1536) over (2,1536)).
-        selected = max(candidate_shapes, key=lambda s: (len(s), s))
-        for axis, dim in enumerate(selected):
-            constraints.add(("shape_dim_eq", atom_name, axis, int(dim)))
-    return sorted(constraints)
-
-
 def learn_from_match(node1: Node, node2: Node, egraph: EGraph, gs: list) -> Rule | None:
     """Learn rules from equivalent nodes to simplify future comparisons."""
 
@@ -495,12 +424,10 @@ def learn_from_match(node1: Node, node2: Node, egraph: EGraph, gs: list) -> Rule
             root_map = {rid: chr(ord("a") + i) for i, rid in enumerate(root_set)}
             pattern1 = build_pattern(n1[1], egraph, root_map)
             pattern2 = build_pattern(n2[1], egraph, root_map)
-            precondition = _extract_shape_preconditions(egraph, root_map)
             if len(str(pattern1)) < len(str(pattern2)):
                 rule = Rule(pattern2, pattern1)
             else:
                 rule = Rule(pattern1, pattern2)
-            rule.precondition.extend(precondition)
             return rule
 
 

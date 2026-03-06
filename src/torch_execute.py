@@ -55,6 +55,7 @@ _EXEC_GLOBALS: dict[str, Any] = {
 	"Invert": operator.invert,
 	"cat": torch.cat,
 	"pow": torch.pow,
+	"__getitem__": operator.getitem,
 }
 
 
@@ -64,46 +65,19 @@ def _method_name(op: str) -> str:
 	return op
 
 
-def _drop_kwargs(kwargs: dict[str, Any], drop: Iterable[str] | None) -> dict[str, Any]:
-	if not drop:
-		return kwargs
-	blocked = set(drop)
-	return {k: v for k, v in kwargs.items() if k not in blocked}
-
-
 def run_torch_op(
 	op: str,
 	args: list[Any],
 	kwargs: dict[str, Any],
 	*,
 	is_method: bool,
-	drop_kwargs: Iterable[str] | None = None,
 ) -> Any:
 	"""Execute one graph op against torch using shared semantics."""
-	kwargs = dict(kwargs)
-	# Keep execution behavior aligned with historical main.execute implementation.
-	kwargs.pop("attn_mask", None)
-	kwargs.pop("scale", None)
-	kwargs = _drop_kwargs(kwargs, drop_kwargs)
-
-	if op in _SCALAR_OPS:
-		return _SCALAR_OPS[op](*args)
-
 	if is_method:
-		if len(args) == 0:
-			raise ValueError(f"Method op expects receiver argument: {op}")
-		recv, method_args = args[0], args[1:]
-		method = getattr(recv, _method_name(op))
-		return method(*method_args, **kwargs)
-
-	try:
-		fn = eval(op, _EXEC_GLOBALS)
-		return fn(*args, **kwargs)
-	except NameError:
-		# Fallback for ops like "add" / "tanh" that are attrs on torch.
-		if hasattr(torch, op):
-			fn = getattr(torch, op)
-			if callable(fn):
-				return fn(*args, **kwargs)
-		raise ValueError(f"Unsupported torch op: {op}")
-
+		obj = args[0]
+		method = getattr(obj, op)
+		value = method(*args[1:], **kwargs)
+	else:
+		f = eval(op, _EXEC_GLOBALS)
+		value = f(*args, **kwargs)
+	return value
