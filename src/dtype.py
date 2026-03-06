@@ -71,7 +71,13 @@ class TensorType(DType):
             or self.dtype == torch.int64
             or self.dtype == torch.int32
         ):
-            return torch.randint(0, 10, self.shape, dtype=self.dtype, device=DEVICE)
+            if len(self.shape) == 0:
+                return torch.tensor(0, dtype=self.dtype, device=DEVICE)
+            # for positions_ids, otherwise mask will fail
+            values = torch.arange(self.shape[-1], dtype=self.dtype, device=DEVICE)
+            view_shape = (1,) * (len(self.shape) - 1) + (self.shape[-1],)
+            values = values.view(view_shape)
+            return values.expand(self.shape)
         elif self.dtype == torch.bool:
             return torch.randint(0, 2, self.shape, dtype=self.dtype, device=DEVICE)
         else:
