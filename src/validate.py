@@ -199,35 +199,6 @@ def _atom_names(pattern: Pattern) -> set[str]:
     return set()
 
 
-def _collect_atom_shape_hints(pattern: Pattern) -> dict[str, list[Any]]:
-    """Collect all runtime shape hints from AtomPattern annotations."""
-    if isinstance(pattern, AtomPattern):
-        return {pattern.name: [pattern.shape]}
-    if isinstance(pattern, OpPattern):
-        hints: dict[str, list[Any]] = {}
-        for child, _, _ in _iter_child_patterns(pattern):
-            child_hints = _collect_atom_shape_hints(child)
-            for name, shapes in child_hints.items():
-                hints.setdefault(name, []).extend(shapes)
-        return hints
-    return {}
-
-
-def _prefer_shape_hint(left: Any, right: Any) -> Any:
-    """Choose the more informative of two competing shape hints."""
-    if _is_container_shape(left) and not _is_container_shape(right):
-        return left
-    if _is_container_shape(right) and not _is_container_shape(left):
-        return right
-    if _is_tensor_shape(right) and _is_tensor_shape(left):
-        return right if (len(right), right) > (len(left), left) else left
-    return left
-
-
-def _is_container_shape(shape: Any) -> bool:
-    return isinstance(shape, tuple) and bool(shape) and isinstance(shape[0], tuple)
-
-
 def _is_tensor_shape(shape: Any) -> bool:
     return isinstance(shape, tuple) and all(isinstance(dim, int) for dim in shape)
 
@@ -331,10 +302,6 @@ def _set_rule_validation_meta(rule: Rule, result: ValidationResult) -> None:
 
 
 def _validate(rule: Rule) -> ValidationResult:
-    precheck = _precheck_rule(rule)
-    if not precheck.valid:
-        return precheck
-
     if _has_embedding_op(rule):
         return embedding_random_test(rule, vocab_size=_EMBEDDING_VOCAB_SIZE)
 
@@ -342,56 +309,18 @@ def _validate(rule: Rule) -> ValidationResult:
     smt_eligible = bool(ops) and ops.issubset(SMT_SUPPORTED_OPS)
     scalar_only = smt_eligible and ops.issubset(SCALAR_OPS | SCALAR_LIKE_WRAPPERS)
 
-    # Resolve shapes from pattern-tree annotations.
-    shapes = None if scalar_only else resolve_shapes_from_patterns(rule)
-
     if smt_eligible:
         if scalar_only:
             result = prove_scalar(rule)
             if result.method != "unsupported":
                 return result
         else:
-            if _requires_tensor_shapes(rule) and shapes is None:
-                return ValidationResult(False, "reject", "shape_unresolved")
-            if shapes is not None:
-                result = prove_tensor_smt(rule, shapes)
-                if result.method != "unsupported":
-                    return result
+            result = prove_tensor_smt(rule)
+            if result.method != "unsupported":
+                return result
 
     # Fallback: random testing.
-    return random_test(rule, shapes=shapes, cases=_random_cases())
-
-
-def _precheck_rule(rule: Rule) -> ValidationResult:
-    if not isinstance(rule.lhs, Pattern) or not isinstance(rule.rhs, Pattern):
-        return ValidationResult(False, "reject", "invalid_pattern")
-    if _has_forbidden_wildcard(rule.lhs) or _has_forbidden_wildcard(rule.rhs):
-        return ValidationResult(False, "reject", "wildcard_not_supported")
-    return ValidationResult(True, "precheck", "ok")
-
-
-# ---------------------------------------------------------------------------
-# Shape resolution from pattern annotations
-# ---------------------------------------------------------------------------
-
-
-def resolve_shapes_from_patterns(rule: Rule) -> dict[str, tuple[int, ...]] | None:
-    atoms = sorted(_atom_names(rule.lhs) | _atom_names(rule.rhs))
-    if not atoms:
-        return {}
-
-    shape_lists = _collect_atom_shape_hints(rule.lhs)
-    for name, shapes in _collect_atom_shape_hints(rule.rhs).items():
-        shape_lists.setdefault(name, []).extend(shapes)
-
-    resolved: dict[str, tuple[int, ...]] = {}
-    for name in atoms:
-        candidates = [shape for shape in shape_lists.get(name, []) if _is_tensor_shape(shape)]
-        if not candidates:
-            return None
-        resolved[name] = max(candidates, key=lambda shape: (len(shape), shape))
-    return resolved
-
+    return random_test(rule, cases=_random_cases())
 
 # ---------------------------------------------------------------------------
 # Shared utilities
@@ -430,7 +359,12 @@ def _apply_pattern_shape(value: Any, shape: Any):
         if isinstance(value, (torch.Tensor, np.ndarray)):
             return value.reshape(shape)
         return value
-    if _is_container_shape(shape) and isinstance(value, (list, tuple)):
+    if (
+        isinstance(shape, (list, tuple))
+        and bool(shape)
+        and isinstance(shape[0], (list, tuple))
+        and isinstance(value, (list, tuple))
+    ):
         return type(value)(
             _apply_pattern_shape(item, item_shape)
             for item, item_shape in zip(value, shape)
@@ -542,9 +476,10 @@ def _eval_scalar_z3(pattern: Pattern, env: dict[str, z3.ExprRef]):
 
 
 def prove_tensor_smt(
-    rule: Rule, shapes: dict[str, tuple[int, ...]]
+    rule: Rule
 ) -> ValidationResult:
     """Attempt to prove tensor rule equivalence via z3 symbolic arrays."""
+    shapes = rule.input_shapes
     env = {name: _make_symbolic_array(name, shape) for name, shape in shapes.items()}
     try:
         lhs = _eval_tensor_z3(rule.lhs, env)
@@ -571,6 +506,7 @@ def prove_tensor_smt(
 
 
 def _make_symbolic_array(name: str, shape: tuple[int, ...]) -> np.ndarray:
+    print(shape)
     arr = np.empty(shape, dtype=object)
     for idx in np.ndindex(shape):
         label = "_".join(str(i) for i in idx)
@@ -588,6 +524,8 @@ def _eval_tensor_z3(pattern: Pattern, env: dict[str, Any]):
         op = pattern.op
         args = [_eval_tensor_z3_arg(arg, env) for arg in pattern.args]
         kwargs = {k: _eval_tensor_z3_arg(v, env) for k, v in pattern.kwargs.items()}
+        args = _reshape_by_metadata(args, pattern.arg_shapes)
+        kwargs = _reshape_kwargs_by_metadata(kwargs, pattern.kwarg_shapes)
         match op:
             case "Add":
                 result = args[0] + args[1]
@@ -793,21 +731,19 @@ def _build_tensor_mismatch(lhs: Any, rhs: Any):
 
 def random_test(
     rule: Rule,
-    shapes: dict[str, tuple[int, ...]] | None,
     cases: int,
 ) -> ValidationResult:
     """Test rule equivalence by evaluating with random torch tensors."""
+    input_shapes = rule.input_shapes
     rng = np.random.default_rng(_seed())
     atoms = sorted(_atom_names(rule.lhs) | _atom_names(rule.rhs))
     if not atoms:
         return ValidationResult(False, "random", "no_atoms")
 
-    runtime_shapes = _runtime_shape_hints(rule, shapes)
-
     for _ in range(cases):
         env: dict[str, Any] = {}
         for name in atoms:
-            env[name] = _sample_random_value(runtime_shapes.get(name), rng)
+            env[name] = _sample_random_value(input_shapes[name], rng)
         try:
             lhs = _eval_torch_expr(rule.lhs, env)
             rhs = _eval_torch_expr(rule.rhs, env)
@@ -826,7 +762,6 @@ def embedding_random_test(rule: Rule, vocab_size: int | None) -> ValidationResul
     atoms = sorted(_atom_names(rule.lhs) | _atom_names(rule.rhs))
     if not atoms:
         return ValidationResult(False, "random", "embedding_no_atoms")
-    shapes = resolve_shapes_from_patterns(rule)
     input_atoms, weight_atoms = _collect_embedding_role_atoms(rule)
 
     for _ in range(_random_cases()):
@@ -899,20 +834,6 @@ def _sample_embedding_env(
     return env
 
 
-def _runtime_shape_hints(
-    rule: Rule, shapes: dict[str, tuple[int, ...]] | None
-) -> dict[str, Any]:
-    hints = _collect_atom_shape_hints(rule.lhs)
-    for name, shape in _collect_atom_shape_hints(rule.rhs).items():
-        if name not in hints:
-            hints[name] = shape
-        elif shape is not None and hints[name] != shape:
-            hints[name] = _prefer_shape_hint(hints[name], shape)
-    if shapes:
-        hints.update(shapes)
-    return hints
-
-
 def _sample_random_value(shape: Any, rng: np.random.Generator):
     if isinstance(shape, tuple) and shape and isinstance(shape[0], tuple):
         return tuple(_sample_random_value(item, rng) for item in shape)
@@ -947,6 +868,8 @@ def _eval_torch_expr(pattern: Pattern, env: dict[str, Any]):
         op = pattern.op
         args = [_eval_torch_arg(arg, env) for arg in pattern.args]
         kwargs = {k: _eval_torch_arg(v, env) for k, v in pattern.kwargs.items()}
+        args = _reshape_by_metadata(args, pattern.arg_shapes)
+        kwargs = _reshape_kwargs_by_metadata(kwargs, pattern.kwarg_shapes)
         result = run_torch_op(op, args, kwargs, is_method=op in METHOD_STYLE_OPS)
     else:
         raise UnsupportedOp(f"torch op: {pattern}")
@@ -961,6 +884,29 @@ def _eval_torch_arg(value, env):
     if isinstance(value, tuple):
         return tuple(_eval_torch_arg(v, env) for v in value)
     return value
+
+
+def _reshape_by_metadata(values: list[Any], shape_meta: list[Any] | None) -> list[Any]:
+    if not shape_meta:
+        return values
+    reshaped = list(values)
+    for i, shape in enumerate(shape_meta):
+        if i >= len(reshaped):
+            break
+        reshaped[i] = _apply_pattern_shape(reshaped[i], shape)
+    return reshaped
+
+
+def _reshape_kwargs_by_metadata(
+    kwargs: dict[str, Any], shape_meta: dict[str, Any] | None
+) -> dict[str, Any]:
+    if not shape_meta:
+        return kwargs
+    reshaped = dict(kwargs)
+    for key, shape in shape_meta.items():
+        if key in reshaped:
+            reshaped[key] = _apply_pattern_shape(reshaped[key], shape)
+    return reshaped
 
 
 # -- Torch comparison -------------------------------------------------------

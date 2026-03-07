@@ -27,7 +27,7 @@ class Pattern:
 @dataclass
 class AtomPattern(Pattern):
     name: str
-    shape: tuple[int, ...]
+    shape: tuple[int, ...] | None = None
 
     def match(self, node: Node, binding: dict, egraph: EGraph):
         if not isinstance(node, Node):
@@ -114,7 +114,9 @@ class OpPattern(Pattern):
     op: str
     args: list[Pattern]
     kwargs: dict[str, Pattern]
-    shape: tuple[int, ...]
+    shape: tuple[int, ...] | None = None
+    arg_shapes: list[Any] | None = None
+    kwarg_shapes: dict[str, Any] | None = None
 
     def match(self, node: Node, binding: dict, egraph: EGraph):
 
@@ -237,13 +239,62 @@ class OpPattern(Pattern):
         return True
 
 
+def _iter_pattern_children(pattern: Pattern):
+    if not isinstance(pattern, OpPattern):
+        return
+    for arg in pattern.args:
+        if isinstance(arg, Pattern):
+            yield arg
+        elif isinstance(arg, (list, tuple)):
+            for item in arg:
+                if isinstance(item, Pattern):
+                    yield item
+    for value in pattern.kwargs.values():
+        if isinstance(value, Pattern):
+            yield value
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                if isinstance(item, Pattern):
+                    yield item
+
+
+def _collect_input_shapes(pattern: Pattern) -> dict[str, tuple[int, ...]]:
+    shapes: dict[str, tuple[int, ...]] = {}
+    if isinstance(pattern, AtomPattern):
+        if pattern.shape is not None:
+            shapes[pattern.name] = pattern.shape
+        return shapes
+    if isinstance(pattern, OpPattern):
+        for child in _iter_pattern_children(pattern):
+            for name, shape in _collect_input_shapes(child).items():
+                if name in shapes and shapes[name] != shape:
+                    raise ValueError(
+                        f"Conflicting shapes for atom {name}: {shapes[name]} vs {shape}"
+                    )
+                shapes[name] = shape
+    return shapes
+
+
+def _infer_rule_input_shapes(
+    lhs: Pattern,
+    rhs: Pattern,
+) -> dict[str, tuple[int, ...]]:
+    collected = _collect_input_shapes(lhs) | _collect_input_shapes(rhs)
+    return collected
+
+
 class Rule:
-    def __init__(self, lhs: Pattern, rhs: Pattern):
+    def __init__(
+        self,
+        lhs: Pattern,
+        rhs: Pattern,
+    ):
         self.lhs = lhs
         self.rhs = rhs
         self.validation_strength = "unvalidated"
         self.validation_method = None
         self.validation_reason = None
+        self.input_shapes = _infer_rule_input_shapes(lhs, rhs)
 
     def match_nodes(self, node1: Node, node2: Node, egraph: EGraph) -> bool:
 
@@ -323,9 +374,21 @@ import torch
 
 
 def build_pattern(node: ExtractNode, eg: EGraph, root_map: dict[int, str]) -> Pattern:
+    def _extract_enode_shape(value) -> Any:
+        if isinstance(value, ExtractNode):
+            enode = eg.G.id2node[value.id]
+            if enode.type is None:
+                return None
+            return enode.type.shape
+        elif isinstance(value, (list, tuple)):
+            if isinstance(value, torch.Size):
+                return tuple(_extract_enode_shape(item) for item in value)
+            return value.__class__([_extract_enode_shape(item) for item in value])
+        return None
+
     if isinstance(node, torch.Size):
         return ConstPattern(value=tuple(node))
-    if isinstance(node, (tuple, list)):
+    elif isinstance(node, (tuple, list)):
         return node.__class__(
             [
                 (
@@ -347,7 +410,18 @@ def build_pattern(node: ExtractNode, eg: EGraph, root_map: dict[int, str]) -> Pa
             key: build_pattern(value, eg, root_map)
             for key, value in node.kwargs.items()
         }
-        return OpPattern(op=node.op, args=args_pattern, kwargs=kwargs_patterns, shape=shape)
+        arg_shapes = [_extract_enode_shape(arg) for arg in node.args]
+        kwarg_shapes = {
+            key: _extract_enode_shape(value) for key, value in node.kwargs.items()
+        }
+        return OpPattern(
+            op=node.op,
+            args=args_pattern,
+            kwargs=kwargs_patterns,
+            shape=shape,
+            arg_shapes=arg_shapes,
+            kwarg_shapes=kwarg_shapes,
+        )
     else:
         # we do not care about strings such as "transformer.h.0.attn.attn"
         if isinstance(node, str):

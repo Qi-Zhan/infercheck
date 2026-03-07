@@ -1,10 +1,10 @@
 from __future__ import annotations
-
 from collections.abc import Iterable
-import operator
 from typing import Any
+from utils import hf_to_vllm_qkv_bias, hf_to_vllm_qkv
 
 import torch
+import operator
 
 
 # Ops commonly emitted as method-style calls in traced graphs.
@@ -56,6 +56,8 @@ _EXEC_GLOBALS: dict[str, Any] = {
 	"cat": torch.cat,
 	"pow": torch.pow,
 	"__getitem__": operator.getitem,
+	"hf_to_vllm_qkv_bias": hf_to_vllm_qkv_bias,
+	"hf_to_vllm_qkv": hf_to_vllm_qkv,
 }
 
 
