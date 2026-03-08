@@ -1,3 +1,16 @@
+import json
+import logging
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Dict, List, Optional, Set, Tuple, Union
+
+from dataclasses_json import dataclass_json
+from gpu_select import auto_select_visible_gpu
+
+
+_AUTO_SELECTED_GPU = auto_select_visible_gpu()
+
 from convert import Converter
 from config import setup_logging
 from llm import LLMService, build_default_llm_service, LLMRelationResolver
@@ -13,17 +26,12 @@ from relation import (
     Concat,
 )
 
-import json
-import logging
-import re
-from dataclasses import dataclass
-from dataclasses_json import dataclass_json
-from pathlib import Path
-from typing import Dict, List, Optional, Set, Tuple, Union
-
 import torch
 
 logger = logging.getLogger(__name__)
+
+if _AUTO_SELECTED_GPU is not None:
+    logger.info("Auto-selected GPU %s via CUDA_VISIBLE_DEVICES", _AUTO_SELECTED_GPU)
 
 
 @dataclass_json

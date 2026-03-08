@@ -1,3 +1,12 @@
+import argparse
+import json
+import itertools
+import logging
+from gpu_select import auto_select_visible_gpu
+
+
+_AUTO_SELECTED_GPU = auto_select_visible_gpu()
+
 from graph import Graph, Node
 from add_node import add_op_node
 from convert import Converter
@@ -16,15 +25,14 @@ from torch_execute import run_torch_op
 
 
 import torch
-import itertools
-import logging
-import argparse
-import json
 from torch._C._functorch import is_batchedtensor  # type: ignore
 
 setup_logging()
 
 logger = logging.getLogger(__name__)
+
+if _AUTO_SELECTED_GPU is not None:
+    logger.info("Auto-selected GPU %s via CUDA_VISIBLE_DEVICES", _AUTO_SELECTED_GPU)
 
 # TODO: fix these hacks
 torch.empty = torch.zeros
@@ -107,6 +115,11 @@ def compare(
             if not any(rule.match_nodes(a, b, egraph) for rule in rules):
                 # we may learn new rules from the match
                 if rule := learn_from_match(a, b, egraph, gs):
+                    # TODO: fix this
+                    if rule.lhs == rule.rhs:
+                        egraph.merge(a.id, b.id)
+                        egraph.rebuild()
+                        continue
                     # TODO: remove this assertion after debugging
                     assert rule not in rules
                     if not validate(rule):
