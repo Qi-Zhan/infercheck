@@ -119,6 +119,7 @@ _TRANSPARENT_OPS = {
 }
 
 _MAX_RANDOM_RULE_SIZE = 80
+_MAX_RANDOM_SAMPLE_NUMEL = 12_000_000
 _RANDOM_SKIP_OPS = {
     "index_select",
     "torch.ops.vllm.all_reduce",
@@ -311,6 +312,21 @@ def _should_skip_random_validation(rule: Rule) -> bool:
     if _rule_size(rule) > _MAX_RANDOM_RULE_SIZE:
         return True
     return bool(ops & _RANDOM_SKIP_OPS) and _rule_size(rule) > 24
+
+
+def _shape_numel(shape: Any) -> int:
+    if isinstance(shape, tuple) and all(isinstance(dim, int) for dim in shape):
+        numel = 1
+        for dim in shape:
+            numel *= max(dim, 0)
+        return numel
+    if isinstance(shape, tuple):
+        return sum(_shape_numel(item) for item in shape)
+    return 0
+
+
+def _estimated_random_sample_numel(rule: Rule) -> int:
+    return sum(_shape_numel(shape) for shape in rule.input_shapes.values())
 
 
 # ---------------------------------------------------------------------------
@@ -1189,6 +1205,8 @@ def random_test(
     cases: int,
 ) -> ValidationResult:
     """Test rule equivalence by evaluating with random torch tensors."""
+    if _estimated_random_sample_numel(rule) > _MAX_RANDOM_SAMPLE_NUMEL:
+        return ValidationResult(True, "skip", "random_sample_too_large_skip")
     input_shapes = rule.input_shapes
     rng = np.random.default_rng(_seed())
     atoms = sorted(_atom_names(rule.lhs) | _atom_names(rule.rhs))

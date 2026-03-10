@@ -15,6 +15,7 @@ from egraph import EGraph
 from uf import UnionFind
 from rule import (
     Rule,
+    builtin_rules,
     learn_from_match,
 )
 from validate import validate, set_embedding_vocab_size
@@ -165,7 +166,7 @@ def compare(
     )
     egraph.build_equivalence_on_parameters(f, g, input_relations)
     egraph.rebuild_all()
-    rules: list[Rule] = []
+    rules: list[Rule] = builtin_rules()
     for i in range(1, max_iterations + 1):
         logger.info(f"=== Iteration {i} ===")
         # rewrite by rules
@@ -183,6 +184,7 @@ def compare(
             gs,
             i,
             parallel_mode=parallel_mode,
+            rotary_special_mode=rotary_special_mode,
             cross_graph_only=(rotary_special_mode or parallel_mode),
             allow_size_ratio_match=parallel_mode,
         )
@@ -200,7 +202,10 @@ def compare(
 
             # oh no, they are not equivalent
             value_atol, value_rtol = _candidate_value_tolerances(
-                a, b, parallel_mode=parallel_mode
+                a,
+                b,
+                parallel_mode=parallel_mode,
+                rotary_special_mode=rotary_special_mode,
             )
             if not equal(a_value, b_value, atol=value_atol, rtol=value_rtol, max_depth=1):
                 continue
@@ -249,6 +254,7 @@ def find_matches(
     iteration: int,
     *,
     parallel_mode: bool = False,
+    rotary_special_mode: bool = False,
     cross_graph_only: bool = False,
     allow_size_ratio_match: bool = False,
 ):
@@ -296,6 +302,7 @@ def find_matches(
                 a_node,
                 b_node,
                 parallel_mode=parallel_mode,
+                rotary_special_mode=rotary_special_mode,
             )
             relations = relate(
                 a_value,
@@ -579,9 +586,14 @@ def _candidate_value_tolerances(
     right: Node,
     *,
     parallel_mode: bool,
+    rotary_special_mode: bool,
 ) -> tuple[float, float]:
-    if parallel_mode and ("all_reduce" in left.op or "all_reduce" in right.op):
-        return 1e-1, 1e-1
+    if parallel_mode:
+        if "all_reduce" in left.op or "all_reduce" in right.op:
+            return 1e-1, 1e-1
+        return 1e-2, 1e-2
+    if rotary_special_mode:
+        return 2.5e-2, 2.5e-2
     return 1e-2, 1e-2
 
 

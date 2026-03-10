@@ -5,6 +5,8 @@ from graph import Node
 from constant_analysis import ConstantAnalyzer
 from utils import graph_index_of
 
+_MAX_EXTRACT_BUDGET = 4000
+
 
 def staircase_product(*iterables):
     valid_iters = [iter(it) for it in iterables]
@@ -80,7 +82,10 @@ def extract(
     egraph: EGraph,
     common: set[int] = set(),
     _path: frozenset[int] = frozenset(),
+    _budget: list[int] | None = None,
 ) -> Generator[tuple[set[int], ExtractNode], None, None]:
+    if _budget is None:
+        _budget = [_MAX_EXTRACT_BUDGET]
     if not isinstance(node, Node):
         if isinstance(node, (list, tuple)):
             extracted = [
@@ -89,6 +94,7 @@ def extract(
                     egraph,
                     common,
                     _path,
+                    _budget,
                 )
                 for n in node
             ]
@@ -106,6 +112,10 @@ def extract(
     if ConstantAnalyzer.is_constant(node):
         yield (set(), egraph.uf.data[node_root])
         return
+    if _budget[0] <= 0:
+        yield ({node_root}, ExtractNode(node.id, "input", node.name, [], {}))
+        return
+    _budget[0] -= 1
     nodes = egraph.nodes_in_eclass(node_root)
     if node_root in common:
         yield ({node_root}, ExtractNode(node.id, "input", node.name, [], {}))
@@ -122,6 +132,7 @@ def extract(
                 egraph,
                 common,
                 child_path,
+                _budget,
             )
             for arg in eclass_node.args + list(eclass_node.kwargs.values())
         ]

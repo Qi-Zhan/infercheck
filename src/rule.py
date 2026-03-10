@@ -560,6 +560,71 @@ def make_linear_rule(bias: str, weight: str, matrix: str) -> Rule:
     return Rule(lhs, rhs)
 
 
+def make_identity_wrapper_rule(op: str, atom: str = "a") -> Rule:
+    lhs = OpPattern(
+        op=op,
+        args=[AtomPattern(atom)],
+        kwargs={},
+    )
+    rhs = AtomPattern(atom)
+    rule = Rule(lhs, rhs)
+    rule.validation_strength = "verified"
+    rule.validation_method = "builtin"
+    rule.validation_reason = "builtin_identity"
+    return rule
+
+
+def make_get_data_mul_rule() -> Rule:
+    lhs = OpPattern(
+        op="Mult",
+        args=[
+            AtomPattern("a"),
+            OpPattern(
+                op="torch._C._autograd._get_data_attr",
+                args=[AtomPattern("b")],
+                kwargs={},
+            ),
+        ],
+        kwargs={},
+    )
+    rhs = OpPattern(
+        op="Mult",
+        args=[AtomPattern("b"), AtomPattern("a")],
+        kwargs={},
+    )
+    rule = Rule(lhs, rhs)
+    rule.validation_strength = "verified"
+    rule.validation_method = "builtin"
+    rule.validation_reason = "builtin_get_data_mul"
+    return rule
+
+
+def make_commutative_rule(op: str) -> Rule:
+    lhs = OpPattern(
+        op=op,
+        args=[AtomPattern("a"), AtomPattern("b")],
+        kwargs={},
+    )
+    rhs = OpPattern(
+        op=op,
+        args=[AtomPattern("b"), AtomPattern("a")],
+        kwargs={},
+    )
+    rule = Rule(lhs, rhs)
+    rule.validation_strength = "verified"
+    rule.validation_method = "builtin"
+    rule.validation_reason = "builtin_commutative"
+    return rule
+
+
+def builtin_rules() -> list[Rule]:
+    return [
+        make_identity_wrapper_rule("torch._C._autograd._get_data_attr"),
+        make_get_data_mul_rule(),
+        make_commutative_rule("Mult"),
+    ]
+
+
 def test_rule_equivalence_permutations():
     rule_175 = make_linear_rule(bias="c", weight="a", matrix="b")
     rule_176 = make_linear_rule(bias="b", weight="a", matrix="c")
