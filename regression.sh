@@ -1,0 +1,244 @@
+#!/bin/bash
+
+set -euo pipefail
+
+REGRESSION_LOGLEVEL="${LOGLEVEL:-WARNING}"
+
+RUN_ALL=0
+RUN_SCALE_ONLY=0
+RUN_NEW_ONLY=0
+RUN_PARALLEL_ONLY=0
+COLLECT_SCALE_STATS=0
+declare -A SCALE_GPT2_LAYER_SECONDS=()
+declare -A SCALE_QWEN_LAYER_SECONDS=()
+declare -A SCALE_LLAMA_LAYER_SECONDS=()
+
+usage() {
+	cat <<'EOF'
+Usage: ./regression.sh [--scale | --parallel | --new | --all]
+
+Options:
+  --scale    Run only the scale regression suite.
+  --parallel Run only the parallel regression suite.
+  --new      Run only the new regression suite.
+  --all      Run the examples, scale, parallel, and new suites.
+  -h      Show this help message.
+EOF
+}
+
+record_scale_case() {
+	local name="$1"
+	local elapsed="$2"
+	local layer_name="${name##*/}"
+	if [[ "$name" == scale/gpt-2-70m/* ]]; then
+		SCALE_GPT2_LAYER_SECONDS["$layer_name"]="$elapsed"
+	elif [[ "$name" == scale/Qwen/* ]]; then
+		SCALE_QWEN_LAYER_SECONDS["$layer_name"]="$elapsed"
+	elif [[ "$name" == scale/meta-llama/* ]]; then
+		SCALE_LLAMA_LAYER_SECONDS["$layer_name"]="$elapsed"
+	fi
+}
+
+print_scale_group_stats() {
+	local label="$1"
+	local array_name="$2"
+	local layer_name
+	declare -n group_stats="$array_name"
+
+	echo "[STATS] scale $label"
+	for layer_name in layer-2 layer-4 layer-6 layer-8 layer-10; do
+		if [[ -n "${group_stats[$layer_name]:-}" ]]; then
+			echo "[STATS]   $layer_name: ${group_stats[$layer_name]}s"
+		fi
+	done
+}
+
+print_scale_stats() {
+	echo ""
+	print_scale_group_stats "gpt-2" SCALE_GPT2_LAYER_SECONDS
+	print_scale_group_stats "Qwen" SCALE_QWEN_LAYER_SECONDS
+	print_scale_group_stats "llama" SCALE_LLAMA_LAYER_SECONDS
+}
+
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+		--scale)
+			RUN_SCALE_ONLY=1
+			shift
+			;;
+		--all)
+			RUN_ALL=1
+			shift
+			;;
+		--parallel)
+			RUN_PARALLEL_ONLY=1
+			shift
+			;;
+		--new)
+			RUN_NEW_ONLY=1
+			shift
+			;;
+		-h|--help)
+			usage
+			exit 0
+			;;
+		*)
+			echo "Unknown argument: $1" >&2
+			usage >&2
+			exit 1
+			;;
+	esac
+done
+
+run_case() {
+	local name="$1"
+	local f_path="$2"
+	local g_path="$3"
+	local relations="$4"
+	local config="${5:-}"
+	local started_at
+	local ended_at
+	local elapsed
+
+	echo "[RUN] $name"
+	started_at=$(date +%s)
+	if [[ -n "$config" ]]; then
+		LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py --f_path "$f_path" --g_path "$g_path" --relations "$relations" --config "$config"
+	else
+		LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py --f_path "$f_path" --g_path "$g_path" --relations "$relations"
+	fi
+	ended_at=$(date +%s)
+	elapsed=$((ended_at - started_at))
+	echo "[OK]  $name"
+	if [[ "$COLLECT_SCALE_STATS" -eq 1 ]]; then
+		record_scale_case "$name" "$elapsed"
+	fi
+}
+
+run_negative_case() {
+	local name="$1"
+	local f_path="$2"
+	local g_path="$3"
+	local relations="$4"
+	local config="${5:-}"
+
+	echo "[RUN] $name"
+	if [[ -n "$config" ]]; then
+		if LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py --f_path "$f_path" --g_path "$g_path" --relations "$relations" --config "$config"; then
+			echo "[FAIL] $name unexpectedly proved equivalence" >&2
+			exit 1
+		fi
+	else
+		if LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py --f_path "$f_path" --g_path "$g_path" --relations "$relations"; then
+			echo "[FAIL] $name unexpectedly proved equivalence" >&2
+			exit 1
+		fi
+	fi
+	echo "[OK]  $name (expected non-equivalence)"
+}
+
+run_parallel_case() {
+	local name="$1"
+	local relations="$2"
+	local config="$3"
+	shift 3
+	local -a g_paths=("$@")
+
+	echo "[RUN] $name"
+	LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py \
+		--f_path "experiments/parallel/computation_graph.py" \
+		--g_path "${g_paths[@]}" \
+		--relations "$relations" \
+		--config "$config" \
+		--max_iterations 3
+	echo "[OK]  $name"
+}
+
+run_scale_suite() {
+	local base_dir="experiments/scale/gpt-2-70m"
+	local qwen_dir="experiments/scale/Qwen/Qwen2-0.5B-Instruct"
+	local llama_dir="experiments/scale/meta-llama/Meta-Llama-3-8B"
+	local layer
+
+	for layer in 2 4 6 8 10; do
+		run_case \
+			"scale/gpt-2-70m/layer-$layer" \
+			"$base_dir/layer-$layer/transformers/computation_graph.py" \
+			"$base_dir/layer-$layer/vllm/computation_graph.py" \
+			"$base_dir/layer-$layer/relations.json"
+		run_case \
+			"scale/Qwen/Qwen2-0.5B-Instruct/layer-$layer" \
+			"$qwen_dir/layer-$layer/transformers/computation_graph.py" \
+			"$qwen_dir/layer-$layer/vllm/computation_graph.py" \
+			"$qwen_dir/layer-$layer/relations.json" \
+			"$qwen_dir/layer-$layer/config.json"
+		run_case \
+			"scale/meta-llama/Meta-Llama-3-8B/layer-$layer" \
+			"$llama_dir/layer-$layer/transformers/computation_graph.py" \
+			"$llama_dir/layer-$layer/vllm/computation_graph.py" \
+			"$llama_dir/layer-$layer/relations.json" \
+			"$llama_dir/layer-$layer/config.json"
+	done
+}
+
+run_examples_suite() {
+	run_case \
+		"examples/gpt-2-70m" \
+		"experiments/examples/gpt-2-70m/transformers/computation_graph.py" \
+		"experiments/examples/gpt-2-70m/vllm/computation_graph.py" \
+		"experiments/examples/gpt-2-70m/relations.json" \
+		"experiments/examples/gpt-2-70m/config.json"
+	run_case \
+		"examples/Qwen/Qwen2-0.5B-Instruct" \
+		"experiments/examples/Qwen/Qwen2-0.5B-Instruct/transformers/computation_graph.py" \
+		"experiments/examples/Qwen/Qwen2-0.5B-Instruct/vllm/computation_graph.py" \
+		"experiments/examples/Qwen/Qwen2-0.5B-Instruct/relations.json" \
+		"experiments/examples/Qwen/Qwen2-0.5B-Instruct/config.json"
+}
+
+run_new_suite() {
+	run_negative_case \
+		"new/44380" \
+		"experiments/new/44380/eager/transformers/computation_graph.py" \
+		"experiments/new/44380/sdpa/transformers/computation_graph.py" \
+		"experiments/new/44380/relations.json" \
+		"experiments/new/44380/config.json"
+	run_negative_case \
+		"new/35402" \
+		"experiments/new/35402/transformers/computation_graph.py" \
+		"experiments/new/35402/vllm/computation_graph.py" \
+		"experiments/new/35402/relations.json" \
+		"experiments/new/35402/config.json"
+	run_negative_case \
+		"new/35402_bigcode_tiny" \
+		"experiments/new/35402_bigcode_tiny/transformers/computation_graph.py" \
+		"experiments/new/35402_bigcode_tiny/vllm/computation_graph.py" \
+		"experiments/new/35402_bigcode_tiny/relations.json" \
+		"experiments/new/35402_bigcode_tiny/config.json"
+}
+
+run_parallel_suite() {
+	run_parallel_case \
+		"parallel/gpt-2-2way" \
+		"experiments/parallel/relations.json" \
+		"experiments/parallel/config.json" \
+		"experiments/parallel/computation_graph_rank_0_0.py" \
+		"experiments/parallel/computation_graph_rank_1_0.py"
+}
+
+if [[ "$RUN_SCALE_ONLY" -eq 1 ]]; then
+	COLLECT_SCALE_STATS=1
+	run_scale_suite
+	print_scale_stats
+elif [[ "$RUN_PARALLEL_ONLY" -eq 1 ]]; then
+	run_parallel_suite
+elif [[ "$RUN_NEW_ONLY" -eq 1 ]]; then
+	run_new_suite
+elif [[ "$RUN_ALL" -eq 1 ]]; then
+	run_examples_suite
+	run_scale_suite
+	run_parallel_suite
+	run_new_suite
+else
+	run_examples_suite
+fi
