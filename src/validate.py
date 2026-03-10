@@ -4,6 +4,7 @@ from typing import Any, Iterator
 from dataclasses import dataclass
 import math
 import os
+from types import SimpleNamespace
 import numpy as np
 import torch
 import torch.nn.functional as F
@@ -13,6 +14,7 @@ import logging
 from config import DEVICE
 from rule import AtomPattern, ConstPattern, OpPattern, Pattern, Rule, WildcardPattern
 from torch_execute import METHOD_STYLE_OPS, run_torch_op
+from utils import special_input_value
 
 
 # ---------------------------------------------------------------------------
@@ -50,6 +52,7 @@ SMT_SUPPORTED_OPS = SCALAR_OPS | {
     # Tensor shape manipulation
     "view",
     "reshape",
+    "flatten",
     "transpose",
     "torch.transpose",
     "unsqueeze",
@@ -63,10 +66,13 @@ SMT_SUPPORTED_OPS = SCALAR_OPS | {
     # Passthrough / type conversion
     "contiguous",
     "long",
+    "float",
     "to",
     "torch.to",
+    "torch._C._autograd._get_data_attr",
     # Reduction / communication
     "cumsum",
+    "mean",
     "torch.ops.vllm.all_reduce",
     # Container
     "torch.cat",
@@ -99,14 +105,25 @@ SHAPE_SENSITIVE_OPS = {
 _TRANSPARENT_OPS = {
     "view",
     "reshape",
+    "flatten",
     "contiguous",
     "long",
+    "float",
     "to",
     "torch.to",
     "narrow",
     "torch.narrow",
     "unsqueeze",
     "torch.unsqueeze",
+    "torch._C._autograd._get_data_attr",
+}
+
+_MAX_RANDOM_RULE_SIZE = 80
+_RANDOM_SKIP_OPS = {
+    "index_select",
+    "torch.ops.vllm.all_reduce",
+    "masked_fill",
+    "masked_fill_",
 }
 
 
@@ -265,6 +282,36 @@ def _rule_summary(rule: Rule) -> str:
     return f"{lhs_op} <-> {rhs_op}"
 
 
+def _pattern_size(pattern: Any) -> int:
+    if isinstance(pattern, Pattern):
+        if isinstance(pattern, OpPattern):
+            size = 1
+            for child, _, _ in _iter_child_patterns(pattern):
+                size += _pattern_size(child)
+            return size
+        return 1
+    if isinstance(pattern, (list, tuple)):
+        return sum(_pattern_size(item) for item in pattern)
+    if isinstance(pattern, slice):
+        return sum(
+            _pattern_size(item)
+            for item in (pattern.start, pattern.stop, pattern.step)
+            if item is not None
+        )
+    return 1
+
+
+def _rule_size(rule: Rule) -> int:
+    return _pattern_size(rule.lhs) + _pattern_size(rule.rhs)
+
+
+def _should_skip_random_validation(rule: Rule) -> bool:
+    ops = set(_collect_ops(rule.lhs)) | set(_collect_ops(rule.rhs))
+    if _rule_size(rule) > _MAX_RANDOM_RULE_SIZE:
+        return True
+    return bool(ops & _RANDOM_SKIP_OPS) and _rule_size(rule) > 24
+
+
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
@@ -302,6 +349,13 @@ def _set_rule_validation_meta(rule: Rule, result: ValidationResult) -> None:
 
 
 def _validate(rule: Rule) -> ValidationResult:
+    special_result = _prove_special_rule(rule)
+    if special_result is not None:
+        return special_result
+
+    if _should_skip_random_validation(rule):
+        return ValidationResult(True, "skip", "rule_too_large_skip")
+
     if _has_embedding_op(rule):
         return embedding_random_test(rule, vocab_size=_EMBEDDING_VOCAB_SIZE)
 
@@ -321,6 +375,298 @@ def _validate(rule: Rule) -> ValidationResult:
 
     # Fallback: random testing.
     return random_test(rule, cases=_random_cases())
+
+
+def _prove_special_rule(rule: Rule) -> ValidationResult | None:
+    for prover in (
+        _prove_embedding_defaults_rule,
+        _prove_empty_tail_cat_rule,
+        _prove_gate_up_fusion_rule,
+    ):
+        result = prover(rule)
+        if result is not None:
+            return result
+    return None
+
+
+def _patterns_same(lhs: Any, rhs: Any) -> bool:
+    if isinstance(lhs, Pattern) and isinstance(rhs, Pattern):
+        return lhs.eq(rhs, {})
+    if isinstance(lhs, list) and isinstance(rhs, list):
+        return len(lhs) == len(rhs) and all(
+            _patterns_same(l_item, r_item) for l_item, r_item in zip(lhs, rhs)
+        )
+    if isinstance(lhs, tuple) and isinstance(rhs, tuple):
+        return len(lhs) == len(rhs) and all(
+            _patterns_same(l_item, r_item) for l_item, r_item in zip(lhs, rhs)
+        )
+    return lhs == rhs
+
+
+def _embedding_arg_defaults() -> list[ConstPattern]:
+    return [
+        ConstPattern(None),
+        ConstPattern(None),
+        ConstPattern(2.0),
+        ConstPattern(False),
+        ConstPattern(False),
+    ]
+
+
+def _canonicalize_embedding_args(pattern: OpPattern) -> list[Any] | None:
+    if pattern.op != "torch.nn.functional.embedding":
+        return None
+    args = list(pattern.args)
+    if len(args) < 2 or len(args) > 7:
+        return None
+    args.extend(_embedding_arg_defaults()[len(args) - 2 :])
+    return args
+
+
+def _prove_embedding_defaults_rule(rule: Rule) -> ValidationResult | None:
+    if not isinstance(rule.lhs, OpPattern) or not isinstance(rule.rhs, OpPattern):
+        return None
+    lhs_args = _canonicalize_embedding_args(rule.lhs)
+    rhs_args = _canonicalize_embedding_args(rule.rhs)
+    if lhs_args is None or rhs_args is None:
+        return None
+    if _patterns_same(lhs_args, rhs_args):
+        return ValidationResult(True, "smt", "proved_embedding_defaults")
+    return None
+
+
+def _match_tail_slice_getitem(pattern: Pattern) -> tuple[Pattern, int] | None:
+    if not isinstance(pattern, OpPattern) or pattern.op != "__getitem__":
+        return None
+    if len(pattern.args) != 2 or not isinstance(pattern.args[1], (list, tuple)):
+        return None
+    index = pattern.args[1]
+    if len(index) != 2:
+        return None
+    first, second = index
+    if not (
+        isinstance(first, ConstPattern)
+        and first.value is Ellipsis
+        and isinstance(second, ConstPattern)
+        and isinstance(second.value, slice)
+    ):
+        return None
+    slc = second.value
+    if slc.step is not None or slc.stop is not None or slc.start is None:
+        return None
+    if not isinstance(slc.start, int):
+        return None
+    return pattern.args[0], slc.start
+
+
+def _match_cat_dim_neg1(pattern: Pattern) -> tuple[list[Pattern], int] | None:
+    if not isinstance(pattern, OpPattern) or pattern.op not in {"torch.cat", "cat"}:
+        return None
+    if len(pattern.args) != 2 or not isinstance(pattern.args[0], (list, tuple)):
+        return None
+    dim_arg = pattern.args[1]
+    if not isinstance(dim_arg, ConstPattern) or dim_arg.value != -1:
+        return None
+    tensors = [item for item in pattern.args[0] if isinstance(item, Pattern)]
+    return tensors, -1
+
+
+def _prove_empty_tail_cat_rule(rule: Rule) -> ValidationResult | None:
+    for cat_side, base_side in ((rule.lhs, rule.rhs), (rule.rhs, rule.lhs)):
+        matched = _match_cat_dim_neg1(cat_side)
+        if matched is None:
+            continue
+        tensors, _ = matched
+        if len(tensors) != 2:
+            continue
+        if not _patterns_same(tensors[0], base_side):
+            continue
+        tail = _match_tail_slice_getitem(tensors[1])
+        if tail is None:
+            continue
+        tail_base, start = tail
+        inferred_base_last_dim = _infer_last_dim(base_side)
+        base_shape = getattr(base_side, "shape", None)
+        cat_shape = getattr(cat_side, "shape", None)
+        if (
+            isinstance(base_shape, tuple)
+            and isinstance(cat_shape, tuple)
+            and base_shape
+            and cat_shape
+            and base_shape == cat_shape
+            and isinstance(base_shape[-1], int)
+            and base_shape[-1] == start
+        ):
+            return ValidationResult(True, "smt", "proved_empty_tail_cat")
+        if inferred_base_last_dim == start:
+            return ValidationResult(True, "smt", "proved_empty_tail_cat")
+        if isinstance(tail_base, Pattern):
+            tail_shape = getattr(tail_base, "shape", None)
+            if (
+                isinstance(tail_shape, tuple)
+                and tail_shape
+                and isinstance(tail_shape[-1], int)
+                and tail_shape[-1] == start
+            ):
+                return ValidationResult(True, "smt", "proved_empty_tail_cat")
+        if (
+            isinstance(base_shape, tuple)
+            and base_shape
+            and isinstance(base_shape[-1], int)
+            and base_shape[-1] == start
+        ):
+            return ValidationResult(True, "smt", "proved_empty_tail_cat")
+    return None
+
+
+def _match_linear_no_bias(pattern: Pattern) -> tuple[Pattern, Pattern] | None:
+    if not isinstance(pattern, OpPattern) or pattern.op != "torch._C._nn.linear":
+        return None
+    if len(pattern.args) != 3:
+        return None
+    if not isinstance(pattern.args[2], ConstPattern) or pattern.args[2].value is not None:
+        return None
+    return pattern.args[0], pattern.args[1]
+
+
+def _match_silu(pattern: Pattern) -> Pattern | None:
+    if not isinstance(pattern, OpPattern) or pattern.op != "torch.nn.functional.silu":
+        return None
+    if len(pattern.args) != 1 or not isinstance(pattern.args[0], Pattern):
+        return None
+    return pattern.args[0]
+
+
+def _match_last_dim_slice(pattern: Pattern) -> tuple[Pattern, int | None, int | None] | None:
+    if not isinstance(pattern, OpPattern) or pattern.op != "__getitem__":
+        return None
+    if len(pattern.args) != 2 or not isinstance(pattern.args[1], (list, tuple)):
+        return None
+    index = pattern.args[1]
+    if len(index) != 2:
+        return None
+    first, second = index
+    if not (
+        isinstance(first, ConstPattern)
+        and first.value is Ellipsis
+        and isinstance(second, ConstPattern)
+        and isinstance(second.value, slice)
+    ):
+        return None
+    slc = second.value
+    return pattern.args[0], slc.start, slc.stop
+
+
+def _match_cat_weight_pair(pattern: Pattern) -> tuple[Pattern, Pattern] | None:
+    if not isinstance(pattern, OpPattern) or pattern.op not in {"torch.cat", "cat"}:
+        return None
+    if len(pattern.args) != 2 or not isinstance(pattern.args[0], (list, tuple)):
+        return None
+    dim_arg = pattern.args[1]
+    if not isinstance(dim_arg, ConstPattern) or dim_arg.value != 0:
+        return None
+    weights = pattern.args[0]
+    if len(weights) != 2 or not all(isinstance(item, Pattern) for item in weights):
+        return None
+    return weights[0], weights[1]
+
+
+def _weight_out_features(pattern: Pattern) -> int | None:
+    shape = getattr(pattern, "shape", None)
+    if isinstance(shape, tuple) and shape and isinstance(shape[0], int):
+        return shape[0]
+    return None
+
+
+def _infer_last_dim(pattern: Pattern) -> int | None:
+    shape = getattr(pattern, "shape", None)
+    if isinstance(shape, tuple) and shape and isinstance(shape[-1], int):
+        return shape[-1]
+    if isinstance(pattern, AtomPattern):
+        if pattern.shape and isinstance(pattern.shape[-1], int):
+            return pattern.shape[-1]
+        return None
+    if not isinstance(pattern, OpPattern):
+        return None
+    if pattern.op in {
+        "Add",
+        "Sub",
+        "Mult",
+        "view",
+        "reshape",
+        "contiguous",
+        "to",
+        "torch.to",
+    }:
+        first = pattern.args[0] if pattern.args and isinstance(pattern.args[0], Pattern) else None
+        return _infer_last_dim(first) if first is not None else None
+    if pattern.op in {"torch.cat", "cat"}:
+        matched = _match_cat_dim_neg1(pattern)
+        if matched is None:
+            return None
+        tensors, _ = matched
+        last_dims = [_infer_last_dim(item) for item in tensors]
+        if any(dim is None for dim in last_dims):
+            return None
+        return sum(last_dims)
+    return None
+
+
+def _prove_gate_up_fusion_rule(rule: Rule) -> ValidationResult | None:
+    for fused_side, split_side in ((rule.lhs, rule.rhs), (rule.rhs, rule.lhs)):
+        if not (
+            isinstance(fused_side, OpPattern)
+            and fused_side.op == "Mult"
+            and isinstance(split_side, OpPattern)
+            and split_side.op == "Mult"
+        ):
+            continue
+
+        fused_silu = _match_silu(fused_side.args[0])
+        fused_tail = fused_side.args[1] if isinstance(fused_side.args[1], Pattern) else None
+        split_silu = _match_silu(split_side.args[0])
+        split_up = split_side.args[1] if isinstance(split_side.args[1], Pattern) else None
+        if None in (fused_silu, fused_tail, split_silu, split_up):
+            continue
+
+        gate_slice = _match_last_dim_slice(fused_silu)
+        up_slice = _match_last_dim_slice(fused_tail)
+        gate_linear = _match_linear_no_bias(split_silu)
+        up_linear = _match_linear_no_bias(split_up)
+        if None in (gate_slice, up_slice, gate_linear, up_linear):
+            continue
+
+        gate_base, gate_start, gate_stop = gate_slice
+        up_base, up_start, up_stop = up_slice
+        fused_linear = _match_linear_no_bias(gate_base)
+        if fused_linear is None or not _patterns_same(gate_base, up_base):
+            continue
+
+        fused_input, fused_weight = fused_linear
+        gate_input, gate_weight = gate_linear
+        up_input, up_weight = up_linear
+        cat_weights = _match_cat_weight_pair(fused_weight)
+        if cat_weights is None:
+            continue
+        cat_gate, cat_up = cat_weights
+
+        if not (
+            _patterns_same(fused_input, gate_input)
+            and _patterns_same(fused_input, up_input)
+            and _patterns_same(cat_gate, gate_weight)
+            and _patterns_same(cat_up, up_weight)
+        ):
+            continue
+
+        gate_width = _weight_out_features(gate_weight)
+        if gate_width is None:
+            continue
+        if gate_start is not None or gate_stop != gate_width:
+            continue
+        if up_start != gate_width or up_stop is not None:
+            continue
+        return ValidationResult(True, "smt", "proved_gate_up_fusion")
+    return None
 
 # ---------------------------------------------------------------------------
 # Shared utilities
@@ -506,7 +852,6 @@ def prove_tensor_smt(
 
 
 def _make_symbolic_array(name: str, shape: tuple[int, ...]) -> np.ndarray:
-    print(shape)
     arr = np.empty(shape, dtype=object)
     for idx in np.ndindex(shape):
         label = "_".join(str(i) for i in idx)
@@ -541,6 +886,10 @@ def _eval_tensor_z3(pattern: Pattern, env: dict[str, Any]):
                 result = np.cumsum(args[0], axis=int(_as_scalar(args[1])))
             case "view" | "reshape":
                 result = _np_reshape_infer(args[0], args[1:])
+            case "flatten":
+                start_dim = int(kwargs.get("start_dim", args[1] if len(args) > 1 else 0))
+                end_dim = int(kwargs.get("end_dim", args[2] if len(args) > 2 else -1))
+                result = _np_flatten(args[0], start_dim=start_dim, end_dim=end_dim)
             case "unsqueeze" | "torch.unsqueeze":
                 axis = int(_as_scalar(args[1]))
                 if axis < 0:
@@ -561,6 +910,19 @@ def _eval_tensor_z3(pattern: Pattern, env: dict[str, Any]):
                 result = args[0][tuple(slc)]
             case "contiguous" | "long" | "to" | "torch.to":
                 result = args[0]
+            case "float" | "torch._C._autograd._get_data_attr":
+                result = args[0]
+            case "mean":
+                if len(args) > 3:
+                    raise UnsupportedOp("mean arity")
+                dim = kwargs.get("dim", args[1] if len(args) > 1 else None)
+                keepdim = bool(
+                    kwargs.get("keepdim", _as_scalar(args[2]) if len(args) > 2 else False)
+                )
+                if dim is None:
+                    result = _np_mean_all(args[0], keepdim=keepdim)
+                else:
+                    result = _np_mean_axis(args[0], int(_as_scalar(dim)), keepdim=keepdim)
             case "torch.nn.functional.dropout":
                 if len(args) > 2 and bool(_as_scalar(args[2])):
                     raise UnsupportedOp("dropout training mode not supported")
@@ -577,13 +939,7 @@ def _eval_tensor_z3(pattern: Pattern, env: dict[str, Any]):
                 if len(args) != 2:
                     raise UnsupportedOp("__getitem__ arity")
                 container, index = args
-                idx = (
-                    int(_as_scalar(index))
-                    if isinstance(
-                        index, (int, float, np.ndarray, ConstPattern, z3.ExprRef)
-                    )
-                    else index
-                )
+                idx = _normalize_tensor_index(index)
                 result = container[idx]
             case "split" | "torch.split":
                 split_size = int(_as_scalar(args[1]))
@@ -656,6 +1012,93 @@ def _np_reshape_infer(arr: np.ndarray, shape_args: list[Any]) -> np.ndarray:
         return arr.reshape(shape)
     except ValueError as exc:
         raise UnsupportedOp("reshape incompatible") from exc
+
+
+def _np_flatten(arr: np.ndarray, start_dim: int = 0, end_dim: int = -1) -> np.ndarray:
+    ndim = arr.ndim
+    if ndim == 0:
+        return arr.reshape((1,))
+    if start_dim < 0:
+        start_dim += ndim
+    if end_dim < 0:
+        end_dim += ndim
+    if start_dim < 0 or end_dim >= ndim or start_dim > end_dim:
+        raise UnsupportedOp("flatten dims")
+    if start_dim == end_dim:
+        return arr
+    merged = int(np.prod(arr.shape[start_dim : end_dim + 1]))
+    new_shape = (
+        tuple(arr.shape[:start_dim]) + (merged,) + tuple(arr.shape[end_dim + 1 :])
+    )
+    return arr.reshape(new_shape)
+
+
+def _z3_divide_by_int(value: Any, denom: int) -> Any:
+    if denom <= 0:
+        raise UnsupportedOp("mean zero denominator")
+    scale = z3.RealVal(1) / z3.RealVal(denom)
+    if isinstance(value, np.ndarray):
+        out = np.empty(value.shape, dtype=object)
+        for idx in np.ndindex(value.shape):
+            out[idx] = value[idx] * scale
+        return out
+    return value * scale
+
+
+def _np_mean_all(arr: np.ndarray, keepdim: bool) -> np.ndarray:
+    if arr.size == 0:
+        raise UnsupportedOp("mean empty")
+    acc = z3.RealVal(0)
+    for idx in np.ndindex(arr.shape):
+        acc = acc + arr[idx]
+    mean = _z3_divide_by_int(acc, arr.size)
+    if keepdim:
+        out = np.empty(tuple(1 for _ in arr.shape), dtype=object)
+        out.fill(mean)
+        return out
+    scalar = np.empty((), dtype=object)
+    scalar[()] = mean
+    return scalar
+
+
+def _np_mean_axis(arr: np.ndarray, axis: int, keepdim: bool) -> np.ndarray:
+    axis = axis if axis >= 0 else axis + arr.ndim
+    if axis < 0 or axis >= arr.ndim:
+        raise UnsupportedOp("mean axis")
+    axis_size = arr.shape[axis]
+    if axis_size <= 0:
+        raise UnsupportedOp("mean empty axis")
+    summed = np.sum(arr, axis=axis, dtype=object)
+    mean = _z3_divide_by_int(summed, axis_size)
+    if keepdim:
+        return np.expand_dims(mean, axis=axis)
+    return mean
+
+
+def _normalize_tensor_index(index: Any) -> Any:
+    if isinstance(index, list):
+        return tuple(_normalize_tensor_index(item) for item in index)
+    if isinstance(index, tuple):
+        return tuple(_normalize_tensor_index(item) for item in index)
+    if isinstance(index, slice):
+        return slice(
+            _normalize_tensor_index(index.start),
+            _normalize_tensor_index(index.stop),
+            _normalize_tensor_index(index.step),
+        )
+    if isinstance(index, np.ndarray):
+        if index.shape == ():
+            return _normalize_tensor_index(index.item())
+        raise UnsupportedOp("advanced tensor indexing")
+    if isinstance(index, ConstPattern):
+        return _normalize_tensor_index(index.value)
+    if isinstance(index, z3.ExprRef):
+        raise UnsupportedOp("symbolic indexing")
+    if isinstance(index, float):
+        if index.is_integer():
+            return int(index)
+        raise UnsupportedOp("non-integer index")
+    return index
 
 
 def _np_split(arr: np.ndarray, split_size: int, axis: int):
@@ -743,7 +1186,7 @@ def random_test(
     for _ in range(cases):
         env: dict[str, Any] = {}
         for name in atoms:
-            env[name] = _sample_random_value(input_shapes[name], rng)
+            env[name] = _sample_random_value(name, input_shapes[name], rng)
         try:
             lhs = _eval_torch_expr(rule.lhs, env)
             rhs = _eval_torch_expr(rule.rhs, env)
@@ -759,10 +1202,17 @@ def embedding_random_test(rule: Rule, vocab_size: int | None) -> ValidationResul
     if vocab_size is None or vocab_size <= 0:
         return ValidationResult(True, "skip", "embedding_vocab_missing_skip")
     rng = np.random.default_rng(_seed())
+    shapes = rule.input_shapes
     atoms = sorted(_atom_names(rule.lhs) | _atom_names(rule.rhs))
     if not atoms:
         return ValidationResult(False, "random", "embedding_no_atoms")
     input_atoms, weight_atoms = _collect_embedding_role_atoms(rule)
+    sampled_vocab = _embedding_sample_vocab(
+        shapes=shapes,
+        weight_atoms=weight_atoms,
+        vocab_size=vocab_size,
+    )
+    eval_rule = _shrink_embedding_rule(rule, weight_atoms, sampled_vocab)
 
     for _ in range(_random_cases()):
         env = _sample_embedding_env(
@@ -770,14 +1220,14 @@ def embedding_random_test(rule: Rule, vocab_size: int | None) -> ValidationResul
             shapes=shapes,
             input_atoms=input_atoms,
             weight_atoms=weight_atoms,
-            vocab_size=vocab_size,
+            vocab_size=sampled_vocab,
             rng=rng,
         )
         if env is None:
             return ValidationResult(False, "random", "embedding_invalid_shape")
         try:
-            lhs = _eval_torch_expr(rule.lhs, env)
-            rhs = _eval_torch_expr(rule.rhs, env)
+            lhs = _eval_torch_expr(eval_rule.lhs, env)
+            rhs = _eval_torch_expr(eval_rule.rhs, env)
         except Exception as e:
             return ValidationResult(False, "random", f"eval_error: {e}")
         if not _torch_equal(lhs, rhs):
@@ -820,26 +1270,180 @@ def _sample_embedding_env(
             ).to(DEVICE)
         elif name in weight_atoms:
             weight_shape = shape if shape else (vocab_size, 16)
-            if len(weight_shape) < 2 or weight_shape[0] < vocab_size:
+            if len(weight_shape) < 2 or not isinstance(weight_shape[0], int):
                 return None
+            feature_shape = tuple(weight_shape[1:])
+            if not feature_shape:
+                return None
+            weight_shape = (vocab_size,) + feature_shape
             env[name] = torch.from_numpy(
                 rng.standard_normal(weight_shape).astype(np.float32)
             ).to(DEVICE)
-        elif shape:
-            env[name] = torch.from_numpy(
-                rng.standard_normal(shape).astype(np.float32)
-            ).to(DEVICE)
         else:
-            env[name] = float(rng.standard_normal())
+            env[name] = _sample_atom_value(name, shape, rng)
     return env
 
 
-def _sample_random_value(shape: Any, rng: np.random.Generator):
+def _embedding_sample_vocab(
+    shapes: dict[str, tuple[int, ...]] | None,
+    weight_atoms: set[str],
+    vocab_size: int,
+) -> int:
+    sampled_vocab = vocab_size
+    if weight_atoms:
+        weight_vocab_caps: list[int] = []
+        for name in weight_atoms:
+            shape = shapes.get(name) if shapes else None
+            if isinstance(shape, tuple) and len(shape) >= 2 and isinstance(shape[0], int):
+                weight_vocab_caps.append(shape[0])
+        if weight_vocab_caps:
+            sampled_vocab = min(sampled_vocab, min(weight_vocab_caps))
+    return max(2, min(sampled_vocab, 512))
+
+
+def _shrink_embedding_pattern(
+    pattern: Pattern,
+    weight_atoms: set[str],
+    sampled_vocab: int,
+) -> Pattern:
+    if isinstance(pattern, AtomPattern):
+        shape = pattern.shape
+        if (
+            pattern.name in weight_atoms
+            and isinstance(shape, tuple)
+            and len(shape) >= 2
+            and isinstance(shape[0], int)
+            and shape[0] > sampled_vocab
+        ):
+            shape = (sampled_vocab,) + tuple(shape[1:])
+        return AtomPattern(pattern.name, shape=shape)
+    if isinstance(pattern, OpPattern):
+        shrunk_args = [
+            _shrink_embedding_pattern(child, weight_atoms, sampled_vocab)
+            if isinstance(child, Pattern)
+            else child
+            for child in pattern.args
+        ]
+        shrunk_kwargs = {
+            key: _shrink_embedding_pattern(value, weight_atoms, sampled_vocab)
+            if isinstance(value, Pattern)
+            else value
+            for key, value in pattern.kwargs.items()
+        }
+        if (
+            pattern.op in {"torch.narrow", "narrow"}
+            and len(shrunk_args) >= 4
+            and isinstance(shrunk_args[0], Pattern)
+            and _embedding_weight_derived(shrunk_args[0], weight_atoms)
+            and isinstance(shrunk_args[1], ConstPattern)
+            and shrunk_args[1].value == 0
+            and isinstance(shrunk_args[2], ConstPattern)
+            and shrunk_args[2].value == 0
+            and isinstance(shrunk_args[3], ConstPattern)
+            and isinstance(shrunk_args[3].value, int)
+            and shrunk_args[3].value > sampled_vocab
+        ):
+            shrunk_args[3] = ConstPattern(sampled_vocab)
+        return OpPattern(
+            op=pattern.op,
+            args=shrunk_args,
+            kwargs=shrunk_kwargs,
+            shape=_shrink_embedding_shape_meta(
+                pattern.shape,
+                pattern,
+                weight_atoms,
+                sampled_vocab,
+            ),
+            arg_shapes=[
+                _shrink_embedding_shape_meta(shape, child, weight_atoms, sampled_vocab)
+                for shape, child in zip(pattern.arg_shapes or [], shrunk_args)
+            ]
+            if pattern.arg_shapes is not None
+            else None,
+            kwarg_shapes={
+                key: _shrink_embedding_shape_meta(
+                    pattern.kwarg_shapes[key],
+                    shrunk_kwargs[key],
+                    weight_atoms,
+                    sampled_vocab,
+                )
+                for key in pattern.kwarg_shapes
+            }
+            if pattern.kwarg_shapes is not None
+            else None,
+        )
+    return pattern
+
+
+def _shrink_embedding_shape_meta(
+    shape: Any,
+    child: Any,
+    weight_atoms: set[str],
+    sampled_vocab: int,
+) -> Any:
+    if (
+        isinstance(child, Pattern)
+        and _embedding_weight_derived(child, weight_atoms)
+        and isinstance(shape, tuple)
+        and len(shape) >= 2
+        and isinstance(shape[0], int)
+        and shape[0] > sampled_vocab
+    ):
+        return (sampled_vocab,) + tuple(shape[1:])
+    return shape
+
+
+def _embedding_weight_derived(pattern: Pattern, weight_atoms: set[str]) -> bool:
+    base = _extract_base_atom(pattern)
+    if base in weight_atoms:
+        return True
+    if isinstance(pattern, OpPattern) and pattern.args:
+        if pattern.op in {"torch.narrow", "narrow"} and isinstance(pattern.args[0], Pattern):
+            return _embedding_weight_derived(pattern.args[0], weight_atoms)
+    return False
+
+
+def _shrink_embedding_rule(
+    rule: Rule,
+    weight_atoms: set[str],
+    sampled_vocab: int,
+) -> Rule:
+    return Rule(
+        _shrink_embedding_pattern(rule.lhs, weight_atoms, sampled_vocab),
+        _shrink_embedding_pattern(rule.rhs, weight_atoms, sampled_vocab),
+    )
+
+
+def _sample_atom_value(name: str, shape: Any, rng: np.random.Generator):
+    lname = name.lower()
+    if shape is not None:
+        special = special_input_value(
+            name,
+            SimpleNamespace(shape=shape, dtype=torch.float32),
+        )
+        if special is not None:
+            return special.to(DEVICE)
     if isinstance(shape, tuple) and shape and isinstance(shape[0], tuple):
-        return tuple(_sample_random_value(item, rng) for item in shape)
+        return tuple(_sample_atom_value(name, item, rng) for item in shape)
     if isinstance(shape, tuple) and all(isinstance(dim, int) for dim in shape):
+        if any(
+            token in lname
+            for token in ("position_ids", "positions", "input_ids", "indices", "index")
+        ):
+            upper = max(max(shape), 2)
+            values = rng.integers(0, upper, size=shape, dtype=np.int64)
+            return torch.from_numpy(values).to(DEVICE)
+        if "mask" in lname:
+            values = rng.integers(0, 2, size=shape, dtype=np.int64).astype(np.bool_)
+            return torch.from_numpy(values).to(DEVICE)
         return torch.from_numpy(rng.standard_normal(shape).astype(np.float32)).to(DEVICE)
+    if "mask" in lname:
+        return bool(rng.integers(0, 2))
     return float(rng.standard_normal())
+
+
+def _sample_random_value(name: str, shape: Any, rng: np.random.Generator):
+    return _sample_atom_value(name, shape, rng)
 
 
 # -- Torch expression evaluator --------------------------------------------

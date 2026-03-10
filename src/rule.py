@@ -11,7 +11,6 @@ from extract import (
     ExtractNode,
 )
 
-
 @dataclass
 class Pattern:
     def match(self, node, binding, egraph: EGraph):
@@ -82,7 +81,7 @@ class ConstPattern(Pattern):
         return [" " * indent + f"Const({self.value})"]
 
     def eq(self, other, mapping: dict[str, str]):
-        return isinstance(other, ConstPattern) and self.value == other.value
+        return isinstance(other, ConstPattern) and equal(self.value, other.value)
 
     def __repr__(self):
         return self.__str__()
@@ -274,7 +273,6 @@ def _collect_input_shapes(pattern: Pattern) -> dict[str, tuple[int, ...]]:
                 shapes[name] = shape
     return shapes
 
-
 def _infer_rule_input_shapes(
     lhs: Pattern,
     rhs: Pattern,
@@ -322,11 +320,15 @@ class Rule:
         G = egraph.G
 
         lhs_candidates = (
-            G.op2nodes[self.lhs.op] if isinstance(self.lhs, OpPattern) else G.nodes
+            G.op2nodes.get(self.lhs.op, [])
+            if isinstance(self.lhs, OpPattern)
+            else G.nodes
         )
 
         rhs_candidates = (
-            G.op2nodes[self.rhs.op] if isinstance(self.rhs, OpPattern) else G.nodes
+            G.op2nodes.get(self.rhs.op, [])
+            if isinstance(self.rhs, OpPattern)
+            else G.nodes
         )
 
         for node in lhs_candidates:
@@ -483,7 +485,6 @@ def _reachable_eclasses(node: Node, egraph: EGraph) -> set[int]:
                             queue.append(item)
     return visited
 
-
 def learn_from_match(node1: Node, node2: Node, egraph: EGraph, gs: list) -> Rule | None:
     """Learn rules from equivalent nodes to simplify future comparisons."""
 
@@ -503,8 +504,6 @@ def learn_from_match(node1: Node, node2: Node, egraph: EGraph, gs: list) -> Rule
             else:
                 rule = Rule(pattern1, pattern2)
             return rule
-
-
 def make_linear_rule(bias: str, weight: str, matrix: str) -> Rule:
     transpose = OpPattern(
         op="torch.transpose",

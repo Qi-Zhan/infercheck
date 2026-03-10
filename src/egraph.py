@@ -8,7 +8,6 @@ from add_node import add_op_node
 
 from itertools import chain, combinations
 import logging
-
 logger = logging.getLogger(__name__)
 
 
@@ -21,6 +20,8 @@ class EGraph:
         self.worklist = []
         self.analysis = lambda node, data, G, uf: None
         self.parent = []
+        self.data_equal_atol = 1e-2
+        self.data_equal_rtol = 1e-5
 
     @classmethod
     def from_graphs(cls, f: Graph, g: Graph, analysis):
@@ -49,10 +50,10 @@ class EGraph:
         data = uf.data
         for node in G.nodes:
             if node.op == "input":
-                special = special_input_value(node.name, node.type)
-                data[node.id] = (
-                    special if special is not None else node.type.materialize()
-                )
+                type_obj = node.type.clone() if hasattr(node.type, "clone") else node.type
+                special = special_input_value(node.name, type_obj)
+                value = special if special is not None else type_obj.materialize()
+                data[node.id] = value
             else:
                 data[node.id] = self.analysis(node, uf.data, G, uf)
 
@@ -84,6 +85,12 @@ class EGraph:
             root = self.find(eclass)
             if root == eclass:
                 self.repair(eclass, should_relate=False)
+        while len(self.worklist) > 0:
+            worklist = self.worklist
+            self.worklist = []
+            todo = {self.find(eclass) for eclass in worklist}
+            for eclass in todo:
+                self.repair(eclass, should_relate=False)
         self.worklist.clear()
 
     def repair(self, eclass, should_relate=True):
@@ -112,10 +119,21 @@ class EGraph:
             )
             old_data = self.uf.data[p_eclass]
             if not should_relate:
-                self.uf.data[p_eclass] = new_data
-                self.worklist.append(p_eclass)
+                if not equal(
+                    new_data,
+                    old_data,
+                    atol=self.data_equal_atol,
+                    rtol=self.data_equal_rtol,
+                ):
+                    self.uf.data[p_eclass] = new_data
+                    self.worklist.append(p_eclass)
             else:
-                flag = equal(new_data, old_data, atol=1e-2)
+                flag = equal(
+                    new_data,
+                    old_data,
+                    atol=self.data_equal_atol,
+                    rtol=self.data_equal_rtol,
+                )
                 if not flag:
                     self.uf.data[p_eclass] = new_data
                     self.worklist.append(p_eclass)
@@ -150,11 +168,24 @@ class EGraph:
                 continue
             left_nodes = [left_lookup[name] for name in relation.left]
             right_nodes = [right_lookup[name] for name in relation.right]
-            assert (
-                len(left_nodes) == 1
-            ), "Only support one-to-one or one-to-many input relation"
-            left_node = left_nodes[0]
-            if len(right_nodes) == 1:
+            def concat_nodes(nodes: list[Node], axis: int, name: str) -> Node:
+                concat_node = Node(
+                    name=name,
+                    op="torch.cat",
+                    args=[nodes, axis],
+                    kwargs={},
+                    is_method=False,
+                )
+                base_type = nodes[0].type.clone()
+                assert isinstance(base_type, TensorType)
+                shape = list(base_type.shape)
+                shape[axis] = sum(n.type.shape[axis] for n in nodes)
+                base_type.shape = tuple(shape)
+                concat_node.type = base_type
+                return self.add(concat_node)
+
+            if len(left_nodes) == 1 and len(right_nodes) == 1:
+                left_node = left_nodes[0]
                 right_node = right_nodes[0]
                 if relation.reverse:
                     left_node, right_node = right_node, left_node
@@ -165,31 +196,20 @@ class EGraph:
                     self.find(left_node.id)
                 ]
                 self.merge(left_node.id, right_node.id)
-            else:
+            elif len(left_nodes) == 1:
+                left_node = left_nodes[0]
                 # one-to-many: apply ops on the right nodes and merge into left
                 assert relation.reverse is True
-
-                def concat_nodes(nodes: list[Node], axis: int) -> Node:
-                    concat_node = Node(
-                        name=f"concat_{axis}_for_{left_node.name}",
-                        op="torch.cat",
-                        args=[nodes, axis],
-                        kwargs={},
-                        is_method=False,
-                    )
-                    base_type = nodes[0].type.clone()
-                    assert isinstance(base_type, TensorType)
-                    shape = list(base_type.shape)
-                    shape[axis] = sum(n.type.shape[axis] for n in nodes)
-                    base_type.shape = tuple(shape)
-                    concat_node.type = base_type
-                    return self.add(concat_node)
 
                 current: Node | list[Node] = right_nodes
                 for op in ops:
                     if isinstance(op, Concat):
                         assert isinstance(current, list)
-                        current = concat_nodes(current, op.axis)
+                        current = concat_nodes(
+                            current,
+                            op.axis,
+                            f"concat_{op.axis}_for_{left_node.name}",
+                        )
                     else:
                         if isinstance(current, list):
                             current = [add_op_node(op, n, self) for n in current]
@@ -203,6 +223,34 @@ class EGraph:
                     self.find(current.id)
                 ]
                 self.merge(current.id, left_node.id)
+            elif len(right_nodes) == 1:
+                right_node = right_nodes[0]
+                current: Node | list[Node] = left_nodes
+                for op in ops:
+                    if isinstance(op, Concat):
+                        assert isinstance(current, list)
+                        current = concat_nodes(
+                            current,
+                            op.axis,
+                            f"concat_{op.axis}_for_{right_node.name}",
+                        )
+                    else:
+                        if isinstance(current, list):
+                            assert len(current) == 1
+                            current = current[0]
+                        current = add_op_node(op, current, self)
+
+                if isinstance(current, list):
+                    assert len(current) == 1
+                    current = current[0]
+                self.uf.data[self.find(right_node.id)] = self.uf.data[
+                    self.find(current.id)
+                ]
+                self.merge(current.id, right_node.id)
+            else:
+                raise NotImplementedError(
+                    "Only support one-to-one, one-to-many, or many-to-one input relation"
+                )
             left_remains.difference_update(relation.left)
             right_remains.difference_update(relation.right)
 
@@ -232,11 +280,37 @@ class EGraph:
                         return False
             return True
 
+        def congruence_arg(a_arg, b_arg) -> bool:
+            if isinstance(a_arg, Node) and isinstance(b_arg, Node):
+                return self.find(a_arg.id) == self.find(b_arg.id)
+            if isinstance(a_arg, (list, tuple)) and isinstance(b_arg, (list, tuple)):
+                return congruence_list(a_arg, b_arg)
+            try:
+                return a_arg == b_arg
+            except Exception:
+                return False
+
         a_node = self.G.id2node[a]
         b_node = self.G.id2node[b]
         if a_node.op != b_node.op:
             return False
-        if not congruence_list(a_node.args, b_node.args):
+        if (
+            a_node.op in {"Add", "Mult"}
+            and len(a_node.args) == len(b_node.args) == 2
+            and not a_node.kwargs
+            and not b_node.kwargs
+        ):
+            direct = (
+                congruence_arg(a_node.args[0], b_node.args[0])
+                and congruence_arg(a_node.args[1], b_node.args[1])
+            )
+            swapped = (
+                congruence_arg(a_node.args[0], b_node.args[1])
+                and congruence_arg(a_node.args[1], b_node.args[0])
+            )
+            if not (direct or swapped):
+                return False
+        elif not congruence_list(a_node.args, b_node.args):
             return False
         if set(a_node.kwargs.keys()) != set(b_node.kwargs.keys()):
             return False

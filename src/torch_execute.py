@@ -17,7 +17,13 @@ METHOD_STYLE_OPS: set[str] = {
 	"split",
 	"chunk",
 	"contiguous",
+	"expand",
+	"flatten",
 	"long",
+	"float",
+	"mean",
+	"cos",
+	"sin",
 	"to",
 	"size",
 }
@@ -61,6 +67,20 @@ _EXEC_GLOBALS: dict[str, Any] = {
 }
 
 
+def _normalize_index(value: Any) -> Any:
+	if isinstance(value, list):
+		return tuple(_normalize_index(item) for item in value)
+	if isinstance(value, tuple):
+		return tuple(_normalize_index(item) for item in value)
+	if isinstance(value, slice):
+		return slice(
+			_normalize_index(value.start),
+			_normalize_index(value.stop),
+			_normalize_index(value.step),
+		)
+	return value
+
+
 def _method_name(op: str) -> str:
 	if op.startswith("torch."):
 		return op.split(".")[-1]
@@ -75,11 +95,21 @@ def run_torch_op(
 	is_method: bool,
 ) -> Any:
 	"""Execute one graph op against torch using shared semantics."""
+	if op == "__getitem__" and len(args) == 2:
+		return args[0][_normalize_index(args[1])]
 	if is_method:
 		obj = args[0]
-		method = getattr(obj, op)
+		method = getattr(obj, _method_name(op))
 		value = method(*args[1:], **kwargs)
 	else:
-		f = eval(op, _EXEC_GLOBALS)
-		value = f(*args, **kwargs)
+		try:
+			f = eval(op, _EXEC_GLOBALS)
+		except NameError:
+			if not args or not hasattr(args[0], _method_name(op)):
+				raise
+			obj = args[0]
+			method = getattr(obj, _method_name(op))
+			value = method(*args[1:], **kwargs)
+		else:
+			value = f(*args, **kwargs)
 	return value

@@ -10,10 +10,13 @@ _AUTO_SELECTED_GPU = auto_select_visible_gpu()
 from graph import Graph, Node
 from add_node import add_op_node
 from convert import Converter
-from dtype import DType
+from dtype import DType, TensorType
 from egraph import EGraph
 from uf import UnionFind
-from rule import Rule, learn_from_match
+from rule import (
+    Rule,
+    learn_from_match,
+)
 from validate import validate, set_embedding_vocab_size
 from config import setup_logging
 from infer_input import load_relations_from_json
@@ -30,7 +33,7 @@ from torch._C._functorch import is_batchedtensor  # type: ignore
 setup_logging()
 
 logger = logging.getLogger(__name__)
-
+DEFAULT_MAX_ITERATIONS = 2
 if _AUTO_SELECTED_GPU is not None:
     logger.info("Auto-selected GPU %s via CUDA_VISIBLE_DEVICES", _AUTO_SELECTED_GPU)
 
@@ -55,7 +58,11 @@ def _load_vocab_size(config_json: str | None) -> int | None:
 
 
 def compare(
-    f_path: str, g_path: list[str], relations_path: str | None, config_json: str | None
+    f_path: str,
+    g_path: list[str],
+    relations_path: str | None,
+    config_json: str | None,
+    max_iterations: int = DEFAULT_MAX_ITERATIONS,
 ) -> bool:
     set_embedding_vocab_size(_load_vocab_size(config_json))
     f = Converter.convert(f_path)
@@ -66,11 +73,17 @@ def compare(
         assert len(g) == 2, "Currently only support merging two graphs."
         g = Graph.union_parallel(g[0], g[1])
     gs = [f, g]
+    parallel_mode = hasattr(g, "all_reduce_pairs")
 
     # build e-graph
     egraph = EGraph.from_graphs(f, g, analysis=execute)
     # Merge all_reduce pairs from union_parallel
-    if hasattr(g, "all_reduce_pairs"):
+    if parallel_mode:
+        # Parallel graphs are more sensitive to stale eclass-data propagation.
+        # Use a tighter equality threshold in rebuild/repair so small tensor
+        # drift does not suppress necessary updates across ranks.
+        egraph.data_equal_atol = 1e-5
+        egraph.data_equal_rtol = 1e-6
         for left, right in g.all_reduce_pairs:
             egraph.merge(left.id, right.id)
     bad_id = set()
@@ -83,7 +96,7 @@ def compare(
     egraph.build_equivalence_on_parameters(f, g, input_relations)
     egraph.rebuild_all()
     rules: list[Rule] = []
-    for i in range(1, 21):
+    for i in range(1, max_iterations + 1):
         logger.info(f"=== Iteration {i} ===")
         # rewrite by rules
         matches = []
@@ -94,7 +107,13 @@ def compare(
                 logger.info(f"By Rule: {node1.name} <-> {node2.name}")
             egraph.merge(node1.id, node2.id)
         egraph.rebuild()
-        candidates = find_matches(egraph, bad_id, gs, i)
+        candidates = find_matches(
+            egraph,
+            bad_id,
+            gs,
+            i,
+            allow_size_ratio_match=parallel_mode,
+        )
         for candidate in candidates:
             a, b, relations = candidate
 
@@ -120,45 +139,37 @@ def compare(
                         egraph.merge(a.id, b.id)
                         egraph.rebuild()
                         continue
-                    # TODO: remove this assertion after debugging
-                    assert rule not in rules
                     if not validate(rule):
                         # don't merge nodes if the rule is invalid
                         continue
                     rules.append(rule)
-                    # if graph_index_of(a, gs) != graph_index_of(b, gs):
                     logging.info(f"Learned new rule: {rule}")
                 else:
                     continue  # unable to learn rule, skip merging
             egraph.merge(a.id, b.id)
-            # if graph_index_of(a, gs) != graph_index_of(b, gs):
             logging.info(f"By Rule: {a.name} <-> {b.name}")
             egraph.rebuild()
 
         if match_output(rules, egraph, gs):
             return True
 
-    # print the last matched nodes for debug
-    for g in gs:
-        logging.info(f"Graph: {g.path}")
-        for node in reversed(g.nodes):
-            if egraph.find(node.id) in bad_id:
-                continue
-            eq_class = egraph.uf
-            eq_class = egraph.uf.comp[egraph.find(node.id)]
-            eq_class = [find_node(n, egraph.G) for n in eq_class]
-            graphs_in_class = set(graph_index_of(n, gs) for n in eq_class)
-            if len(graphs_in_class) > 1:
-                logging.info("Equivalent outputs from different graphs:")
-                for n in eq_class:
-                    logging.info(f"  {n.name} = {n.src}")
-                logging.info("")
-                break
+    if mismatch := explain_first_mismatch(egraph, gs):
+        left, right = mismatch
+        logging.error("First substantive mismatch:")
+        logging.error("  %s: %s = %s", gs[0].path, left.name, left.src)
+        logging.error("  %s: %s = %s", gs[1].path, right.name, right.src)
     logging.error("Failed to prove equivalence within iteration limit.")
     return False
 
 
-def find_matches(egraph: EGraph, bad_id: set, gs, iteration: int):
+def find_matches(
+    egraph: EGraph,
+    bad_id: set,
+    gs,
+    iteration: int,
+    *,
+    allow_size_ratio_match: bool = False,
+):
     """Try to establish equivalence between eclass."""
     groups = DependencyAnalyzer().analyze(egraph)
     for group in groups.values():
@@ -174,7 +185,18 @@ def find_matches(egraph: EGraph, bad_id: set, gs, iteration: int):
             size_b = b_node.type.size()
             if size_a is None or size_b is None:
                 continue
-            if not (size_a == size_b or size_a // size_b == 2 or size_b // size_a == 2):
+            if size_a == 0 or size_b == 0:
+                continue
+            same_size = size_a == size_b
+            ratio_match = (
+                allow_size_ratio_match
+                and min(size_a, size_b) > 0
+                and (
+                    size_a // size_b == 2 and size_a % size_b == 0
+                    or size_b // size_a == 2 and size_b % size_a == 0
+                )
+            )
+            if not (same_size or ratio_match):
                 continue
             if ConstantAnalyzer.is_constant(a_node) or ConstantAnalyzer.is_constant(
                 b_node
@@ -189,7 +211,6 @@ def find_matches(egraph: EGraph, bad_id: set, gs, iteration: int):
             )
             if isinstance(relations, UnRelated):
                 continue
-            # if graph_index_of(a_node, gs) != graph_index_of(b_node, gs):
             logging.info(f"{a_node.name}: {a_node.src} <-> {b_node.name}: {b_node.src}")
             yield (a_node, b_node, relations)
 
@@ -246,37 +267,216 @@ def execute(node: Node, env, G: Graph, uf: UnionFind):
         value = value.contiguous()
     if isinstance(value, (tuple, list)):
         value = type(value)(
-            v.contiguous() if isinstance(v, torch.Tensor) else v for v in value
+            v.contiguous() if isinstance(v, torch.Tensor) else v
+            for v in value
         )
     return value
 
 
-def match_output(rules: list[Rule], egraph: EGraph, graphs: list[Graph]) -> bool:
-    # Find all equivalence classes
-    classes: list[list[int]] = egraph.uf.comp
+def match_output(
+    rules: list[Rule],
+    egraph: EGraph,
+    graphs: list[Graph],
+    *,
+    verbose: bool = True,
+) -> bool:
+    classes = egraph.uf.comp
     for g in graphs:
-        logging.info(f"Graph: {g.path}")
+        if verbose:
+            logging.info(f"Graph: {g.path}")
         for output in g.outputs:
-            # Check if equivalence class has nodes from different graphs
-            eq_class = classes[egraph.find(output.id)]
+            canonical_output = _unwrap_trivial_node(output, egraph)
+            eq_class = classes[egraph.find(canonical_output.id)]
             eq_class = [find_node(n, egraph.G) for n in eq_class]
             graphs_in_class = set(graph_index_of(n, graphs) for n in eq_class)
             if len(graphs_in_class) > 1:
-                logging.info("Equivalent outputs from different graphs:")
-                for n in eq_class:
-                    logging.info(f"  {n.name} = {n.src}")
-                logging.info("")
+                if verbose:
+                    logging.info("Equivalent outputs from different graphs:")
+                    for n in eq_class:
+                        logging.info(f"  {n.name} = {n.src}")
+                    logging.info("")
             else:
-                logging.info("No cross-graph equivalent outputs found for:")
-                logging.info(f"  {output.name} = {output.src}")
-                logging.info("")
+                if verbose:
+                    logging.info("No cross-graph equivalent outputs found for:")
+                    logging.info(f"  {output.name} = {output.src}")
+                    logging.info("")
                 return False
     logging.info("Comparison completed.\n")
-    logging.info("# Learned Rules:")
-    for i, rule in enumerate(rules):
-        strength = getattr(rule, "validation_strength", "unvalidated")
-        logging.info(f"Rule {i} [{strength}]: {rule}")
+    if verbose:
+        logging.info("# Learned Rules:")
+        for i, rule in enumerate(rules):
+            strength = getattr(rule, "validation_strength", "unvalidated")
+            logging.info(f"Rule {i} [{strength}]: {rule}")
     return True
+
+
+_WRAPPER_OPS = {
+    "view",
+    "reshape",
+    "contiguous",
+    "clone",
+    "detach",
+    "type",
+    "float",
+    "int",
+    "long",
+    "bool",
+    "to",
+    "torch._C._autograd._get_data_attr",
+}
+
+_TRIVIAL_SLICE_OPS = {"__getitem__", "getitem", "operator.getitem"}
+
+
+def explain_first_mismatch(egraph: EGraph, graphs: list[Graph]) -> tuple[Node, Node] | None:
+    if len(graphs) != 2:
+        return None
+    outputs = list(zip(graphs[0].outputs, graphs[1].outputs))
+    for left, right in outputs:
+        mismatch = _find_first_substantive_mismatch(left, right, egraph, graphs, set())
+        if mismatch is not None:
+            return mismatch
+    return None
+
+
+def _find_first_substantive_mismatch(
+    left: Node,
+    right: Node,
+    egraph: EGraph,
+    graphs: list[Graph],
+    seen: set[tuple[int, int]],
+) -> tuple[Node, Node] | None:
+    key = (left.id, right.id)
+    if key in seen:
+        return None
+    seen.add(key)
+
+    left = _unwrap_trivial_node(left, egraph)
+    right = _unwrap_trivial_node(right, egraph)
+
+    if egraph.find(left.id) == egraph.find(right.id):
+        return None
+
+    unmatched_children = [
+        (a, b)
+        for a, b in _paired_children(left, right)
+        if graph_index_of(a, graphs) != graph_index_of(b, graphs)
+        and egraph.find(a.id) != egraph.find(b.id)
+    ]
+
+    tensor_unmatched_children = [
+        (a, b)
+        for a, b in unmatched_children
+        if _is_tensor_compute_node(a) and _is_tensor_compute_node(b)
+    ]
+    for a, b in sorted(
+        tensor_unmatched_children, key=lambda pair: max(pair[0].id, pair[1].id)
+    ):
+        deeper = _find_first_substantive_mismatch(a, b, egraph, graphs, seen)
+        if deeper is not None:
+            return deeper
+    if _is_substantive_node(left) or _is_substantive_node(right):
+        if (
+            not tensor_unmatched_children
+            and left.op == right.op
+            and left.src == right.src
+        ):
+            return None
+        return left, right
+    if unmatched_children and not tensor_unmatched_children:
+        return None
+    return left, right
+
+
+def _unwrap_trivial_node(node: Node, egraph: EGraph) -> Node:
+    current = node
+    while True:
+        next_node = _unwrap_once(current, egraph)
+        if next_node is None:
+            return current
+        current = next_node
+
+
+def _unwrap_once(node: Node, egraph: EGraph) -> Node | None:
+    if node.op in _WRAPPER_OPS:
+        child = _single_tensor_child(node)
+        if child is not None:
+            return child
+    if node.op in _TRIVIAL_SLICE_OPS and _is_identity_like_index(node):
+        child = _single_tensor_child(node)
+        if child is not None:
+            return child
+    if node.op == "output" and node.args and isinstance(node.args[0], Node):
+        return node.args[0]
+    return None
+
+
+def _single_tensor_child(node: Node) -> Node | None:
+    candidates = []
+    for item in list(node.args) + list(node.kwargs.values()):
+        candidates.extend(_extract_nodes(item))
+    if len(candidates) == 1:
+        return candidates[0]
+    return None
+
+
+def _paired_children(left: Node, right: Node) -> list[tuple[Node, Node]]:
+    left_children = _extract_nodes(left.args) + _extract_nodes(tuple(left.kwargs.values()))
+    right_children = _extract_nodes(right.args) + _extract_nodes(tuple(right.kwargs.values()))
+    if left.op == right.op and len(left_children) == len(right_children):
+        return list(zip(left_children, right_children))
+    if len(left_children) == len(right_children) == 1:
+        return [(left_children[0], right_children[0])]
+    return []
+
+
+def _extract_nodes(value) -> list[Node]:
+    if isinstance(value, Node):
+        return [value]
+    if isinstance(value, (list, tuple)):
+        nodes = []
+        for item in value:
+            nodes.extend(_extract_nodes(item))
+        return nodes
+    return []
+
+
+def _is_identity_like_index(node: Node) -> bool:
+    if len(node.args) < 2:
+        return False
+    index = node.args[1]
+    if not isinstance(index, (list, tuple)):
+        return False
+    has_axis_change = False
+    for item in index:
+        if item is Ellipsis:
+            continue
+        if item is None:
+            has_axis_change = True
+            continue
+        if isinstance(item, slice):
+            if item.start in (None, 0) and item.step is None and item.stop is None:
+                continue
+            return False
+        return False
+    return not has_axis_change
+
+
+def _is_substantive_node(node: Node) -> bool:
+    return (
+        _is_tensor_compute_node(node)
+        and node.op not in _WRAPPER_OPS
+        and node.op not in _TRIVIAL_SLICE_OPS
+    )
+
+
+def _is_tensor_compute_node(node: Node) -> bool:
+    return (
+        node.op != "input"
+        and isinstance(node.type, TensorType)
+        and isinstance(getattr(node.type, "dtype", None), torch.dtype)
+        and node.type.dtype.is_floating_point
+    )
 
 
 def find_node(id: int, G: Graph) -> Node:
@@ -315,6 +515,12 @@ if __name__ == "__main__":
         help="Optional model config JSON used by validator (e.g. vocab_size)",
         required=False,
     )
+    parser.add_argument(
+        "--max_iterations",
+        help="Maximum number of main e-graph iterations",
+        type=int,
+        default=DEFAULT_MAX_ITERATIONS,
+    )
     args = parser.parse_args()
 
     result = compare(
@@ -322,6 +528,7 @@ if __name__ == "__main__":
         args.g_path,
         relations_path=args.relations,
         config_json=args.config,
+        max_iterations=args.max_iterations,
     )
     if not result:
         exit(1)
