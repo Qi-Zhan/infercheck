@@ -3,14 +3,18 @@ import os
 import subprocess
 from typing import Any
 
+_MAX_MEMORY_RATIO = 0.90
+_MIN_FREE_MIB = 4096.0
+_MAX_IDLE_UTILIZATION = 10.0
+
 
 def _gpu_score(entry: dict[str, Any]) -> tuple[float, float, int]:
-    utilization = float(entry.get("utilization.gpu", 100.0))
     memory_used = float(entry.get("memory.used", 0.0))
     memory_total = float(entry.get("memory.total", 1.0))
-    memory_ratio = memory_used / memory_total if memory_total > 0 else 1.0
+    free_mib = memory_total - memory_used
+    utilization = float(entry.get("utilization.gpu", 100.0))
     index = int(entry["index"])
-    return (utilization, memory_ratio, index)
+    return (utilization, -free_mib, index)
 
 
 def _detect_gpus_with_gpustat() -> list[dict[str, Any]]:
@@ -73,7 +77,26 @@ def auto_select_visible_gpu() -> int | None:
             return None
     if not gpus:
         return None
-    best = min(gpus, key=_gpu_score)
+    eligible = []
+    for gpu in gpus:
+        memory_used = float(gpu.get("memory.used", 0.0))
+        memory_total = float(gpu.get("memory.total", 1.0))
+        free_mib = memory_total - memory_used
+        memory_ratio = memory_used / memory_total if memory_total > 0 else 1.0
+        if (
+            memory_ratio <= _MAX_MEMORY_RATIO
+            and free_mib >= _MIN_FREE_MIB
+        ):
+            eligible.append(gpu)
+    if not eligible:
+        return None
+    idle = [
+        gpu
+        for gpu in eligible
+        if float(gpu.get("utilization.gpu", 100.0)) <= _MAX_IDLE_UTILIZATION
+    ]
+    pool = idle if idle else eligible
+    best = min(pool, key=_gpu_score)
     selected = int(best["index"])
     os.environ["CUDA_VISIBLE_DEVICES"] = str(selected)
     return selected
