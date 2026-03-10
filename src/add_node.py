@@ -1,8 +1,18 @@
 from typing import Callable
 
+import torch
+
 from graph import Node
 from dtype import TupleType
-from relation import Relation, HF2VLLM, Transpose, Padding, Split, Reshape
+from relation import (
+    Relation,
+    HF2VLLM,
+    Transpose,
+    Padding,
+    Split,
+    Reshape,
+    RotaryInvToCosSin,
+)
 
 
 def add_op_node(op: Relation, node: Node, egraph) -> Node:
@@ -97,6 +107,27 @@ def add_op_node(op: Relation, node: Node, egraph) -> Node:
             reshape_node.type = node.type.clone()
             reshape_node.type.shape = new_shape
             node = reshape_node
+        case RotaryInvToCosSin(seq_len, dtype_name):
+            existing = _find_existing_user(
+                node,
+                "rotary_cos_sin_cache_from_inv",
+                lambda user: len(user.args) >= 3
+                and user.args[1] == seq_len
+                and user.args[2] == dtype_name,
+            )
+            if existing:
+                return existing
+            rotary_node = Node(
+                name=f"rotary_cache_for_{node.name}",
+                op="rotary_cos_sin_cache_from_inv",
+                args=[node, seq_len, dtype_name],
+                kwargs={},
+                is_method=False,
+            )
+            rotary_node.type = node.type.clone()
+            rotary_node.type.shape = (seq_len, node.type.shape[0] * 2)
+            rotary_node.type.dtype = getattr(torch, dtype_name)
+            node = rotary_node
         case _:
             raise NotImplementedError(
                 f"Relation kind {op} is not supported in egraph merging."

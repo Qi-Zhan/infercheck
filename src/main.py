@@ -19,11 +19,12 @@ from rule import (
 )
 from validate import validate, set_embedding_vocab_size
 from config import setup_logging
-from infer_input import load_relations_from_json
+from infer_input import InputRelation, load_relations_from_json
 from utils import graph_index_of
 from constant_analysis import ConstantAnalyzer
 from dependency_analysis import DependencyAnalyzer
 from relation import relate, equal, UnRelated
+from relation import RotaryInvToCosSin
 from torch_execute import run_torch_op
 
 
@@ -55,6 +56,72 @@ def _load_vocab_size(config_json: str | None) -> int | None:
         return vocab_size
     logger.warning("config_json %s does not contain a valid vocab_size", config_json)
     return None
+
+
+def _is_rotary_inv_name(name: str) -> bool:
+    lname = name.lower()
+    return "inv_freqs" in lname or ("inv" in lname and "freq" in lname)
+
+
+def _is_rotary_cache_name(name: str) -> bool:
+    lname = name.lower()
+    return (
+        "cos_sin_cache" in lname
+        or ("cos" in lname and "sin" in lname and "cache" in lname)
+        or "rotary_cache" in lname
+    )
+
+
+def _augment_rotary_input_relations(
+    left_graph: Graph,
+    right_graph: Graph,
+    input_relations: list[InputRelation],
+) -> tuple[list[InputRelation], bool]:
+    existing_pairs = {
+        (tuple(rel.left), tuple(rel.right), rel.reverse) for rel in input_relations
+    }
+    left_rotary = [n for n in left_graph.inputs if _is_rotary_inv_name(n.name)]
+    right_rotary = [n for n in right_graph.inputs if _is_rotary_cache_name(n.name)]
+    added = False
+    for left in left_rotary:
+        left_shape = getattr(left.type, "shape", None)
+        if not (isinstance(left_shape, tuple) and len(left_shape) == 1):
+            continue
+        inv_dim = left_shape[0]
+        if not isinstance(inv_dim, int):
+            continue
+        for right in right_rotary:
+            right_shape = getattr(right.type, "shape", None)
+            right_dtype = getattr(right.type, "dtype", None)
+            if not (
+                isinstance(right_shape, tuple)
+                and len(right_shape) == 2
+                and isinstance(right_shape[0], int)
+                and isinstance(right_shape[1], int)
+                and right_shape[1] == inv_dim * 2
+                and isinstance(right_dtype, torch.dtype)
+            ):
+                continue
+            key = ((left.name,), (right.name,), False)
+            if key in existing_pairs:
+                continue
+            input_relations.append(
+                InputRelation(
+                    kind=[
+                        RotaryInvToCosSin(
+                            seq_len=right_shape[0],
+                            dtype_name=str(right_dtype).split(".")[-1],
+                        )
+                    ],
+                    left=[left.name],
+                    right=[right.name],
+                    reverse=False,
+                )
+            )
+            existing_pairs.add(key)
+            added = True
+            break
+    return input_relations, added
 
 
 def compare(
@@ -93,6 +160,9 @@ def compare(
     assert relations_path, "Input relations are required to compare two graphs."
     logger.info("Loading input relations from %s", relations_path)
     input_relations = load_relations_from_json(relations_path)
+    input_relations, rotary_special_mode = _augment_rotary_input_relations(
+        f, g, input_relations
+    )
     egraph.build_equivalence_on_parameters(f, g, input_relations)
     egraph.rebuild_all()
     rules: list[Rule] = []
@@ -112,6 +182,7 @@ def compare(
             bad_id,
             gs,
             i,
+            cross_graph_only=rotary_special_mode,
             allow_size_ratio_match=parallel_mode,
         )
         for candidate in candidates:
@@ -137,6 +208,11 @@ def compare(
                     # TODO: fix this
                     if rule.lhs == rule.rhs:
                         egraph.merge(a.id, b.id)
+                        egraph.rebuild()
+                        continue
+                    if rule in rules:
+                        egraph.merge(a.id, b.id)
+                        logging.info(f"By Rule: {a.name} <-> {b.name}")
                         egraph.rebuild()
                         continue
                     if not validate(rule):
@@ -168,6 +244,7 @@ def find_matches(
     gs,
     iteration: int,
     *,
+    cross_graph_only: bool = False,
     allow_size_ratio_match: bool = False,
 ):
     """Try to establish equivalence between eclass."""
@@ -181,6 +258,12 @@ def find_matches(
                 continue
             a_node = egraph.G.id2node[a]
             b_node = egraph.G.id2node[b]
+            if cross_graph_only and graph_index_of(a_node, gs) == graph_index_of(b_node, gs):
+                continue
+            if cross_graph_only and not (
+                _is_tensor_compute_node(a_node) and _is_tensor_compute_node(b_node)
+            ):
+                continue
             size_a = a_node.type.size()
             size_b = b_node.type.size()
             if size_a is None or size_b is None:

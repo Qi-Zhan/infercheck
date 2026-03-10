@@ -91,6 +91,22 @@ def make_rotary_cos_sin_cache(shape, dtype, device=DEVICE):
     return cache.to(dtype=dtype)
 
 
+def rotary_cos_sin_cache_from_inv(
+    inv_freq: torch.Tensor,
+    seq_len: int,
+    dtype: torch.dtype | str,
+) -> torch.Tensor:
+    if isinstance(dtype, str):
+        dtype = getattr(torch, dtype)
+    inv = inv_freq.to(dtype=torch.float32)
+    positions = torch.arange(seq_len, device=inv.device, dtype=torch.float32)
+    angles = torch.outer(positions, inv)
+    cos = torch.cos(angles)
+    sin = torch.sin(angles)
+    cache = torch.cat([cos, sin], dim=-1)
+    return cache.to(dtype=dtype)
+
+
 def special_input_value(name: str, dtype_obj):
     shape = dtype_obj.shape
     dtype = getattr(dtype_obj, "dtype", torch.float32)

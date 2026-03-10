@@ -5,7 +5,11 @@ from typing import Optional
 from dataclasses import dataclass
 from dataclasses_json import dataclass_json
 
-from utils import hf_to_vllm_qkv, hf_to_vllm_qkv_bias
+from utils import (
+    hf_to_vllm_qkv,
+    hf_to_vllm_qkv_bias,
+    rotary_cos_sin_cache_from_inv,
+)
 
 
 @dataclass(frozen=True)
@@ -108,6 +112,22 @@ class HF2VLLM(Relation):
 
     def __str__(self) -> str:
         return f"HF2VLLM(num_heads={self.num_heads})"
+
+
+@dataclass_json
+@dataclass(frozen=True)
+class RotaryInvToCosSin(Relation):
+    seq_len: int
+    dtype_name: str
+
+    def apply(self, tensor: torch.Tensor) -> torch.Tensor:
+        dtype = getattr(torch, self.dtype_name)
+        return rotary_cos_sin_cache_from_inv(tensor, self.seq_len, dtype=dtype)
+
+    def __str__(self) -> str:
+        return (
+            f"RotaryInvToCosSin(seq_len={self.seq_len}, dtype_name={self.dtype_name})"
+        )
 
 
 @dataclass_json

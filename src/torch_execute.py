@@ -1,7 +1,7 @@
 from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
-from utils import hf_to_vllm_qkv_bias, hf_to_vllm_qkv
+from utils import hf_to_vllm_qkv_bias, hf_to_vllm_qkv, rotary_cos_sin_cache_from_inv
 
 import torch
 import operator
@@ -64,6 +64,7 @@ _EXEC_GLOBALS: dict[str, Any] = {
 	"__getitem__": operator.getitem,
 	"hf_to_vllm_qkv_bias": hf_to_vllm_qkv_bias,
 	"hf_to_vllm_qkv": hf_to_vllm_qkv,
+	"rotary_cos_sin_cache_from_inv": rotary_cos_sin_cache_from_inv,
 }
 
 

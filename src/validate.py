@@ -500,6 +500,14 @@ def _prove_empty_tail_cat_rule(rule: Rule) -> ValidationResult | None:
             return ValidationResult(True, "smt", "proved_empty_tail_cat")
         if inferred_base_last_dim == start:
             return ValidationResult(True, "smt", "proved_empty_tail_cat")
+        base_cat = _match_cat_dim_neg1(base_side)
+        if base_cat is not None:
+            base_tensors, _ = base_cat
+            if (
+                len(base_tensors) == 2
+                and all(_infer_last_dim(item) == start for item in base_tensors)
+            ):
+                return ValidationResult(True, "smt", "proved_empty_tail_cat")
         if isinstance(tail_base, Pattern):
             tail_shape = getattr(tail_base, "shape", None)
             if (
@@ -508,6 +516,9 @@ def _prove_empty_tail_cat_rule(rule: Rule) -> ValidationResult | None:
                 and isinstance(tail_shape[-1], int)
                 and tail_shape[-1] == start
             ):
+                return ValidationResult(True, "smt", "proved_empty_tail_cat")
+            inferred_tail_last_dim = _infer_last_dim(tail_base)
+            if inferred_tail_last_dim == start:
                 return ValidationResult(True, "smt", "proved_empty_tail_cat")
         if (
             isinstance(base_shape, tuple)

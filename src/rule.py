@@ -5,6 +5,7 @@ from relation import equal
 from typing import Any
 from egraph import EGraph
 from collections import deque
+import torch
 from extract import (
     extract,
     staircase_product,
@@ -81,7 +82,38 @@ class ConstPattern(Pattern):
         return [" " * indent + f"Const({self.value})"]
 
     def eq(self, other, mapping: dict[str, str]):
-        return isinstance(other, ConstPattern) and equal(self.value, other.value)
+        if not isinstance(other, ConstPattern):
+            return False
+        if isinstance(self.value, slice) and isinstance(other.value, slice):
+            return (
+                self.value.start,
+                self.value.stop,
+                self.value.step,
+            ) == (
+                other.value.start,
+                other.value.stop,
+                other.value.step,
+            )
+        if isinstance(self.value, tuple) and isinstance(other.value, tuple):
+            if len(self.value) != len(other.value):
+                return False
+            return all(
+                ConstPattern(a).eq(ConstPattern(b), mapping)
+                for a, b in zip(self.value, other.value)
+            )
+        if isinstance(self.value, list) and isinstance(other.value, list):
+            if len(self.value) != len(other.value):
+                return False
+            return all(
+                ConstPattern(a).eq(ConstPattern(b), mapping)
+                for a, b in zip(self.value, other.value)
+            )
+        if isinstance(self.value, torch.Tensor) or isinstance(other.value, torch.Tensor):
+            return equal(self.value, other.value)
+        try:
+            return self.value == other.value
+        except Exception:
+            return False
 
     def __repr__(self):
         return self.__str__()
