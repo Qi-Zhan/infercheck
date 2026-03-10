@@ -11,21 +11,41 @@ def naive_attention(
     """
     query/key/value: [seq, n_heads, head_dim]
     """
-    assert (
-        query.shape == key.shape == value.shape
-    ), f"Query, key, and value must have the same shape, got {query.shape}, {key.shape}, {value.shape}"
+    enable_gqa = False
+    if query.shape != key.shape or query.shape != value.shape:
+        assert (
+            query.ndim == key.ndim == value.ndim == 3
+        ), f"Expected 3D q/k/v, got {query.shape}, {key.shape}, {value.shape}"
+        assert (
+            query.shape[0] == key.shape[0] == value.shape[0]
+        ), f"Sequence dims must match, got {query.shape}, {key.shape}, {value.shape}"
+        assert (
+            query.shape[2] == key.shape[2] == value.shape[2]
+        ), f"Head dims must match, got {query.shape}, {key.shape}, {value.shape}"
+        q_heads = query.shape[1]
+        kv_heads = key.shape[1]
+        assert (
+            key.shape[1] == value.shape[1]
+        ), f"Key/value head counts must match, got {key.shape}, {value.shape}"
+        assert q_heads >= kv_heads, f"Unsupported head layout: q={q_heads}, kv={kv_heads}"
+        assert (
+            q_heads % kv_heads == 0
+        ), f"Unsupported GQA head layout: q={q_heads}, kv={kv_heads}"
+        enable_gqa = True
+
     sdpa_query = query.transpose(1, 0).contiguous()
     sdpa_key = key.transpose(1, 0).contiguous()
     sdpa_value = value.transpose(1, 0).contiguous()
 
-    sdpa_attn_output = torch._C._nn.scaled_dot_product_attention(
+    sdpa_attn_output = torch.nn.functional.scaled_dot_product_attention(
         sdpa_query,
         sdpa_key,
         sdpa_value,
         attn_mask=None,
         dropout_p=0.0,
-        scale=None,
         is_causal=True,
+        scale=None,
+        enable_gqa=enable_gqa,
     )
     attn_output = sdpa_attn_output.transpose(1, 0).contiguous()
     return attn_output
@@ -128,7 +148,10 @@ from safetensors import safe_open
 
 def load_any(path):
     if path.endswith(".safetensors"):
-        state_dict = load_file(path, device="cuda")
+        # Keep state dicts on CPU. Large models such as Llama-3-8B do not fit
+        # if we eagerly materialize every tensor on a single GPU during
+        # infer_input.
+        state_dict = load_file(path, device="cpu")
         with safe_open(path, framework="pt", device="cpu") as f:
             if header := f.metadata():
                 for key, value in header.items():
