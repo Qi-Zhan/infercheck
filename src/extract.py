@@ -1,3 +1,4 @@
+import heapq
 from typing import Generator
 from egraph import EGraph
 from graph import Node
@@ -13,41 +14,39 @@ def staircase_product(*iterables):
     if n == 0:
         return
 
-    current_indices = {(0,) * n}
-    visited_indices = {(0,) * n}
+    def _ensure_available(pool_index: int, item_index: int) -> bool:
+        pool = valid_pools[pool_index]
+        iterator = valid_iters[pool_index]
+        while len(pool) <= item_index:
+            try:
+                pool.append(next(iterator))
+            except StopIteration:
+                return False
+        return True
 
-    while current_indices:
-        next_indices = set()
+    start = (0,) * n
+    heap: list[tuple[int, tuple[int, ...]]] = [(0, start)]
+    visited_indices = {start}
 
-        for indices in sorted(current_indices):
+    while heap:
+        _, indices = heapq.heappop(heap)
+        result_elements = []
 
-            result_elements = []
-            is_valid_combination = True
+        for i, idx in enumerate(indices):
+            if not _ensure_available(i, idx):
+                break
+            result_elements.append(valid_pools[i][idx])
+        else:
+            yield tuple(result_elements)
 
-            for i, idx in enumerate(indices):
-                while len(valid_pools[i]) <= idx:
-                    try:
-                        valid_pools[i].append(next(valid_iters[i]))
-                    except StopIteration:
-                        is_valid_combination = False
-                        break
-
-                if not is_valid_combination:
-                    break
-                result_elements.append(valid_pools[i][idx])
-
-            if is_valid_combination:
-                yield tuple(result_elements)
-
-                for i in range(n):
-                    next_idx = list(indices)
-                    next_idx[i] += 1
-                    t_next_idx = tuple(next_idx)
-                    if t_next_idx not in visited_indices:
-                        visited_indices.add(t_next_idx)
-                        next_indices.add(t_next_idx)
-
-        current_indices = next_indices
+            for i in range(n - 1, -1, -1):
+                next_idx = list(indices)
+                next_idx[i] += 1
+                next_indices = tuple(next_idx)
+                if next_indices in visited_indices:
+                    continue
+                visited_indices.add(next_indices)
+                heapq.heappush(heap, (sum(next_indices), next_indices))
 
 
 class ExtractNode:
