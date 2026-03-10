@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+from itertools import permutations
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple, Union
@@ -84,8 +85,6 @@ def infer_and_dump_relations(
 
     f_dict = load_any(f_dict)
     g_dict = load_any(g_dict)
-    f_dict = {k: v.to(device="cuda") for k, v in f_dict.items()}
-    g_dict = {k: v.to(device="cuda") for k, v in g_dict.items()}
     state_lookup_a, missing_inputs_a = _build_state_lookup(
         f_dict,
         set(l_inputs),
@@ -156,10 +155,6 @@ def infer_and_dump_relations_parallel(
 
     f_dict = load_any(f_dict)
     g_dicts = [load_any(g_dict) for g_dict in g_dicts]
-    f_dict = {k: v.to(device="cuda") for k, v in f_dict.items()}
-    g_dicts = [
-        {k: v.to(device="cuda") for k, v in g_dict.items()} for g_dict in g_dicts
-    ]
     state_lookup_a, missing_inputs_a = _build_state_lookup(
         f_dict,
         set(l_inputs),
@@ -289,8 +284,7 @@ def infer_relations(
                 relations.append(relation)
                 l_inputs.remove(left_name)
                 r_inputs.remove(right_name)
-        else:
-            assert len(prelation.left) == 1
+        elif len(prelation.left) == 1:
             left_name = prelation.left[0]
             right_names = prelation.right
             left_tensor = dict_a[left_name]
@@ -330,6 +324,42 @@ def infer_relations(
                 else:
                     print(f"Failed to relate {left_name} to {right_names}")
                     breakpoint()
+        elif len(prelation.right) == 1:
+            left_names = prelation.left
+            right_name = prelation.right[0]
+            right_tensor = dict_b[right_name]
+            matched_left_names = None
+            relation_kinds = UnRelated()
+            for candidate_left_names in permutations(left_names):
+                left_tensors = [dict_a[ln] for ln in candidate_left_names]
+                relation_kinds = relates(
+                    right_tensor,
+                    left_tensors,
+                    atol=1e-5,
+                    rtol=1e-5,
+                    max_depth=3,
+                )
+                if not isinstance(relation_kinds, UnRelated):
+                    matched_left_names = list(candidate_left_names)
+                    break
+            if matched_left_names is not None:
+                relations.append(
+                    InputRelation(
+                        kind=relation_kinds,
+                        left=matched_left_names,
+                        right=[right_name],
+                    )
+                )
+                for left_name in matched_left_names:
+                    l_inputs.remove(left_name)
+                r_inputs.remove(right_name)
+            else:
+                print(f"Failed to relate {left_names} to {right_name}")
+                breakpoint()
+        else:
+            raise NotImplementedError(
+                f"Unsupported many-to-many relation: {prelation.left} vs {prelation.right}"
+            )
 
     if len(l_inputs) == 0 or len(r_inputs) == 0:
         return relations
@@ -400,9 +430,13 @@ def _build_state_lookup(
     for state_keys, input_names in name_pairs:
         if not state_keys or not input_names:
             continue
-        assert (
-            len(state_keys) == len(input_names) == 1
-        ), "only 1:1 mapping possible here"
+        if not (len(state_keys) == len(input_names) == 1):
+            logger.warning(
+                "Skipping relation with mismatched lengths: %s vs %s",
+                state_keys,
+                input_names,
+            )
+            continue
         input_name = input_names[0]
         state_key = state_keys[0]
         lookup[input_name] = state_dict[state_key]

@@ -137,6 +137,8 @@ def relate(
     if isinstance(a, torch.Tensor) and isinstance(b, torch.Tensor):
         a = a.float()
         b = b.float()
+        if a.numel() == 0 or b.numel() == 0:
+            return () if a.shape == b.shape else UnRelated()
         # quick check first element
         # TODO: we assume all possible relations preserve first element?
         a_fisrt_element = a.view(-1)[0].item()
@@ -203,7 +205,7 @@ def synthesis(
         ops = []
         shape = list(tensor.shape)
 
-        if shape[0] == 1:
+        if shape and shape[0] == 1:
             # try removing leading singleton dim
             new_shape = tuple(shape[1:])
             ops.append(Reshape(new_shape))
@@ -281,7 +283,10 @@ def synthesises(
 ):
     # simple implementation: try concatenation along each axis
     for axis in range(a.ndim):
-        concatenated = torch.cat(b, dim=axis)
+        try:
+            concatenated = torch.cat(b, dim=axis)
+        except RuntimeError:
+            continue
         yield concatenated, (Concat(axis=axis),)
 
     # try reshape -> concat -> reshape using existing ops
@@ -296,7 +301,10 @@ def synthesises(
                     continue
                 reshaped = [t.reshape(k, base_numel // k) for t in b]
                 for dim in range(reshaped[0].ndim):
-                    concatenated = torch.cat(reshaped, dim=dim)
+                    try:
+                        concatenated = torch.cat(reshaped, dim=dim)
+                    except RuntimeError:
+                        continue
                     result = concatenated.reshape(a.shape)
                     yield result, (
                         Reshape((k, base_numel // k)),
