@@ -203,9 +203,17 @@ def resolve_type(s: str, env, sym_default: int = 2) -> DType:
     # Symbolic size like Sym(s72)
     if s.startswith("Sym("):
         inside = s[s.find("(") + 1 : s.rfind(")")]
-        sym = inside
-        assert sym.startswith("s")
-        env[sym] = env.get(sym, sym_default)
+        sym = inside.strip()
+        if sym.startswith("s"):
+            env[sym] = env.get(sym, sym_default)
+        else:
+            # Older traced graphs may emit constant symbolic annotations such as
+            # Sym(0). They still represent scalar symbolic values for our type
+            # system, but do not need an env binding.
+            try:
+                _eval_dim(sym, env, sym_default)
+            except Exception as exc:
+                raise AssertionError(f"Unsupported symbolic annotation: {s}") from exc
         return SymbolType()
 
     # dtype with shape like "f32[1, s72, 512]" or scalar like "f32[]"

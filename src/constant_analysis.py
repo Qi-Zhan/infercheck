@@ -30,15 +30,17 @@ class ConstantAnalyzer:
         if nid in self.memo:
             return self.memo[nid]
 
+        node_name = node.name or ""
+
         # TODO: we consider nodes with SymbolType as constant
         if node.type is not None and isinstance(node.type, SymbolType):
             self.memo[nid] = True
             return True
 
         if (
-            "rotary_emb_buffers_inv_freq_" in node.name
-            or "rotary_emb_buffers_cos_sin_cache_" in node.name
-            or "causal_mask" in node.name
+            "rotary_emb_buffers_inv_freq_" in node_name
+            or "rotary_emb_buffers_cos_sin_cache_" in node_name
+            or "causal_mask" in node_name
             or "size" == node.op
         ):
             self.memo[nid] = True
