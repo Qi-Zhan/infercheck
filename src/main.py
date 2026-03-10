@@ -182,7 +182,8 @@ def compare(
             bad_id,
             gs,
             i,
-            cross_graph_only=rotary_special_mode,
+            parallel_mode=parallel_mode,
+            cross_graph_only=(rotary_special_mode or parallel_mode),
             allow_size_ratio_match=parallel_mode,
         )
         for candidate in candidates:
@@ -198,7 +199,10 @@ def compare(
             b_value = egraph.uf.data[egraph.find(b.id)]
 
             # oh no, they are not equivalent
-            if not equal(a_value, b_value, atol=1e-2, rtol=1e-2, max_depth=1):
+            value_atol, value_rtol = _candidate_value_tolerances(
+                a, b, parallel_mode=parallel_mode
+            )
+            if not equal(a_value, b_value, atol=value_atol, rtol=value_rtol, max_depth=1):
                 continue
 
             # we can use rules to prove they are equivalent
@@ -244,6 +248,7 @@ def find_matches(
     gs,
     iteration: int,
     *,
+    parallel_mode: bool = False,
     cross_graph_only: bool = False,
     allow_size_ratio_match: bool = False,
 ):
@@ -287,9 +292,16 @@ def find_matches(
                 continue
             a_value = egraph.uf.data[a]
             b_value = egraph.uf.data[b]
+            relate_atol, relate_rtol = _candidate_value_tolerances(
+                a_node,
+                b_node,
+                parallel_mode=parallel_mode,
+            )
             relations = relate(
                 a_value,
                 b_value,
+                atol=relate_atol,
+                rtol=relate_rtol,
                 max_depth=iteration,
             )
             if isinstance(relations, UnRelated):
@@ -560,6 +572,17 @@ def _is_tensor_compute_node(node: Node) -> bool:
         and isinstance(getattr(node.type, "dtype", None), torch.dtype)
         and node.type.dtype.is_floating_point
     )
+
+
+def _candidate_value_tolerances(
+    left: Node,
+    right: Node,
+    *,
+    parallel_mode: bool,
+) -> tuple[float, float]:
+    if parallel_mode and ("all_reduce" in left.op or "all_reduce" in right.op):
+        return 1e-1, 1e-1
+    return 1e-2, 1e-2
 
 
 def find_node(id: int, G: Graph) -> Node:

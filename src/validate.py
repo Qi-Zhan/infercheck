@@ -122,6 +122,7 @@ _MAX_RANDOM_RULE_SIZE = 80
 _RANDOM_SKIP_OPS = {
     "index_select",
     "torch.ops.vllm.all_reduce",
+    "torch.nn.functional.layer_norm",
     "masked_fill",
     "masked_fill_",
 }

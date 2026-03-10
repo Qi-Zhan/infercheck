@@ -5,12 +5,15 @@ from relation import equal
 from typing import Any
 from egraph import EGraph
 from collections import deque
+from itertools import islice
 import torch
 from extract import (
     extract,
     staircase_product,
     ExtractNode,
 )
+
+_MAX_RULE_EXTRACTION_PAIRS = 512
 
 @dataclass
 class Pattern:
@@ -524,7 +527,9 @@ def learn_from_match(node1: Node, node2: Node, egraph: EGraph, gs: list) -> Rule
     common = _reachable_eclasses(node1, egraph) & _reachable_eclasses(node2, egraph)
     node1_cover = extract(node1, egraph, common=common)
     node2_cover = extract(node2, egraph, common=common)
-    for i, (n1, n2) in enumerate(staircase_product(node1_cover, node2_cover)):
+    for i, (n1, n2) in enumerate(
+        islice(staircase_product(node1_cover, node2_cover), _MAX_RULE_EXTRACTION_PAIRS)
+    ):
         # find common extraction
         if n1[0] == n2[0]:
             root_set = n1[0]
