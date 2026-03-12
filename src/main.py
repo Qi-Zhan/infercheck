@@ -27,6 +27,7 @@ from dependency_analysis import DependencyAnalyzer
 from relation import relate, equal, UnRelated
 from relation import RotaryInvToCosSin
 from torch_execute import run_torch_op
+from index_precheck import run_index_precheck
 
 
 import torch
@@ -142,6 +143,25 @@ def compare(
         g = Graph.union_parallel(g[0], g[1])
     gs = [f, g]
     parallel_mode = hasattr(g, "all_reduce_pairs")
+
+    if precheck_failure := run_index_precheck(gs, config_json=config_json):
+        logging.error("Index precheck failed:")
+        logging.error("  graph: %s", precheck_failure.graph_path)
+        logging.error(
+            "  node: %s = %s",
+            precheck_failure.node_name,
+            precheck_failure.node_src,
+        )
+        logging.error("  op: %s", precheck_failure.op)
+        logging.error("  dim: %s", precheck_failure.indexed_dim)
+        logging.error(
+            "  index range: [%s, %s]",
+            precheck_failure.index_min,
+            precheck_failure.index_max,
+        )
+        logging.error("  dim size: %s", precheck_failure.dim_size)
+        logging.error("  reason: %s", precheck_failure.reason)
+        return False
 
     # build e-graph
     egraph = EGraph.from_graphs(f, g, analysis=execute)
@@ -329,8 +349,9 @@ def execute(node: Node, env, G: Graph, uf: UnionFind):
                     t = parameter.type
                     value = value.to(t.dtype).reshape(t.shape)
                 except Exception as e:
-                    print(e)
-                    breakpoint()
+                    raise RuntimeError(
+                        f"Error reshaping argument {parameter.name} to declared type"
+                    ) from e
             return value
         elif isinstance(parameter, (list, tuple)):
             return parameter.__class__(get_arg(p) for p in parameter)
@@ -361,7 +382,7 @@ def execute(node: Node, env, G: Graph, uf: UnionFind):
         )
     except Exception as e:
         logging.error(f"Error when executing: {code} -> {e}")
-        breakpoint()
+        raise RuntimeError(f"Error when executing {node.name} = {code}") from e
     logging.debug("%s", value)
     if node.type is None:  # some nodes may not have type info in source graph
         node.type = DType.infer(value)

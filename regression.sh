@@ -6,6 +6,7 @@ REGRESSION_LOGLEVEL="${LOGLEVEL:-WARNING}"
 
 RUN_ALL=0
 RUN_SCALE_ONLY=0
+RUN_OLD_ONLY=0
 RUN_NEW_ONLY=0
 RUN_PARALLEL_ONLY=0
 COLLECT_SCALE_STATS=0
@@ -15,13 +16,14 @@ declare -A SCALE_LLAMA_LAYER_SECONDS=()
 
 usage() {
 	cat <<'EOF'
-Usage: ./regression.sh [--scale | --parallel | --new | --all]
+Usage: ./regression.sh [--scale | --parallel | --old | --new | --all]
 
 Options:
   --scale    Run only the scale regression suite.
   --parallel Run only the parallel regression suite.
+  --old      Run only the reprodcued regression suite.
   --new      Run only the new regression suite.
-  --all      Run the examples, scale, parallel, and new suites.
+  --all      Run the examples, scale, parallel, old, and new suites.
   -h      Show this help message.
 EOF
 }
@@ -72,6 +74,10 @@ while [[ $# -gt 0 ]]; do
 			;;
 		--parallel)
 			RUN_PARALLEL_ONLY=1
+			shift
+			;;
+		--old)
+			RUN_OLD_ONLY=1
 			shift
 			;;
 		--new)
@@ -194,23 +200,80 @@ run_examples_suite() {
 		"experiments/examples/Qwen/Qwen2-0.5B-Instruct/vllm/computation_graph.py" \
 		"experiments/examples/Qwen/Qwen2-0.5B-Instruct/relations.json" \
 		"experiments/examples/Qwen/Qwen2-0.5B-Instruct/config.json"
+	run_case \
+		"examples/meta-llama/Meta-Llama-3-8B" \
+		"experiments/examples/meta-llama/Meta-Llama-3-8B/transformers/computation_graph.py" \
+		"experiments/examples/meta-llama/Meta-Llama-3-8B/vllm/computation_graph.py" \
+		"experiments/examples/meta-llama/Meta-Llama-3-8B/relations.json" \
+		"experiments/examples/meta-llama/Meta-Llama-3-8B/config.json"
+}
+
+run_old_suite() {
+	run_negative_case \
+		"experiments/old/6220_gemma2_context" \
+		"experiments/old/6220_gemma2_context/transformers/computation_graph.py" \
+		"experiments/old/6220_gemma2_context/vllm/computation_graph.py" \
+		"experiments/old/6220_gemma2_context/relations.json" \
+		"experiments/old/6220_gemma2_context/config.json"
+	run_negative_case \
+		"experiments/old/16904_glm" \
+		"experiments/old/16904_glm/transformers/computation_graph.py" \
+		"experiments/old/16904_glm/vllm/computation_graph.py" \
+		"experiments/old/16904_glm/relations.json" \
+		"experiments/old/16904_glm/config.json"
+	run_negative_case \
+		"experiments/old/3892_commandr" \
+		"experiments/old/3892_commandr/transformers/computation_graph_realcfg.py" \
+		"experiments/old/3892_commandr/vllm/computation_graph_realcfg.py" \
+		"experiments/old/3892_commandr/relations_realcfg.json" \
+		"experiments/old/3892_commandr/config_realcfg.json"
+	run_negative_case \
+		"experiments/old/3411_gemma" \
+		"experiments/old/3411_gemma/transformers/computation_graph.py" \
+		"experiments/old/3411_gemma/vllm/computation_graph.py" \
+		"experiments/old/3411_gemma/relations.json" \
+		"experiments/old/3411_gemma/config.json"
+	run_negative_case \
+		"experiments/old/590_gptj_rope" \
+		"experiments/old/590_gptj_rope/transformers/computation_graph.py" \
+		"experiments/old/590_gptj_rope/vllm/computation_graph.py" \
+		"experiments/old/590_gptj_rope/relations.json" \
+		"experiments/old/590_gptj_rope/config.json"
+	run_negative_case \
+		"experiments/old/18976_qwen2_vl_mapper" \
+		"experiments/old/18976_qwen2_vl_mapper/transformers/computation_graph.py" \
+		"experiments/old/18976_qwen2_vl_mapper/vllm/computation_graph.py" \
+		"experiments/old/18976_qwen2_vl_mapper/relations.json" \
+		"experiments/old/18976_qwen2_vl_mapper/config.json"
+	run_negative_case \
+		"experiments/old/9502_phi" \
+		"experiments/old/9502_phi/transformers/computation_graph.py" \
+		"experiments/old/9502_phi/vllm/computation_graph.py" \
+		"experiments/old/9502_phi/relations.json" \
+		"experiments/old/9502_phi/config.json"
+	run_negative_case \
+		"experiments/old/25888_llama4_vision" \
+		"experiments/old/25888_llama4_vision/transformers/computation_graph.py" \
+		"experiments/old/25888_llama4_vision/vllm/computation_graph.py" \
+		"experiments/old/25888_llama4_vision/relations.json" \
+		"experiments/old/25888_llama4_vision/config.json"
 }
 
 run_new_suite() {
 	run_negative_case \
-		"new/44380" \
+		"experiments/new/44380" \
 		"experiments/new/44380/eager/transformers/computation_graph.py" \
 		"experiments/new/44380/sdpa/transformers/computation_graph.py" \
 		"experiments/new/44380/relations.json" \
 		"experiments/new/44380/config.json"
 	run_negative_case \
-		"new/35402" \
+		"experiments/new/35402" \
 		"experiments/new/35402/transformers/computation_graph.py" \
 		"experiments/new/35402/vllm/computation_graph.py" \
 		"experiments/new/35402/relations.json" \
 		"experiments/new/35402/config.json"
 	run_negative_case \
-		"new/35402_bigcode_tiny" \
+		"experiments/new/35402_bigcode_tiny" \
 		"experiments/new/35402_bigcode_tiny/transformers/computation_graph.py" \
 		"experiments/new/35402_bigcode_tiny/vllm/computation_graph.py" \
 		"experiments/new/35402_bigcode_tiny/relations.json" \
@@ -232,12 +295,15 @@ if [[ "$RUN_SCALE_ONLY" -eq 1 ]]; then
 	print_scale_stats
 elif [[ "$RUN_PARALLEL_ONLY" -eq 1 ]]; then
 	run_parallel_suite
+elif [[ "$RUN_OLD_ONLY" -eq 1 ]]; then
+	run_old_suite
 elif [[ "$RUN_NEW_ONLY" -eq 1 ]]; then
 	run_new_suite
 elif [[ "$RUN_ALL" -eq 1 ]]; then
 	run_examples_suite
 	run_scale_suite
 	run_parallel_suite
+	run_old_suite
 	run_new_suite
 else
 	run_examples_suite

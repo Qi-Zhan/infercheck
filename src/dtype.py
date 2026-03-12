@@ -239,6 +239,10 @@ def resolve_type(s: str, env, sym_default: int = 2) -> DType:
             torch_dt = getattr(torch, "bfloat16", torch.float32)
         elif dt == "f16" or dt == "float16":
             torch_dt = torch.float16
+        elif dt in ("c64", "complex64"):
+            torch_dt = torch.complex64
+        elif dt in ("c128", "complex128"):
+            torch_dt = torch.complex128
         elif dt in ("b8", "bool"):
             torch_dt = torch.bool
         else:

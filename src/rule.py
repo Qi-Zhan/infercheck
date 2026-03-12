@@ -536,10 +536,13 @@ def learn_from_match(node1: Node, node2: Node, egraph: EGraph, gs: list) -> Rule
             root_map = {rid: chr(ord("a") + i) for i, rid in enumerate(root_set)}
             pattern1 = build_pattern(n1[1], egraph, root_map)
             pattern2 = build_pattern(n2[1], egraph, root_map)
-            if len(str(pattern1)) < len(str(pattern2)):
-                rule = Rule(pattern2, pattern1)
-            else:
-                rule = Rule(pattern1, pattern2)
+            try:
+                if len(str(pattern1)) < len(str(pattern2)):
+                    rule = Rule(pattern2, pattern1)
+                else:
+                    rule = Rule(pattern1, pattern2)
+            except ValueError:
+                continue
             return rule
 def make_linear_rule(bias: str, weight: str, matrix: str) -> Rule:
     transpose = OpPattern(

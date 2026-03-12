@@ -77,8 +77,8 @@ _inv_cache_dict = None
 
 
 def make_rotary_cos_sin_cache(shape, dtype, device=DEVICE):
-    assert len(shape) == 2, "Rotary cos/sin cache must be 2D"
-    seq_len, dim2 = shape
+    assert len(shape) >= 2, "Rotary cos/sin cache must be at least 2D"
+    seq_len, dim2 = shape[0], shape[-1]
     if _inv_cache_dict is not None:
         inv = _inv_cache_dict
     else:
@@ -88,7 +88,23 @@ def make_rotary_cos_sin_cache(shape, dtype, device=DEVICE):
     cos = torch.cos(angles)
     sin = torch.sin(angles)
     cache = torch.cat([cos, sin], dim=-1)
+    for _ in shape[1:-1]:
+        cache = cache.unsqueeze(1)
     return cache.to(dtype=dtype)
+
+
+def make_rotary_freqs_ci(shape, dtype, device=DEVICE):
+    assert len(shape) >= 2, "Rotary freqs_ci must be at least 2D"
+    seq_len = shape[0]
+    complex_dim = shape[-1]
+    real_dim = complex_dim * 2
+    inv = make_rotary_inv_cache((real_dim,), torch.float32, device=device)
+    positions = torch.arange(seq_len, device=device, dtype=torch.float32)
+    angles = torch.outer(positions, inv)
+    freqs = torch.polar(torch.ones_like(angles), angles)
+    for _ in shape[1:-1]:
+        freqs = freqs.unsqueeze(1)
+    return freqs.to(dtype=dtype)
 
 
 def rotary_cos_sin_cache_from_inv(
@@ -128,6 +144,8 @@ def special_input_value(name: str, dtype_obj):
         or "rotary_cache" in lname
     ):
         return make_rotary_cos_sin_cache(shape, dtype)
+    if "freqs_ci" in lname or ("rotary" in lname and "freq" in lname and "ci" in lname):
+        return make_rotary_freqs_ci(shape, dtype)
     return None
 
 
