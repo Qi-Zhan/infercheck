@@ -155,6 +155,23 @@ def relate(
         return ()
 
     if isinstance(a, torch.Tensor) and isinstance(b, torch.Tensor):
+        # Fast path for the overwhelmingly common "zero-step" comparison used by
+        # eclass-data rebuilds. Avoid float casts / synthesis when we are only
+        # checking whether the current tensors already agree.
+        if max_depth == 0 and not is_input:
+            if a.shape != b.shape:
+                return UnRelated()
+            if a.numel() == 0:
+                return ()
+            if a.dtype == b.dtype and torch.equal(a, b):
+                return ()
+            if torch.is_floating_point(a) or torch.is_floating_point(b):
+                common_dtype = torch.promote_types(a.dtype, b.dtype)
+                aa = a.to(common_dtype)
+                bb = b.to(common_dtype)
+                return () if torch.allclose(aa, bb, atol=atol, rtol=rtol) else UnRelated()
+            return () if torch.equal(a, b) else UnRelated()
+
         a = a.float()
         b = b.float()
         if a.numel() == 0 or b.numel() == 0:

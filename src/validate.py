@@ -336,7 +336,11 @@ def _estimated_random_sample_numel(rule: Rule) -> int:
 
 def validate(rule: Rule) -> bool:
     """Validate a rewrite rule and annotate it with validation metadata."""
-    result = _validate(rule)
+    try:
+        result = _validate(rule)
+    except Exception as e:
+        logging.warning("validate crashed for rule %s: %s", _rule_summary(rule), e)
+        result = ValidationResult(False, "unsupported", "validate_crash")
     _set_rule_validation_meta(rule, result)
     logging.info(
         "Validation result: %s, method: %s, reason: %s, rule: %s",
@@ -854,7 +858,10 @@ def prove_tensor_smt(
 ) -> ValidationResult:
     """Attempt to prove tensor rule equivalence via z3 symbolic arrays."""
     shapes = rule.input_shapes
-    env = {name: _make_symbolic_array(name, shape) for name, shape in shapes.items()}
+    try:
+        env = {name: _make_symbolic_array(name, shape) for name, shape in shapes.items()}
+    except Exception:
+        return ValidationResult(False, "unsupported", "invalid_symbolic_shape")
     try:
         lhs = _eval_tensor_z3(rule.lhs, env)
         rhs = _eval_tensor_z3(rule.rhs, env)

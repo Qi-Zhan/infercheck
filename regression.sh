@@ -107,14 +107,28 @@ run_case() {
 	local elapsed
 
 	echo "[RUN] $name"
-	started_at=$(date +%s)
+	started_at=$(python - <<'PY'
+import time
+print(f"{time.time():.6f}")
+PY
+)
 	if [[ -n "$config" ]]; then
 		LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py --f_path "$f_path" --g_path "$g_path" --relations "$relations" --config "$config"
 	else
 		LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py --f_path "$f_path" --g_path "$g_path" --relations "$relations"
 	fi
-	ended_at=$(date +%s)
-	elapsed=$((ended_at - started_at))
+	ended_at=$(python - <<'PY'
+import time
+print(f"{time.time():.6f}")
+PY
+)
+	elapsed=$(python - "$started_at" "$ended_at" <<'PY'
+import sys
+start = float(sys.argv[1])
+end = float(sys.argv[2])
+print(f"{end - start:.2f}")
+PY
+)
 	echo "[OK]  $name"
 	if [[ "$COLLECT_SCALE_STATS" -eq 1 ]]; then
 		record_scale_case "$name" "$elapsed"
@@ -139,6 +153,43 @@ run_negative_case() {
 			echo "[FAIL] $name unexpectedly proved equivalence" >&2
 			exit 1
 		fi
+	fi
+	echo "[OK]  $name (expected non-equivalence)"
+}
+
+run_case_multi_g() {
+	local name="$1"
+	local f_path="$2"
+	local relations="$3"
+	local config="$4"
+	shift 4
+	local -a g_paths=("$@")
+
+	echo "[RUN] $name"
+	LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py \
+		--f_path "$f_path" \
+		--g_path "${g_paths[@]}" \
+		--relations "$relations" \
+		--config "$config"
+	echo "[OK]  $name"
+}
+
+run_negative_case_multi_g() {
+	local name="$1"
+	local f_path="$2"
+	local relations="$3"
+	local config="$4"
+	shift 4
+	local -a g_paths=("$@")
+
+	echo "[RUN] $name"
+	if LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py \
+		--f_path "$f_path" \
+		--g_path "${g_paths[@]}" \
+		--relations "$relations" \
+		--config "$config"; then
+		echo "[FAIL] $name unexpectedly proved equivalence" >&2
+		exit 1
 	fi
 	echo "[OK]  $name (expected non-equivalence)"
 }
@@ -209,6 +260,34 @@ run_examples_suite() {
 }
 
 run_old_suite() {
+	run_case_multi_g \
+		"experiments/old/8017_internlm2_tp/tp1_vs_tp2_fixed" \
+		"experiments/old/8017_internlm2_tp/tp1_fixed/computation_graph.py" \
+		"experiments/old/8017_internlm2_tp/tp1_vs_tp2_fixed_relations.json" \
+		"experiments/old/8017_internlm2_tp/config.json" \
+		"experiments/old/8017_internlm2_tp/tp2_fixed/computation_graph_rank_0_0.py" \
+		"experiments/old/8017_internlm2_tp/tp2_fixed/computation_graph_rank_1_0.py"
+	run_negative_case_multi_g \
+		"experiments/old/8017_internlm2_tp/tp1_vs_tp2_buggy" \
+		"experiments/old/8017_internlm2_tp/tp1_fixed/computation_graph.py" \
+		"experiments/old/8017_internlm2_tp/tp1_vs_tp2_buggy_relations.json" \
+		"experiments/old/8017_internlm2_tp/config.json" \
+		"experiments/old/8017_internlm2_tp/tp2_buggy/computation_graph_rank_0_0.py" \
+		"experiments/old/8017_internlm2_tp/tp2_buggy/computation_graph_rank_1_0.py"
+	run_case_multi_g \
+		"experiments/old/3775_olmo/tp1_vs_tp2_fixed" \
+		"experiments/old/3775_olmo/tp1_fixed/computation_graph.py" \
+		"experiments/old/3775_olmo/tp1_vs_tp2_fixed_relations.json" \
+		"experiments/old/3775_olmo/config.json" \
+		"experiments/old/3775_olmo/tp2_fixed/computation_graph_rank_0_0.py" \
+		"experiments/old/3775_olmo/tp2_fixed/computation_graph_rank_1_0.py"
+	run_negative_case_multi_g \
+		"experiments/old/3775_olmo/tp1_vs_tp2_buggy" \
+		"experiments/old/3775_olmo/tp1_fixed/computation_graph.py" \
+		"experiments/old/3775_olmo/tp1_vs_tp2_buggy_relations.json" \
+		"experiments/old/3775_olmo/config.json" \
+		"experiments/old/3775_olmo/tp2_buggy/computation_graph_rank_0_0.py" \
+		"experiments/old/3775_olmo/tp2_buggy/computation_graph_rank_1_0.py"
 	run_negative_case \
 		"experiments/old/6220_gemma2_context" \
 		"experiments/old/6220_gemma2_context/transformers/computation_graph.py" \

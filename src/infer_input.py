@@ -322,8 +322,9 @@ def infer_relations(
                     for right_name in matched_rights:
                         r_inputs.remove(right_name)
                 else:
-                    print(f"Failed to relate {left_name} to {right_names}")
-                    breakpoint()
+                    raise NotImplementedError(
+                        f"Failed to relate {left_name} to {right_names}"
+                    )
         elif len(prelation.right) == 1:
             left_names = prelation.left
             right_name = prelation.right[0]
@@ -354,8 +355,9 @@ def infer_relations(
                     l_inputs.remove(left_name)
                 r_inputs.remove(right_name)
             else:
-                print(f"Failed to relate {left_names} to {right_name}")
-                breakpoint()
+                raise NotImplementedError(
+                    f"Failed to relate {left_names} to {right_name}"
+                )
         else:
             raise NotImplementedError(
                 f"Unsupported many-to-many relation: {prelation.left} vs {prelation.right}"
@@ -423,9 +425,17 @@ def _build_state_lookup(
             sorted(unmatched_inputs),
         )
         return lookup, unmatched_inputs
+    filtered_state_keys = [
+        key
+        for key in state_dict.keys()
+        if not (
+            key.endswith(".qweight_type")
+            and not any("qweight_type" in input_name for input_name in inputs)
+        )
+    ]
     service = llm_service or build_default_llm_service()
     resolver = LLMRelationResolver(service)
-    name_pairs = resolver.resolve(list(state_dict.keys()), sorted(unmatched_inputs))
+    name_pairs = resolver.resolve(filtered_state_keys, sorted(unmatched_inputs))
 
     for state_keys, input_names in name_pairs:
         if not state_keys or not input_names:

@@ -7,6 +7,45 @@ import torch
 import operator
 
 
+def _einops_einops_rearrange(x, pattern: str, **kwargs):
+	if pattern == "n d -> 1 n 1 d":
+		return x.unsqueeze(0).unsqueeze(2)
+	if pattern == "... (j d) -> ... j d":
+		j = kwargs.get("j", 2)
+		last = x.shape[-1]
+		if last % j != 0:
+			raise ValueError(f"Last dim {last} is not divisible by j={j}")
+		return x.reshape(*x.shape[:-1], j, last // j)
+	raise NotImplementedError(f"Unsupported rearrange pattern: {pattern}")
+
+
+def _vllm_all_gather(*args, **kwargs):
+	if len(args) < 4:
+		raise ValueError(f"all_gather expects at least 4 args, got {len(args)}")
+	left, right, dim, world_size = args[:4]
+	if world_size != 2:
+		raise NotImplementedError(f"all_gather only supports world_size=2, got {world_size}")
+	return torch.cat([left, right], dim=dim)
+
+
+def _vllm_apply_gguf_embedding(*args, **kwargs):
+	if len(args) < 4:
+		raise ValueError(
+			f"_apply_gguf_embedding expects at least 4 args, got {len(args)}"
+		)
+	indices, qweight, _qweight_type, hidden_size = args[:4]
+	dtype = kwargs.get("dtype", torch.float32)
+	rows = qweight.to(torch.float32)
+	if rows.numel() == 0:
+		shape = tuple(indices.shape) + (hidden_size,)
+		return torch.empty(shape, dtype=dtype, device=rows.device)
+	repeats = (hidden_size + rows.shape[1] - 1) // rows.shape[1]
+	dequant = rows.repeat(1, repeats)[:, :hidden_size] / 255.0
+	flat = indices.reshape(-1).to(torch.long)
+	result = dequant.index_select(0, flat)
+	return result.reshape(*indices.shape, hidden_size).to(dtype)
+
+
 # Ops commonly emitted as method-style calls in traced graphs.
 METHOD_STYLE_OPS: set[str] = {
 	"view",
@@ -69,6 +108,9 @@ _EXEC_GLOBALS: dict[str, Any] = {
 	"hf_to_vllm_qkv_bias": hf_to_vllm_qkv_bias,
 	"hf_to_vllm_qkv": hf_to_vllm_qkv,
 	"rotary_cos_sin_cache_from_inv": rotary_cos_sin_cache_from_inv,
+	"einops_einops_rearrange": _einops_einops_rearrange,
+	"torch.ops.vllm.all_gather": _vllm_all_gather,
+	"torch.ops.vllm._apply_gguf_embedding": _vllm_apply_gguf_embedding,
 }
 
 
@@ -100,6 +142,10 @@ def run_torch_op(
 	is_method: bool,
 ) -> Any:
 	"""Execute one graph op against torch using shared semantics."""
+	if op == "torch.ops.vllm.all_gather":
+		return _vllm_all_gather(*args, **kwargs)
+	if op == "torch.ops.vllm._apply_gguf_embedding":
+		return _vllm_apply_gguf_embedding(*args, **kwargs)
 	if op == "__getitem__" and len(args) == 2:
 		return args[0][_normalize_index(args[1])]
 	if is_method:

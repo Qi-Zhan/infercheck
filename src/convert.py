@@ -4,7 +4,11 @@ from dtype import resolve_type
 from graph import Graph, Node
 from config import DEVICE, SHAPE_DIV
 
-EXEC_GLOBALS = {"torch": torch, "device": torch.device}
+
+EXEC_GLOBALS = {
+    "torch": torch,
+    "device": torch.device,
+}
 
 
 class Converter(ast.NodeVisitor):
@@ -53,6 +57,8 @@ class Converter(ast.NodeVisitor):
             self.graph.add_node(node)
             self.stacks[-1][name] = node
         results = self.visit_FunctionDef(main)
+        if isinstance(results, Node):
+            results = [results]
         for node in results:
             assert isinstance(node, Node)
         self.graph.outputs = results
@@ -164,6 +170,16 @@ class Converter(ast.NodeVisitor):
             if isinstance(
                 node.func, ast.Name
             ):  # position_embeds.to(device(type='cpu'))
+                if func_str == "einops_einops_rearrange":
+                    node = Node(
+                        name=None,
+                        op=func_str,
+                        args=args,
+                        kwargs=kwargs,
+                        is_method=False,
+                    )
+                    self.graph.add_node(node)
+                    return node
                 # donot use graph node for now
                 return eval(func_str, EXEC_GLOBALS)(*args, **kwargs)
             else:

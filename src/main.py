@@ -235,7 +235,11 @@ def compare(
                 # we may learn new rules from the match
                 if rule := learn_from_match(a, b, egraph, gs):
                     # TODO: fix this
-                    if rule.lhs == rule.rhs:
+                    try:
+                        same_rule = rule.lhs == rule.rhs
+                    except Exception:
+                        same_rule = False
+                    if same_rule:
                         egraph.merge(a.id, b.id)
                         egraph.rebuild()
                         continue
@@ -345,13 +349,18 @@ def execute(node: Node, env, G: Graph, uf: UnionFind):
             if isinstance(value, torch.Tensor):
                 if is_batchedtensor(value):
                     return value
-                try:
-                    t = parameter.type
-                    value = value.to(t.dtype).reshape(t.shape)
-                except Exception as e:
-                    raise RuntimeError(
-                        f"Error reshaping argument {parameter.name} to declared type"
-                    ) from e
+                t = parameter.type
+                if isinstance(t, TensorType):
+                    target_numel = 1
+                    for dim in t.shape:
+                        target_numel *= dim
+                    if value.numel() == target_numel:
+                        try:
+                            value = value.to(t.dtype).reshape(t.shape)
+                        except Exception as e:
+                            raise RuntimeError(
+                                f"Error reshaping argument {parameter.name} to declared type"
+                            ) from e
             return value
         elif isinstance(parameter, (list, tuple)):
             return parameter.__class__(get_arg(p) for p in parameter)

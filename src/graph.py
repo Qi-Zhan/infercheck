@@ -107,34 +107,62 @@ class Graph:
                 graph.op2nodes[op] = []
             graph.op2nodes[op].extend(nodes)
 
-        def is_all_reduce(node: Node) -> bool:
-            return "all_reduce" in node.op
+        def is_collective(node: Node) -> bool:
+            return "all_reduce" in node.op or "all_gather" in node.op
+
+        def collective_kind(node: Node) -> str:
+            if "all_reduce" in node.op:
+                return "all_reduce"
+            if "all_gather" in node.op:
+                return "all_gather"
+            raise ValueError(f"Unsupported collective node: {node.op}")
 
         def attach_user(arg, user: Node):
             if user not in arg.users:
                 arg.users.append(user)
 
-        left_all = [n for n in self.nodes if is_all_reduce(n)]
-        right_all = [n for n in other.nodes if is_all_reduce(n)]
+        left_all = [n for n in self.nodes if is_collective(n)]
+        right_all = [n for n in other.nodes if is_collective(n)]
         assert len(left_all) == len(
             right_all
-        ), f"Number of all-reduce nodes must match for parallel union, but got {len(left_all)} and {len(right_all)}"
-        # Store pairs to be merged in the egraph later
+        ), f"Number of collective nodes must match for parallel union, but got {len(left_all)} and {len(right_all)}"
+        # Store all_reduce pairs to be merged in the egraph later.
         graph.all_reduce_pairs = []
         for left, right in zip(left_all, right_all):
-            assert len(left.args) == len(right.args) == 1
+            assert (
+                collective_kind(left) == collective_kind(right)
+            ), f"Mismatched collectives: {left.op} vs {right.op}"
+            kind = collective_kind(left)
+            if kind == "all_reduce":
+                assert len(left.args) == len(right.args) == 1
+                left_input = left.args[0]
+                right_input = right.args[0]
+                left.kwargs.clear()
+                right.kwargs.clear()
+                left.args = [left_input, right_input]
+                right.args = [left_input, right_input]
+                attach_user(left_input, left)
+                attach_user(right_input, left)
+                attach_user(left_input, right)
+                attach_user(right_input, right)
+                graph.all_reduce_pairs.append((left, right))
+                continue
+
+            # all_gather keeps its dim/world_size metadata but now sees both
+            # rank-local inputs so execution can materialize the gathered tensor.
+            assert len(left.args) == len(right.args) >= 3
             left_input = left.args[0]
             right_input = right.args[0]
-            left.kwargs.clear()
-            right.kwargs.clear()
-            # Give both all_reduce nodes both inputs
-            left.args = [left_input, right_input]
-            right.args = [left_input, right_input]
+            shared_meta = left.args[1:]
+            assert shared_meta == right.args[1:], (
+                f"all_gather metadata must match, got {left.args[1:]} vs"
+                f" {right.args[1:]}"
+            )
+            left.args = [left_input, right_input, *shared_meta]
+            right.args = [left_input, right_input, *shared_meta]
             attach_user(left_input, left)
             attach_user(right_input, left)
             attach_user(left_input, right)
             attach_user(right_input, right)
-            # Record pair for egraph merging
-            graph.all_reduce_pairs.append((left, right))
 
         return graph

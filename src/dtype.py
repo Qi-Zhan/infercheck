@@ -66,11 +66,7 @@ class TensorType(DType):
         return prod(self.shape)
 
     def materialize(self):
-        if (
-            self.dtype == torch.long
-            or self.dtype == torch.int64
-            or self.dtype == torch.int32
-        ):
+        if self.dtype in (torch.long, torch.int64, torch.int32):
             if len(self.shape) == 0:
                 return torch.tensor(0, dtype=self.dtype, device=DEVICE)
             # for positions_ids, otherwise mask will fail
@@ -78,6 +74,13 @@ class TensorType(DType):
             view_shape = (1,) * (len(self.shape) - 1) + (self.shape[-1],)
             values = values.view(view_shape)
             return values.expand(self.shape)
+        elif self.dtype in (torch.uint8, torch.int8, torch.int16):
+            high = {
+                torch.uint8: 16,
+                torch.int8: 8,
+                torch.int16: 16,
+            }[self.dtype]
+            return torch.randint(0, high, self.shape, dtype=self.dtype, device=DEVICE)
         elif self.dtype == torch.bool:
             return torch.randint(0, 2, self.shape, dtype=self.dtype, device=DEVICE)
         else:
@@ -160,6 +163,11 @@ def _eval_dim(expr: str, env: dict, sym_default: int) -> int:
     """Evaluate a small arithmetic dim expression like s70+1 safely."""
 
     import ast
+    import re
+
+    # Newer traced graphs may emit symbolic helpers like IntTrueDiv(s70, 8192).
+    # These are still simple integer dim expressions for our purposes.
+    expr = re.sub(r"\bIntTrueDiv\s*\(", "IntTrueDiv(", expr)
 
     def _eval(node):
         if isinstance(node, ast.Constant) and isinstance(node.value, int):
@@ -186,6 +194,17 @@ def _eval_dim(expr: str, env: dict, sym_default: int) -> int:
                 return left // right
             if isinstance(node.op, ast.Div):
                 return int(left / right)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            func = node.func.id
+            args = [_eval(arg) for arg in node.args]
+            if func == "Max":
+                return max(args)
+            if func == "Min":
+                return min(args)
+            if func == "IntTrueDiv":
+                if len(args) != 2:
+                    raise ValueError(f"IntTrueDiv expects 2 args: {expr}")
+                return int(args[0] / args[1])
         raise ValueError(f"Unsupported dim expression: {expr}")
 
     tree = ast.parse(expr, mode="eval")
@@ -220,7 +239,26 @@ def resolve_type(s: str, env, sym_default: int = 2) -> DType:
     if "[" in s and "]" in s:
         dtype_str, shape_str = s.split("[", 1)
         shape_str = shape_str.rstrip("]")
-        dims = [d.strip() for d in shape_str.split(",") if d.strip() != ""]
+
+        dims: list[str] = []
+        current: list[str] = []
+        depth = 0
+        for ch in shape_str:
+            if ch == "," and depth == 0:
+                dim = "".join(current).strip()
+                if dim:
+                    dims.append(dim)
+                current = []
+                continue
+            if ch in "([":
+                depth += 1
+            elif ch in ")]":
+                depth -= 1
+            current.append(ch)
+        dim = "".join(current).strip()
+        if dim:
+            dims.append(dim)
+
         parsed_dims: list[int] = []
         for d in dims:
             parsed_dims.append(_eval_dim(d, env, sym_default))
@@ -233,6 +271,8 @@ def resolve_type(s: str, env, sym_default: int = 2) -> DType:
             torch_dt = torch.float64
         elif dt in ("i64", "int64"):
             torch_dt = torch.int64
+        elif dt in ("u8", "uint8"):
+            torch_dt = torch.uint8
         elif dt in ("i32", "int32"):
             torch_dt = torch.int32
         elif dt == "bf16":
