@@ -56,6 +56,15 @@ Meaning:
 - `--new`: newly found bugs in this repo
 - `--all`: run everything
 
+Note on regression output:
+
+- positive cases should finish with `[OK]`
+- some `old` / `new` cases are expected non-equivalence cases
+- for those cases, `src/main.py` is expected to report a **failure** such as
+  `Failed to prove equivalence within iteration limit.`
+- `regression.sh` treats that expected failure as success and prints
+  `[OK] ... (expected non-equivalence)`
+
 By default regression runs with a quieter log level. To inspect details:
 
 ```bash
