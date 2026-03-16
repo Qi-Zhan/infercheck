@@ -1,0 +1,932 @@
+[
+  {
+    "kind": [],
+    "left": [
+      "l_input_ids_"
+    ],
+    "right": [
+      "l_input_ids_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_position_ids_"
+    ],
+    "right": [
+      "l_position_ids_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_0_modules_attn_modules_c_attn_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_0_modules_attn_modules_c_attn_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_0_modules_attn_modules_c_attn_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_0_modules_attn_modules_c_attn_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_0_modules_attn_modules_c_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_0_modules_attn_modules_c_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_0_modules_attn_modules_c_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_0_modules_attn_modules_c_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_0_modules_ln_1_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_0_modules_ln_1_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_0_modules_ln_1_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_0_modules_ln_1_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_0_modules_ln_2_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_0_modules_ln_2_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_0_modules_ln_2_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_0_modules_ln_2_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_0_modules_mlp_modules_c_fc_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_0_modules_mlp_modules_c_fc_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_0_modules_mlp_modules_c_fc_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_0_modules_mlp_modules_c_fc_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_0_modules_mlp_modules_c_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_0_modules_mlp_modules_c_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_0_modules_mlp_modules_c_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_0_modules_mlp_modules_c_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_1_modules_attn_modules_c_attn_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_1_modules_attn_modules_c_attn_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_1_modules_attn_modules_c_attn_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_1_modules_attn_modules_c_attn_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_1_modules_attn_modules_c_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_1_modules_attn_modules_c_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_1_modules_attn_modules_c_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_1_modules_attn_modules_c_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_1_modules_ln_1_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_1_modules_ln_1_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_1_modules_ln_1_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_1_modules_ln_1_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_1_modules_ln_2_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_1_modules_ln_2_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_1_modules_ln_2_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_1_modules_ln_2_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_1_modules_mlp_modules_c_fc_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_1_modules_mlp_modules_c_fc_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_1_modules_mlp_modules_c_fc_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_1_modules_mlp_modules_c_fc_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_1_modules_mlp_modules_c_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_1_modules_mlp_modules_c_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_1_modules_mlp_modules_c_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_1_modules_mlp_modules_c_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_2_modules_attn_modules_c_attn_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_2_modules_attn_modules_c_attn_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_2_modules_attn_modules_c_attn_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_2_modules_attn_modules_c_attn_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_2_modules_attn_modules_c_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_2_modules_attn_modules_c_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_2_modules_attn_modules_c_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_2_modules_attn_modules_c_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_2_modules_ln_1_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_2_modules_ln_1_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_2_modules_ln_1_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_2_modules_ln_1_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_2_modules_ln_2_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_2_modules_ln_2_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_2_modules_ln_2_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_2_modules_ln_2_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_2_modules_mlp_modules_c_fc_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_2_modules_mlp_modules_c_fc_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_2_modules_mlp_modules_c_fc_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_2_modules_mlp_modules_c_fc_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_2_modules_mlp_modules_c_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_2_modules_mlp_modules_c_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_2_modules_mlp_modules_c_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_2_modules_mlp_modules_c_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_3_modules_attn_modules_c_attn_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_3_modules_attn_modules_c_attn_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_3_modules_attn_modules_c_attn_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_3_modules_attn_modules_c_attn_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_3_modules_attn_modules_c_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_3_modules_attn_modules_c_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_3_modules_attn_modules_c_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_3_modules_attn_modules_c_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_3_modules_ln_1_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_3_modules_ln_1_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_3_modules_ln_1_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_3_modules_ln_1_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_3_modules_ln_2_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_3_modules_ln_2_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_3_modules_ln_2_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_3_modules_ln_2_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_3_modules_mlp_modules_c_fc_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_3_modules_mlp_modules_c_fc_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_3_modules_mlp_modules_c_fc_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_3_modules_mlp_modules_c_fc_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_3_modules_mlp_modules_c_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_3_modules_mlp_modules_c_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_3_modules_mlp_modules_c_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_3_modules_mlp_modules_c_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_4_modules_attn_modules_c_attn_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_4_modules_attn_modules_c_attn_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_4_modules_attn_modules_c_attn_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_4_modules_attn_modules_c_attn_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_4_modules_attn_modules_c_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_4_modules_attn_modules_c_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_4_modules_attn_modules_c_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_4_modules_attn_modules_c_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_4_modules_ln_1_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_4_modules_ln_1_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_4_modules_ln_1_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_4_modules_ln_1_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_4_modules_ln_2_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_4_modules_ln_2_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_4_modules_ln_2_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_4_modules_ln_2_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_4_modules_mlp_modules_c_fc_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_4_modules_mlp_modules_c_fc_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_4_modules_mlp_modules_c_fc_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_4_modules_mlp_modules_c_fc_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_4_modules_mlp_modules_c_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_4_modules_mlp_modules_c_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_4_modules_mlp_modules_c_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_4_modules_mlp_modules_c_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_5_modules_attn_modules_c_attn_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_5_modules_attn_modules_c_attn_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_5_modules_attn_modules_c_attn_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_5_modules_attn_modules_c_attn_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_5_modules_attn_modules_c_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_5_modules_attn_modules_c_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_5_modules_attn_modules_c_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_5_modules_attn_modules_c_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_5_modules_ln_1_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_5_modules_ln_1_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_5_modules_ln_1_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_5_modules_ln_1_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_5_modules_ln_2_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_5_modules_ln_2_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_5_modules_ln_2_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_5_modules_ln_2_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_5_modules_mlp_modules_c_fc_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_5_modules_mlp_modules_c_fc_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_5_modules_mlp_modules_c_fc_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_5_modules_mlp_modules_c_fc_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_h_modules_5_modules_mlp_modules_c_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_5_modules_mlp_modules_c_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis1": 0,
+        "axis2": 1,
+        "__type": "Transpose"
+      }
+    ],
+    "left": [
+      "l_self_modules_h_modules_5_modules_mlp_modules_c_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_h_modules_5_modules_mlp_modules_c_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_ln_f_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_ln_f_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_ln_f_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_ln_f_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_wpe_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_wpe_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "pad_width": 47,
+        "__type": "Padding"
+      }
+    ],
+    "left": [
+      "l_self_modules_wte_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_wte_parameters_weight_"
+    ],
+    "reverse": true
+  }
+]

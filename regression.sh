@@ -44,22 +44,23 @@ record_scale_case() {
 print_scale_group_stats() {
 	local label="$1"
 	local array_name="$2"
+	local root_dir="$3"
 	local layer_name
 	declare -n group_stats="$array_name"
 
 	echo "[STATS] scale $label"
-	for layer_name in layer-2 layer-4 layer-6 layer-8 layer-10; do
+	while IFS= read -r layer_name; do
 		if [[ -n "${group_stats[$layer_name]:-}" ]]; then
 			echo "[STATS]   $layer_name: ${group_stats[$layer_name]}s"
 		fi
-	done
+	done < <(find "$root_dir" -maxdepth 1 -mindepth 1 -type d -name 'layer-*' -printf '%f\n' | sort -V)
 }
 
 print_scale_stats() {
 	echo ""
-	print_scale_group_stats "gpt-2" SCALE_GPT2_LAYER_SECONDS
-	print_scale_group_stats "Qwen" SCALE_QWEN_LAYER_SECONDS
-	print_scale_group_stats "llama" SCALE_LLAMA_LAYER_SECONDS
+	print_scale_group_stats "gpt-2" SCALE_GPT2_LAYER_SECONDS "experiments/scale/gpt-2-70m"
+	print_scale_group_stats "Qwen" SCALE_QWEN_LAYER_SECONDS "experiments/scale/Qwen/Qwen2-0.5B-Instruct"
+	print_scale_group_stats "llama" SCALE_LLAMA_LAYER_SECONDS "experiments/scale/meta-llama/Meta-Llama-3-8B"
 }
 
 while [[ $# -gt 0 ]]; do
@@ -217,25 +218,34 @@ run_scale_suite() {
 	local llama_dir="experiments/scale/meta-llama/Meta-Llama-3-8B"
 	local layer
 
-	for layer in 2 4 6 8 10; do
+	while IFS= read -r layer; do
+		layer="${layer#layer-}"
 		run_case \
 			"scale/gpt-2-70m/layer-$layer" \
 			"$base_dir/layer-$layer/transformers/computation_graph.py" \
 			"$base_dir/layer-$layer/vllm/computation_graph.py" \
 			"$base_dir/layer-$layer/relations.json"
+	done < <(find "$base_dir" -maxdepth 1 -mindepth 1 -type d -name 'layer-*' -printf '%f\n' | sort -V)
+
+	while IFS= read -r layer; do
+		layer="${layer#layer-}"
 		run_case \
 			"scale/Qwen/Qwen2-0.5B-Instruct/layer-$layer" \
 			"$qwen_dir/layer-$layer/transformers/computation_graph.py" \
 			"$qwen_dir/layer-$layer/vllm/computation_graph.py" \
 			"$qwen_dir/layer-$layer/relations.json" \
 			"$qwen_dir/layer-$layer/config.json"
+	done < <(find "$qwen_dir" -maxdepth 1 -mindepth 1 -type d -name 'layer-*' -printf '%f\n' | sort -V)
+
+	while IFS= read -r layer; do
+		layer="${layer#layer-}"
 		run_case \
 			"scale/meta-llama/Meta-Llama-3-8B/layer-$layer" \
 			"$llama_dir/layer-$layer/transformers/computation_graph.py" \
 			"$llama_dir/layer-$layer/vllm/computation_graph.py" \
 			"$llama_dir/layer-$layer/relations.json" \
 			"$llama_dir/layer-$layer/config.json"
-	done
+	done < <(find "$llama_dir" -maxdepth 1 -mindepth 1 -type d -name 'layer-*' -printf '%f\n' | sort -V)
 }
 
 run_examples_suite() {
@@ -357,6 +367,18 @@ run_new_suite() {
 		"experiments/new/35402_bigcode_tiny/vllm/computation_graph.py" \
 		"experiments/new/35402_bigcode_tiny/relations.json" \
 		"experiments/new/35402_bigcode_tiny/config.json"
+	run_negative_case \
+		"experiments/new/qwen1_logn_attn_official_long" \
+		"experiments/new/qwen1_logn_attn_official_long/transformers/computation_graph.py" \
+		"experiments/new/qwen1_logn_attn_official_long/vllm/computation_graph.py" \
+		"experiments/new/qwen1_logn_attn_official_long/relations.json" \
+		"experiments/new/qwen1_logn_attn_official_long/config.json"
+	run_negative_case \
+		"experiments/new/jais_learned_alibi_conflict" \
+		"experiments/new/jais_learned_alibi_conflict/transformers/computation_graph.py" \
+		"experiments/new/jais_learned_alibi_conflict/vllm/computation_graph.py" \
+		"experiments/new/jais_learned_alibi_conflict/relations.json" \
+		"experiments/new/jais_learned_alibi_conflict/config.json"
 }
 
 run_parallel_suite() {

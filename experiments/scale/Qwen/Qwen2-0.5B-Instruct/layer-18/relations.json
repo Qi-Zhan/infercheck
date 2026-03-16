@@ -1,0 +1,1662 @@
+[
+  {
+    "kind": [],
+    "left": [
+      "l_kwargs_input_ids_"
+    ],
+    "right": [
+      "l_input_ids_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_kwargs_position_ids_"
+    ],
+    "right": [
+      "l_positions_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_0_modules_input_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_0_modules_input_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_0_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_0_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_0_modules_mlp_modules_gate_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_0_modules_mlp_modules_up_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_0_modules_mlp_modules_gate_up_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_0_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_0_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_0_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_0_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_0_modules_self_attn_modules_q_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_0_modules_self_attn_modules_k_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_0_modules_self_attn_modules_v_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_0_modules_self_attn_modules_qkv_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_0_modules_self_attn_modules_q_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_0_modules_self_attn_modules_k_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_0_modules_self_attn_modules_v_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_0_modules_self_attn_modules_qkv_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_1_modules_input_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_1_modules_input_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_1_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_1_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_1_modules_mlp_modules_gate_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_1_modules_mlp_modules_up_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_1_modules_mlp_modules_gate_up_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_1_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_1_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_1_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_1_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_1_modules_self_attn_modules_q_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_1_modules_self_attn_modules_k_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_1_modules_self_attn_modules_v_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_1_modules_self_attn_modules_qkv_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_1_modules_self_attn_modules_q_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_1_modules_self_attn_modules_k_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_1_modules_self_attn_modules_v_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_1_modules_self_attn_modules_qkv_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_2_modules_input_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_2_modules_input_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_2_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_2_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_2_modules_mlp_modules_gate_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_2_modules_mlp_modules_up_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_2_modules_mlp_modules_gate_up_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_2_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_2_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_2_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_2_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_2_modules_self_attn_modules_q_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_2_modules_self_attn_modules_k_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_2_modules_self_attn_modules_v_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_2_modules_self_attn_modules_qkv_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_2_modules_self_attn_modules_q_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_2_modules_self_attn_modules_k_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_2_modules_self_attn_modules_v_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_2_modules_self_attn_modules_qkv_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_3_modules_input_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_3_modules_input_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_3_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_3_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_3_modules_mlp_modules_gate_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_3_modules_mlp_modules_up_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_3_modules_mlp_modules_gate_up_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_3_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_3_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_3_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_3_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_3_modules_self_attn_modules_q_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_3_modules_self_attn_modules_k_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_3_modules_self_attn_modules_v_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_3_modules_self_attn_modules_qkv_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_3_modules_self_attn_modules_q_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_3_modules_self_attn_modules_k_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_3_modules_self_attn_modules_v_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_3_modules_self_attn_modules_qkv_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_4_modules_input_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_4_modules_input_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_4_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_4_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_4_modules_mlp_modules_gate_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_4_modules_mlp_modules_up_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_4_modules_mlp_modules_gate_up_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_4_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_4_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_4_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_4_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_4_modules_self_attn_modules_q_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_4_modules_self_attn_modules_k_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_4_modules_self_attn_modules_v_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_4_modules_self_attn_modules_qkv_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_4_modules_self_attn_modules_q_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_4_modules_self_attn_modules_k_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_4_modules_self_attn_modules_v_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_4_modules_self_attn_modules_qkv_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_5_modules_input_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_5_modules_input_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_5_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_5_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_5_modules_mlp_modules_gate_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_5_modules_mlp_modules_up_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_5_modules_mlp_modules_gate_up_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_5_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_5_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_5_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_5_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_5_modules_self_attn_modules_q_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_5_modules_self_attn_modules_k_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_5_modules_self_attn_modules_v_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_5_modules_self_attn_modules_qkv_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_5_modules_self_attn_modules_q_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_5_modules_self_attn_modules_k_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_5_modules_self_attn_modules_v_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_5_modules_self_attn_modules_qkv_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_6_modules_input_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_6_modules_input_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_6_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_6_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_6_modules_mlp_modules_gate_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_6_modules_mlp_modules_up_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_6_modules_mlp_modules_gate_up_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_6_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_6_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_6_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_6_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_6_modules_self_attn_modules_q_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_6_modules_self_attn_modules_k_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_6_modules_self_attn_modules_v_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_6_modules_self_attn_modules_qkv_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_6_modules_self_attn_modules_q_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_6_modules_self_attn_modules_k_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_6_modules_self_attn_modules_v_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_6_modules_self_attn_modules_qkv_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_7_modules_input_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_7_modules_input_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_7_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_7_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_7_modules_mlp_modules_gate_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_7_modules_mlp_modules_up_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_7_modules_mlp_modules_gate_up_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_7_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_7_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_7_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_7_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_7_modules_self_attn_modules_q_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_7_modules_self_attn_modules_k_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_7_modules_self_attn_modules_v_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_7_modules_self_attn_modules_qkv_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_7_modules_self_attn_modules_q_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_7_modules_self_attn_modules_k_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_7_modules_self_attn_modules_v_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_7_modules_self_attn_modules_qkv_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_8_modules_input_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_8_modules_input_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_8_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_8_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_8_modules_mlp_modules_gate_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_8_modules_mlp_modules_up_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_8_modules_mlp_modules_gate_up_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_8_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_8_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_8_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_8_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_8_modules_self_attn_modules_q_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_8_modules_self_attn_modules_k_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_8_modules_self_attn_modules_v_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_8_modules_self_attn_modules_qkv_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_8_modules_self_attn_modules_q_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_8_modules_self_attn_modules_k_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_8_modules_self_attn_modules_v_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_8_modules_self_attn_modules_qkv_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_9_modules_input_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_9_modules_input_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_9_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_9_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_9_modules_mlp_modules_gate_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_9_modules_mlp_modules_up_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_9_modules_mlp_modules_gate_up_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_9_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_9_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_9_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_9_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_9_modules_self_attn_modules_q_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_9_modules_self_attn_modules_k_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_9_modules_self_attn_modules_v_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_9_modules_self_attn_modules_qkv_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_9_modules_self_attn_modules_q_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_9_modules_self_attn_modules_k_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_9_modules_self_attn_modules_v_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_9_modules_self_attn_modules_qkv_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_10_modules_input_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_10_modules_input_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_10_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_10_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_10_modules_mlp_modules_gate_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_10_modules_mlp_modules_up_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_10_modules_mlp_modules_gate_up_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_10_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_10_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_10_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_10_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_10_modules_self_attn_modules_q_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_10_modules_self_attn_modules_k_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_10_modules_self_attn_modules_v_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_10_modules_self_attn_modules_qkv_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_10_modules_self_attn_modules_q_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_10_modules_self_attn_modules_k_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_10_modules_self_attn_modules_v_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_10_modules_self_attn_modules_qkv_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_11_modules_input_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_11_modules_input_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_11_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_11_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_11_modules_mlp_modules_gate_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_11_modules_mlp_modules_up_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_11_modules_mlp_modules_gate_up_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_11_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_11_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_11_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_11_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_11_modules_self_attn_modules_q_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_11_modules_self_attn_modules_k_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_11_modules_self_attn_modules_v_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_11_modules_self_attn_modules_qkv_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_11_modules_self_attn_modules_q_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_11_modules_self_attn_modules_k_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_11_modules_self_attn_modules_v_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_11_modules_self_attn_modules_qkv_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_12_modules_input_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_12_modules_input_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_12_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_12_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_12_modules_mlp_modules_gate_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_12_modules_mlp_modules_up_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_12_modules_mlp_modules_gate_up_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_12_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_12_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_12_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_12_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_12_modules_self_attn_modules_q_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_12_modules_self_attn_modules_k_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_12_modules_self_attn_modules_v_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_12_modules_self_attn_modules_qkv_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_12_modules_self_attn_modules_q_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_12_modules_self_attn_modules_k_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_12_modules_self_attn_modules_v_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_12_modules_self_attn_modules_qkv_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_13_modules_input_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_13_modules_input_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_13_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_13_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_13_modules_mlp_modules_gate_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_13_modules_mlp_modules_up_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_13_modules_mlp_modules_gate_up_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_13_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_13_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_13_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_13_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_13_modules_self_attn_modules_q_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_13_modules_self_attn_modules_k_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_13_modules_self_attn_modules_v_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_13_modules_self_attn_modules_qkv_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_13_modules_self_attn_modules_q_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_13_modules_self_attn_modules_k_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_13_modules_self_attn_modules_v_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_13_modules_self_attn_modules_qkv_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_14_modules_input_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_14_modules_input_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_14_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_14_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_14_modules_mlp_modules_gate_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_14_modules_mlp_modules_up_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_14_modules_mlp_modules_gate_up_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_14_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_14_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_14_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_14_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_14_modules_self_attn_modules_q_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_14_modules_self_attn_modules_k_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_14_modules_self_attn_modules_v_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_14_modules_self_attn_modules_qkv_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_14_modules_self_attn_modules_q_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_14_modules_self_attn_modules_k_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_14_modules_self_attn_modules_v_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_14_modules_self_attn_modules_qkv_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_15_modules_input_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_15_modules_input_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_15_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_15_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_15_modules_mlp_modules_gate_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_15_modules_mlp_modules_up_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_15_modules_mlp_modules_gate_up_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_15_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_15_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_15_modules_self_attn_modules_q_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_15_modules_self_attn_modules_k_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_15_modules_self_attn_modules_v_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_15_modules_self_attn_modules_qkv_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_15_modules_self_attn_modules_q_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_15_modules_self_attn_modules_k_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_15_modules_self_attn_modules_v_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_15_modules_self_attn_modules_qkv_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_15_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_15_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_16_modules_input_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_16_modules_input_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_16_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_16_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_16_modules_mlp_modules_gate_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_16_modules_mlp_modules_up_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_16_modules_mlp_modules_gate_up_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_16_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_16_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_16_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_16_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_16_modules_self_attn_modules_q_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_16_modules_self_attn_modules_k_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_16_modules_self_attn_modules_v_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_16_modules_self_attn_modules_qkv_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_16_modules_self_attn_modules_q_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_16_modules_self_attn_modules_k_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_16_modules_self_attn_modules_v_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_16_modules_self_attn_modules_qkv_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_17_modules_input_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_17_modules_input_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_17_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_17_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_17_modules_mlp_modules_gate_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_17_modules_mlp_modules_up_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_17_modules_mlp_modules_gate_up_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_17_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_17_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_17_modules_self_attn_modules_q_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_17_modules_self_attn_modules_k_proj_parameters_weight_",
+      "l_self_modules_model_modules_layers_modules_17_modules_self_attn_modules_v_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_17_modules_self_attn_modules_qkv_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_17_modules_self_attn_modules_q_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_17_modules_self_attn_modules_k_proj_parameters_bias_",
+      "l_self_modules_model_modules_layers_modules_17_modules_self_attn_modules_v_proj_parameters_bias_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_17_modules_self_attn_modules_qkv_proj_parameters_bias_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_layers_modules_17_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_17_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_embed_tokens_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_embed_tokens_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_model_modules_norm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_norm_parameters_weight_"
+    ],
+    "reverse": false
+  }
+]
