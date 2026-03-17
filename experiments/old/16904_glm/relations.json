@@ -1,0 +1,115 @@
+[
+  {
+    "kind": [],
+    "left": [
+      "l_kwargs_input_ids_"
+    ],
+    "right": [
+      "l_input_ids_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_kwargs_position_ids_"
+    ],
+    "right": [
+      "l_positions_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_layers_modules_0_modules_input_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_0_modules_input_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_modules_layers_modules_0_modules_self_attn_modules_q_proj_parameters_weight_",
+      "l_self_modules_layers_modules_0_modules_self_attn_modules_k_proj_parameters_weight_",
+      "l_self_modules_layers_modules_0_modules_self_attn_modules_v_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_0_modules_self_attn_modules_qkv_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_layers_modules_0_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_0_modules_self_attn_modules_o_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_layers_modules_0_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_0_modules_post_attention_layernorm_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_layers_modules_0_modules_mlp_modules_gate_up_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_0_modules_mlp_modules_gate_up_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_layers_modules_0_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_layers_modules_0_modules_mlp_modules_down_proj_parameters_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "pad_width": 47,
+        "__type": "Padding"
+      }
+    ],
+    "left": [
+      "l_self_modules_embed_tokens_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_embed_tokens_parameters_weight_"
+    ],
+    "reverse": true
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_modules_norm_parameters_weight_"
+    ],
+    "right": [
+      "l_self_modules_norm_parameters_weight_"
+    ],
+    "reverse": false
+  }
+]

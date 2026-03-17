@@ -270,7 +270,68 @@ run_examples_suite() {
 }
 
 run_old_suite() {
-	:
+	run_negative_case \
+		"experiments/old/3411_gemma" \
+		"experiments/old/3411_gemma/transformers/computation_graph.py" \
+		"experiments/old/3411_gemma/vllm/computation_graph.py" \
+		"experiments/old/3411_gemma/relations.json" \
+		"experiments/old/3411_gemma/config.json"
+	run_negative_case \
+		"experiments/old/590_gptj_rope" \
+		"experiments/old/590_gptj_rope/transformers/computation_graph.py" \
+		"experiments/old/590_gptj_rope/vllm/computation_graph.py" \
+		"experiments/old/590_gptj_rope/relations.json" \
+		"experiments/old/590_gptj_rope/config.json"
+	run_negative_case \
+		"experiments/old/16904_glm" \
+		"experiments/old/16904_glm/transformers/computation_graph.py" \
+		"experiments/old/16904_glm/vllm/computation_graph.py" \
+		"experiments/old/16904_glm/relations.json" \
+		"experiments/old/16904_glm/config.json"
+	run_negative_case \
+		"experiments/old/3892_commandr" \
+		"experiments/old/3892_commandr/transformers/computation_graph.py" \
+		"experiments/old/3892_commandr/vllm/computation_graph.py" \
+		"experiments/old/3892_commandr/relations.json" \
+		"experiments/old/3892_commandr/config.json"
+	run_negative_case \
+		"experiments/old/6220_gemma2_context" \
+		"experiments/old/6220_gemma2_context/transformers/computation_graph.py" \
+		"experiments/old/6220_gemma2_context/vllm/computation_graph.py" \
+		"experiments/old/6220_gemma2_context/relations.json" \
+		"experiments/old/6220_gemma2_context/config.json"
+	run_negative_case \
+		"experiments/old/18976_qwen2_vl_mapper" \
+		"experiments/old/18976_qwen2_vl_mapper/transformers/computation_graph.py" \
+		"experiments/old/18976_qwen2_vl_mapper/vllm/computation_graph.py" \
+		"experiments/old/18976_qwen2_vl_mapper/relations.json" \
+		"experiments/old/18976_qwen2_vl_mapper/config.json"
+	run_negative_case \
+		"experiments/old/9502_phi" \
+		"experiments/old/9502_phi/transformers/computation_graph.py" \
+		"experiments/old/9502_phi/vllm/computation_graph.py" \
+		"experiments/old/9502_phi/relations.json" \
+		"experiments/old/9502_phi/config.json"
+	run_negative_case \
+		"experiments/old/25888_llama4_vision" \
+		"experiments/old/25888_llama4_vision/transformers/computation_graph.py" \
+		"experiments/old/25888_llama4_vision/vllm/computation_graph.py" \
+		"experiments/old/25888_llama4_vision/relations.json" \
+		"experiments/old/25888_llama4_vision/config.json"
+	run_negative_case_multi_g \
+		"experiments/old/3775_olmo/tp1_vs_tp2_buggy" \
+		"experiments/old/3775_olmo/tp1_fixed/computation_graph.py" \
+		"experiments/old/3775_olmo/tp1_vs_tp2_buggy_relations.json" \
+		"experiments/old/3775_olmo/config.json" \
+		"experiments/old/3775_olmo/tp2_buggy/computation_graph_rank_0_0.py" \
+		"experiments/old/3775_olmo/tp2_buggy/computation_graph_rank_1_0.py"
+	run_negative_case_multi_g \
+		"experiments/old/8017_internlm2_tp/tp1_vs_tp2_buggy" \
+		"experiments/old/8017_internlm2_tp/tp1_fixed/computation_graph.py" \
+		"experiments/old/8017_internlm2_tp/tp1_vs_tp2_buggy_relations.json" \
+		"experiments/old/8017_internlm2_tp/config.json" \
+		"experiments/old/8017_internlm2_tp/tp2_buggy/computation_graph_rank_0_0.py" \
+		"experiments/old/8017_internlm2_tp/tp2_buggy/computation_graph_rank_1_0.py"
 }
 
 run_new_suite() {

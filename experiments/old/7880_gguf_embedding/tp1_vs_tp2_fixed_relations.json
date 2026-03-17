@@ -1,0 +1,28 @@
+[
+  {
+    "kind": [],
+    "left": ["l_input_ids_"],
+    "right": ["l_input_ids__0"],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": ["l_input_ids_"],
+    "right": ["l_input_ids__1"],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": ["l_self_modules_embed_tokens_parameters_qweight_"],
+    "right": [
+      "l_self_modules_embed_tokens_parameters_qweight__0",
+      "l_self_modules_embed_tokens_parameters_qweight__1"
+    ],
+    "reverse": true
+  }
+]
