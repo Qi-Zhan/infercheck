@@ -1,0 +1,2056 @@
+class GraphModule(torch.nn.Module):
+    def forward(self, s70: "Sym(s70)", L_input_ids_: "i64[1, s70]", s9: "Sym(s70)", L_position_ids_: "i64[1, s70]", L_self_modules_wte_parameters_weight_: "f32[84992, 1088]", L_self_modules_wpe_parameters_weight_: "f32[2048, 1088]", L_self_modules_h_modules_0_modules_ln_1_parameters_weight_: "f32[1088]", L_self_modules_h_modules_0_modules_ln_1_parameters_bias_: "f32[1088]", L_self_modules_h_modules_0_modules_attn_modules_c_attn_parameters_bias_: "f32[3264]", L_self_modules_h_modules_0_modules_attn_modules_c_attn_parameters_weight_: "f32[1088, 3264]", L_self_modules_h_modules_0_modules_attn_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_0_modules_attn_modules_c_proj_parameters_weight_: "f32[1088, 1088]", L_self_modules_h_modules_0_modules_ln_2_parameters_weight_: "f32[1088]", L_self_modules_h_modules_0_modules_ln_2_parameters_bias_: "f32[1088]", L_self_modules_h_modules_0_modules_mlp_modules_c_fc2_parameters_bias_: "f32[2912]", L_self_modules_h_modules_0_modules_mlp_modules_c_fc2_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_0_modules_mlp_modules_c_fc_parameters_bias_: "f32[2912]", L_self_modules_h_modules_0_modules_mlp_modules_c_fc_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_0_modules_mlp_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_0_modules_mlp_modules_c_proj_parameters_weight_: "f32[2912, 1088]", L_self_modules_h_modules_1_modules_ln_1_parameters_weight_: "f32[1088]", L_self_modules_h_modules_1_modules_ln_1_parameters_bias_: "f32[1088]", L_self_modules_h_modules_1_modules_attn_modules_c_attn_parameters_bias_: "f32[3264]", L_self_modules_h_modules_1_modules_attn_modules_c_attn_parameters_weight_: "f32[1088, 3264]", L_self_modules_h_modules_1_modules_attn_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_1_modules_attn_modules_c_proj_parameters_weight_: "f32[1088, 1088]", L_self_modules_h_modules_1_modules_ln_2_parameters_weight_: "f32[1088]", L_self_modules_h_modules_1_modules_ln_2_parameters_bias_: "f32[1088]", L_self_modules_h_modules_1_modules_mlp_modules_c_fc2_parameters_bias_: "f32[2912]", L_self_modules_h_modules_1_modules_mlp_modules_c_fc2_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_1_modules_mlp_modules_c_fc_parameters_bias_: "f32[2912]", L_self_modules_h_modules_1_modules_mlp_modules_c_fc_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_1_modules_mlp_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_1_modules_mlp_modules_c_proj_parameters_weight_: "f32[2912, 1088]", L_self_modules_h_modules_2_modules_ln_1_parameters_weight_: "f32[1088]", L_self_modules_h_modules_2_modules_ln_1_parameters_bias_: "f32[1088]", L_self_modules_h_modules_2_modules_attn_modules_c_attn_parameters_bias_: "f32[3264]", L_self_modules_h_modules_2_modules_attn_modules_c_attn_parameters_weight_: "f32[1088, 3264]", L_self_modules_h_modules_2_modules_attn_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_2_modules_attn_modules_c_proj_parameters_weight_: "f32[1088, 1088]", L_self_modules_h_modules_2_modules_ln_2_parameters_weight_: "f32[1088]", L_self_modules_h_modules_2_modules_ln_2_parameters_bias_: "f32[1088]", L_self_modules_h_modules_2_modules_mlp_modules_c_fc2_parameters_bias_: "f32[2912]", L_self_modules_h_modules_2_modules_mlp_modules_c_fc2_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_2_modules_mlp_modules_c_fc_parameters_bias_: "f32[2912]", L_self_modules_h_modules_2_modules_mlp_modules_c_fc_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_2_modules_mlp_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_2_modules_mlp_modules_c_proj_parameters_weight_: "f32[2912, 1088]", L_self_modules_h_modules_3_modules_ln_1_parameters_weight_: "f32[1088]", L_self_modules_h_modules_3_modules_ln_1_parameters_bias_: "f32[1088]", L_self_modules_h_modules_3_modules_attn_modules_c_attn_parameters_bias_: "f32[3264]", L_self_modules_h_modules_3_modules_attn_modules_c_attn_parameters_weight_: "f32[1088, 3264]", L_self_modules_h_modules_3_modules_attn_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_3_modules_attn_modules_c_proj_parameters_weight_: "f32[1088, 1088]", L_self_modules_h_modules_3_modules_ln_2_parameters_weight_: "f32[1088]", L_self_modules_h_modules_3_modules_ln_2_parameters_bias_: "f32[1088]", L_self_modules_h_modules_3_modules_mlp_modules_c_fc2_parameters_bias_: "f32[2912]", L_self_modules_h_modules_3_modules_mlp_modules_c_fc2_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_3_modules_mlp_modules_c_fc_parameters_bias_: "f32[2912]", L_self_modules_h_modules_3_modules_mlp_modules_c_fc_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_3_modules_mlp_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_3_modules_mlp_modules_c_proj_parameters_weight_: "f32[2912, 1088]", L_self_modules_h_modules_4_modules_ln_1_parameters_weight_: "f32[1088]", L_self_modules_h_modules_4_modules_ln_1_parameters_bias_: "f32[1088]", L_self_modules_h_modules_4_modules_attn_modules_c_attn_parameters_bias_: "f32[3264]", L_self_modules_h_modules_4_modules_attn_modules_c_attn_parameters_weight_: "f32[1088, 3264]", L_self_modules_h_modules_4_modules_attn_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_4_modules_attn_modules_c_proj_parameters_weight_: "f32[1088, 1088]", L_self_modules_h_modules_4_modules_ln_2_parameters_weight_: "f32[1088]", L_self_modules_h_modules_4_modules_ln_2_parameters_bias_: "f32[1088]", L_self_modules_h_modules_4_modules_mlp_modules_c_fc2_parameters_bias_: "f32[2912]", L_self_modules_h_modules_4_modules_mlp_modules_c_fc2_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_4_modules_mlp_modules_c_fc_parameters_bias_: "f32[2912]", L_self_modules_h_modules_4_modules_mlp_modules_c_fc_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_4_modules_mlp_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_4_modules_mlp_modules_c_proj_parameters_weight_: "f32[2912, 1088]", L_self_modules_h_modules_5_modules_ln_1_parameters_weight_: "f32[1088]", L_self_modules_h_modules_5_modules_ln_1_parameters_bias_: "f32[1088]", L_self_modules_h_modules_5_modules_attn_modules_c_attn_parameters_bias_: "f32[3264]", L_self_modules_h_modules_5_modules_attn_modules_c_attn_parameters_weight_: "f32[1088, 3264]", L_self_modules_h_modules_5_modules_attn_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_5_modules_attn_modules_c_proj_parameters_weight_: "f32[1088, 1088]", L_self_modules_h_modules_5_modules_ln_2_parameters_weight_: "f32[1088]", L_self_modules_h_modules_5_modules_ln_2_parameters_bias_: "f32[1088]", L_self_modules_h_modules_5_modules_mlp_modules_c_fc2_parameters_bias_: "f32[2912]", L_self_modules_h_modules_5_modules_mlp_modules_c_fc2_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_5_modules_mlp_modules_c_fc_parameters_bias_: "f32[2912]", L_self_modules_h_modules_5_modules_mlp_modules_c_fc_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_5_modules_mlp_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_5_modules_mlp_modules_c_proj_parameters_weight_: "f32[2912, 1088]", L_self_modules_h_modules_6_modules_ln_1_parameters_weight_: "f32[1088]", L_self_modules_h_modules_6_modules_ln_1_parameters_bias_: "f32[1088]", L_self_modules_h_modules_6_modules_attn_modules_c_attn_parameters_bias_: "f32[3264]", L_self_modules_h_modules_6_modules_attn_modules_c_attn_parameters_weight_: "f32[1088, 3264]", L_self_modules_h_modules_6_modules_attn_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_6_modules_attn_modules_c_proj_parameters_weight_: "f32[1088, 1088]", L_self_modules_h_modules_6_modules_ln_2_parameters_weight_: "f32[1088]", L_self_modules_h_modules_6_modules_ln_2_parameters_bias_: "f32[1088]", L_self_modules_h_modules_6_modules_mlp_modules_c_fc2_parameters_bias_: "f32[2912]", L_self_modules_h_modules_6_modules_mlp_modules_c_fc2_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_6_modules_mlp_modules_c_fc_parameters_bias_: "f32[2912]", L_self_modules_h_modules_6_modules_mlp_modules_c_fc_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_6_modules_mlp_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_6_modules_mlp_modules_c_proj_parameters_weight_: "f32[2912, 1088]", L_self_modules_h_modules_7_modules_ln_1_parameters_weight_: "f32[1088]", L_self_modules_h_modules_7_modules_ln_1_parameters_bias_: "f32[1088]", L_self_modules_h_modules_7_modules_attn_modules_c_attn_parameters_bias_: "f32[3264]", L_self_modules_h_modules_7_modules_attn_modules_c_attn_parameters_weight_: "f32[1088, 3264]", L_self_modules_h_modules_7_modules_attn_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_7_modules_attn_modules_c_proj_parameters_weight_: "f32[1088, 1088]", L_self_modules_h_modules_7_modules_ln_2_parameters_weight_: "f32[1088]", L_self_modules_h_modules_7_modules_ln_2_parameters_bias_: "f32[1088]", L_self_modules_h_modules_7_modules_mlp_modules_c_fc2_parameters_bias_: "f32[2912]", L_self_modules_h_modules_7_modules_mlp_modules_c_fc2_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_7_modules_mlp_modules_c_fc_parameters_bias_: "f32[2912]", L_self_modules_h_modules_7_modules_mlp_modules_c_fc_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_7_modules_mlp_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_7_modules_mlp_modules_c_proj_parameters_weight_: "f32[2912, 1088]", L_self_modules_h_modules_8_modules_ln_1_parameters_weight_: "f32[1088]", L_self_modules_h_modules_8_modules_ln_1_parameters_bias_: "f32[1088]", L_self_modules_h_modules_8_modules_attn_modules_c_attn_parameters_bias_: "f32[3264]", L_self_modules_h_modules_8_modules_attn_modules_c_attn_parameters_weight_: "f32[1088, 3264]", L_self_modules_h_modules_8_modules_attn_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_8_modules_attn_modules_c_proj_parameters_weight_: "f32[1088, 1088]", L_self_modules_h_modules_8_modules_ln_2_parameters_weight_: "f32[1088]", L_self_modules_h_modules_8_modules_ln_2_parameters_bias_: "f32[1088]", L_self_modules_h_modules_8_modules_mlp_modules_c_fc2_parameters_bias_: "f32[2912]", L_self_modules_h_modules_8_modules_mlp_modules_c_fc2_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_8_modules_mlp_modules_c_fc_parameters_bias_: "f32[2912]", L_self_modules_h_modules_8_modules_mlp_modules_c_fc_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_8_modules_mlp_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_8_modules_mlp_modules_c_proj_parameters_weight_: "f32[2912, 1088]", L_self_modules_h_modules_9_modules_ln_1_parameters_weight_: "f32[1088]", L_self_modules_h_modules_9_modules_ln_1_parameters_bias_: "f32[1088]", L_self_modules_h_modules_9_modules_attn_modules_c_attn_parameters_bias_: "f32[3264]", L_self_modules_h_modules_9_modules_attn_modules_c_attn_parameters_weight_: "f32[1088, 3264]", L_self_modules_h_modules_9_modules_attn_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_9_modules_attn_modules_c_proj_parameters_weight_: "f32[1088, 1088]", L_self_modules_h_modules_9_modules_ln_2_parameters_weight_: "f32[1088]", L_self_modules_h_modules_9_modules_ln_2_parameters_bias_: "f32[1088]", L_self_modules_h_modules_9_modules_mlp_modules_c_fc2_parameters_bias_: "f32[2912]", L_self_modules_h_modules_9_modules_mlp_modules_c_fc2_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_9_modules_mlp_modules_c_fc_parameters_bias_: "f32[2912]", L_self_modules_h_modules_9_modules_mlp_modules_c_fc_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_9_modules_mlp_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_9_modules_mlp_modules_c_proj_parameters_weight_: "f32[2912, 1088]", L_self_modules_h_modules_10_modules_ln_1_parameters_weight_: "f32[1088]", L_self_modules_h_modules_10_modules_ln_1_parameters_bias_: "f32[1088]", L_self_modules_h_modules_10_modules_attn_modules_c_attn_parameters_bias_: "f32[3264]", L_self_modules_h_modules_10_modules_attn_modules_c_attn_parameters_weight_: "f32[1088, 3264]", L_self_modules_h_modules_10_modules_attn_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_10_modules_attn_modules_c_proj_parameters_weight_: "f32[1088, 1088]", L_self_modules_h_modules_10_modules_ln_2_parameters_weight_: "f32[1088]", L_self_modules_h_modules_10_modules_ln_2_parameters_bias_: "f32[1088]", L_self_modules_h_modules_10_modules_mlp_modules_c_fc2_parameters_bias_: "f32[2912]", L_self_modules_h_modules_10_modules_mlp_modules_c_fc2_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_10_modules_mlp_modules_c_fc_parameters_bias_: "f32[2912]", L_self_modules_h_modules_10_modules_mlp_modules_c_fc_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_10_modules_mlp_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_10_modules_mlp_modules_c_proj_parameters_weight_: "f32[2912, 1088]", L_self_modules_h_modules_11_modules_ln_1_parameters_weight_: "f32[1088]", L_self_modules_h_modules_11_modules_ln_1_parameters_bias_: "f32[1088]", L_self_modules_h_modules_11_modules_attn_modules_c_attn_parameters_bias_: "f32[3264]", L_self_modules_h_modules_11_modules_attn_modules_c_attn_parameters_weight_: "f32[1088, 3264]", L_self_modules_h_modules_11_modules_attn_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_11_modules_attn_modules_c_proj_parameters_weight_: "f32[1088, 1088]", L_self_modules_h_modules_11_modules_ln_2_parameters_weight_: "f32[1088]", L_self_modules_h_modules_11_modules_ln_2_parameters_bias_: "f32[1088]", L_self_modules_h_modules_11_modules_mlp_modules_c_fc2_parameters_bias_: "f32[2912]", L_self_modules_h_modules_11_modules_mlp_modules_c_fc2_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_11_modules_mlp_modules_c_fc_parameters_bias_: "f32[2912]", L_self_modules_h_modules_11_modules_mlp_modules_c_fc_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_11_modules_mlp_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_11_modules_mlp_modules_c_proj_parameters_weight_: "f32[2912, 1088]", L_self_modules_h_modules_12_modules_ln_1_parameters_weight_: "f32[1088]", L_self_modules_h_modules_12_modules_ln_1_parameters_bias_: "f32[1088]", L_self_modules_h_modules_12_modules_attn_modules_c_attn_parameters_bias_: "f32[3264]", L_self_modules_h_modules_12_modules_attn_modules_c_attn_parameters_weight_: "f32[1088, 3264]", L_self_modules_h_modules_12_modules_attn_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_12_modules_attn_modules_c_proj_parameters_weight_: "f32[1088, 1088]", L_self_modules_h_modules_12_modules_ln_2_parameters_weight_: "f32[1088]", L_self_modules_h_modules_12_modules_ln_2_parameters_bias_: "f32[1088]", L_self_modules_h_modules_12_modules_mlp_modules_c_fc2_parameters_bias_: "f32[2912]", L_self_modules_h_modules_12_modules_mlp_modules_c_fc2_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_12_modules_mlp_modules_c_fc_parameters_bias_: "f32[2912]", L_self_modules_h_modules_12_modules_mlp_modules_c_fc_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_12_modules_mlp_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_12_modules_mlp_modules_c_proj_parameters_weight_: "f32[2912, 1088]", L_self_modules_h_modules_13_modules_ln_1_parameters_weight_: "f32[1088]", L_self_modules_h_modules_13_modules_ln_1_parameters_bias_: "f32[1088]", L_self_modules_h_modules_13_modules_attn_modules_c_attn_parameters_bias_: "f32[3264]", L_self_modules_h_modules_13_modules_attn_modules_c_attn_parameters_weight_: "f32[1088, 3264]", L_self_modules_h_modules_13_modules_attn_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_13_modules_attn_modules_c_proj_parameters_weight_: "f32[1088, 1088]", L_self_modules_h_modules_13_modules_ln_2_parameters_weight_: "f32[1088]", L_self_modules_h_modules_13_modules_ln_2_parameters_bias_: "f32[1088]", L_self_modules_h_modules_13_modules_mlp_modules_c_fc2_parameters_bias_: "f32[2912]", L_self_modules_h_modules_13_modules_mlp_modules_c_fc2_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_13_modules_mlp_modules_c_fc_parameters_bias_: "f32[2912]", L_self_modules_h_modules_13_modules_mlp_modules_c_fc_parameters_weight_: "f32[1088, 2912]", L_self_modules_h_modules_13_modules_mlp_modules_c_proj_parameters_bias_: "f32[1088]", L_self_modules_h_modules_13_modules_mlp_modules_c_proj_parameters_weight_: "f32[2912, 1088]", L_self_modules_ln_f_parameters_weight_: "f32[1088]", L_self_modules_ln_f_parameters_bias_: "f32[1088]"):
+        l_input_ids_ = L_input_ids_
+        l_position_ids_ = L_position_ids_
+        l_self_modules_wte_parameters_weight_ = L_self_modules_wte_parameters_weight_
+        l_self_modules_wpe_parameters_weight_ = L_self_modules_wpe_parameters_weight_
+        causal_bias: "b8[1, 1, 2048, 2048]" = torch.tril(torch.ones((2048, 2048), dtype = torch.bool, device = torch.device(type='cpu'))).view(1, 1, 2048, 2048)
+        l_self_modules_h_modules_0_modules_ln_1_parameters_weight_ = L_self_modules_h_modules_0_modules_ln_1_parameters_weight_
+        l_self_modules_h_modules_0_modules_ln_1_parameters_bias_ = L_self_modules_h_modules_0_modules_ln_1_parameters_bias_
+        l_self_modules_h_modules_0_modules_attn_modules_c_attn_parameters_bias_ = L_self_modules_h_modules_0_modules_attn_modules_c_attn_parameters_bias_
+        l_self_modules_h_modules_0_modules_attn_modules_c_attn_parameters_weight_ = L_self_modules_h_modules_0_modules_attn_modules_c_attn_parameters_weight_
+        l_self_modules_h_modules_0_modules_attn_buffers_bias_ = causal_bias
+        l_self_modules_h_modules_0_modules_attn_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_0_modules_attn_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_0_modules_attn_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_0_modules_attn_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_0_modules_ln_2_parameters_weight_ = L_self_modules_h_modules_0_modules_ln_2_parameters_weight_
+        l_self_modules_h_modules_0_modules_ln_2_parameters_bias_ = L_self_modules_h_modules_0_modules_ln_2_parameters_bias_
+        l_self_modules_h_modules_0_modules_mlp_modules_c_fc2_parameters_bias_ = L_self_modules_h_modules_0_modules_mlp_modules_c_fc2_parameters_bias_
+        l_self_modules_h_modules_0_modules_mlp_modules_c_fc2_parameters_weight_ = L_self_modules_h_modules_0_modules_mlp_modules_c_fc2_parameters_weight_
+        l_self_modules_h_modules_0_modules_mlp_modules_c_fc_parameters_bias_ = L_self_modules_h_modules_0_modules_mlp_modules_c_fc_parameters_bias_
+        l_self_modules_h_modules_0_modules_mlp_modules_c_fc_parameters_weight_ = L_self_modules_h_modules_0_modules_mlp_modules_c_fc_parameters_weight_
+        l_self_modules_h_modules_0_modules_mlp_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_0_modules_mlp_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_0_modules_mlp_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_0_modules_mlp_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_1_modules_ln_1_parameters_weight_ = L_self_modules_h_modules_1_modules_ln_1_parameters_weight_
+        l_self_modules_h_modules_1_modules_ln_1_parameters_bias_ = L_self_modules_h_modules_1_modules_ln_1_parameters_bias_
+        l_self_modules_h_modules_1_modules_attn_modules_c_attn_parameters_bias_ = L_self_modules_h_modules_1_modules_attn_modules_c_attn_parameters_bias_
+        l_self_modules_h_modules_1_modules_attn_modules_c_attn_parameters_weight_ = L_self_modules_h_modules_1_modules_attn_modules_c_attn_parameters_weight_
+        l_self_modules_h_modules_1_modules_attn_buffers_bias_ = causal_bias
+        l_self_modules_h_modules_1_modules_attn_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_1_modules_attn_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_1_modules_attn_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_1_modules_attn_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_1_modules_ln_2_parameters_weight_ = L_self_modules_h_modules_1_modules_ln_2_parameters_weight_
+        l_self_modules_h_modules_1_modules_ln_2_parameters_bias_ = L_self_modules_h_modules_1_modules_ln_2_parameters_bias_
+        l_self_modules_h_modules_1_modules_mlp_modules_c_fc2_parameters_bias_ = L_self_modules_h_modules_1_modules_mlp_modules_c_fc2_parameters_bias_
+        l_self_modules_h_modules_1_modules_mlp_modules_c_fc2_parameters_weight_ = L_self_modules_h_modules_1_modules_mlp_modules_c_fc2_parameters_weight_
+        l_self_modules_h_modules_1_modules_mlp_modules_c_fc_parameters_bias_ = L_self_modules_h_modules_1_modules_mlp_modules_c_fc_parameters_bias_
+        l_self_modules_h_modules_1_modules_mlp_modules_c_fc_parameters_weight_ = L_self_modules_h_modules_1_modules_mlp_modules_c_fc_parameters_weight_
+        l_self_modules_h_modules_1_modules_mlp_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_1_modules_mlp_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_1_modules_mlp_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_1_modules_mlp_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_2_modules_ln_1_parameters_weight_ = L_self_modules_h_modules_2_modules_ln_1_parameters_weight_
+        l_self_modules_h_modules_2_modules_ln_1_parameters_bias_ = L_self_modules_h_modules_2_modules_ln_1_parameters_bias_
+        l_self_modules_h_modules_2_modules_attn_modules_c_attn_parameters_bias_ = L_self_modules_h_modules_2_modules_attn_modules_c_attn_parameters_bias_
+        l_self_modules_h_modules_2_modules_attn_modules_c_attn_parameters_weight_ = L_self_modules_h_modules_2_modules_attn_modules_c_attn_parameters_weight_
+        l_self_modules_h_modules_2_modules_attn_buffers_bias_ = causal_bias
+        l_self_modules_h_modules_2_modules_attn_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_2_modules_attn_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_2_modules_attn_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_2_modules_attn_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_2_modules_ln_2_parameters_weight_ = L_self_modules_h_modules_2_modules_ln_2_parameters_weight_
+        l_self_modules_h_modules_2_modules_ln_2_parameters_bias_ = L_self_modules_h_modules_2_modules_ln_2_parameters_bias_
+        l_self_modules_h_modules_2_modules_mlp_modules_c_fc2_parameters_bias_ = L_self_modules_h_modules_2_modules_mlp_modules_c_fc2_parameters_bias_
+        l_self_modules_h_modules_2_modules_mlp_modules_c_fc2_parameters_weight_ = L_self_modules_h_modules_2_modules_mlp_modules_c_fc2_parameters_weight_
+        l_self_modules_h_modules_2_modules_mlp_modules_c_fc_parameters_bias_ = L_self_modules_h_modules_2_modules_mlp_modules_c_fc_parameters_bias_
+        l_self_modules_h_modules_2_modules_mlp_modules_c_fc_parameters_weight_ = L_self_modules_h_modules_2_modules_mlp_modules_c_fc_parameters_weight_
+        l_self_modules_h_modules_2_modules_mlp_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_2_modules_mlp_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_2_modules_mlp_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_2_modules_mlp_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_3_modules_ln_1_parameters_weight_ = L_self_modules_h_modules_3_modules_ln_1_parameters_weight_
+        l_self_modules_h_modules_3_modules_ln_1_parameters_bias_ = L_self_modules_h_modules_3_modules_ln_1_parameters_bias_
+        l_self_modules_h_modules_3_modules_attn_modules_c_attn_parameters_bias_ = L_self_modules_h_modules_3_modules_attn_modules_c_attn_parameters_bias_
+        l_self_modules_h_modules_3_modules_attn_modules_c_attn_parameters_weight_ = L_self_modules_h_modules_3_modules_attn_modules_c_attn_parameters_weight_
+        l_self_modules_h_modules_3_modules_attn_buffers_bias_ = causal_bias
+        l_self_modules_h_modules_3_modules_attn_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_3_modules_attn_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_3_modules_attn_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_3_modules_attn_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_3_modules_ln_2_parameters_weight_ = L_self_modules_h_modules_3_modules_ln_2_parameters_weight_
+        l_self_modules_h_modules_3_modules_ln_2_parameters_bias_ = L_self_modules_h_modules_3_modules_ln_2_parameters_bias_
+        l_self_modules_h_modules_3_modules_mlp_modules_c_fc2_parameters_bias_ = L_self_modules_h_modules_3_modules_mlp_modules_c_fc2_parameters_bias_
+        l_self_modules_h_modules_3_modules_mlp_modules_c_fc2_parameters_weight_ = L_self_modules_h_modules_3_modules_mlp_modules_c_fc2_parameters_weight_
+        l_self_modules_h_modules_3_modules_mlp_modules_c_fc_parameters_bias_ = L_self_modules_h_modules_3_modules_mlp_modules_c_fc_parameters_bias_
+        l_self_modules_h_modules_3_modules_mlp_modules_c_fc_parameters_weight_ = L_self_modules_h_modules_3_modules_mlp_modules_c_fc_parameters_weight_
+        l_self_modules_h_modules_3_modules_mlp_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_3_modules_mlp_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_3_modules_mlp_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_3_modules_mlp_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_4_modules_ln_1_parameters_weight_ = L_self_modules_h_modules_4_modules_ln_1_parameters_weight_
+        l_self_modules_h_modules_4_modules_ln_1_parameters_bias_ = L_self_modules_h_modules_4_modules_ln_1_parameters_bias_
+        l_self_modules_h_modules_4_modules_attn_modules_c_attn_parameters_bias_ = L_self_modules_h_modules_4_modules_attn_modules_c_attn_parameters_bias_
+        l_self_modules_h_modules_4_modules_attn_modules_c_attn_parameters_weight_ = L_self_modules_h_modules_4_modules_attn_modules_c_attn_parameters_weight_
+        l_self_modules_h_modules_4_modules_attn_buffers_bias_ = causal_bias
+        l_self_modules_h_modules_4_modules_attn_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_4_modules_attn_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_4_modules_attn_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_4_modules_attn_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_4_modules_ln_2_parameters_weight_ = L_self_modules_h_modules_4_modules_ln_2_parameters_weight_
+        l_self_modules_h_modules_4_modules_ln_2_parameters_bias_ = L_self_modules_h_modules_4_modules_ln_2_parameters_bias_
+        l_self_modules_h_modules_4_modules_mlp_modules_c_fc2_parameters_bias_ = L_self_modules_h_modules_4_modules_mlp_modules_c_fc2_parameters_bias_
+        l_self_modules_h_modules_4_modules_mlp_modules_c_fc2_parameters_weight_ = L_self_modules_h_modules_4_modules_mlp_modules_c_fc2_parameters_weight_
+        l_self_modules_h_modules_4_modules_mlp_modules_c_fc_parameters_bias_ = L_self_modules_h_modules_4_modules_mlp_modules_c_fc_parameters_bias_
+        l_self_modules_h_modules_4_modules_mlp_modules_c_fc_parameters_weight_ = L_self_modules_h_modules_4_modules_mlp_modules_c_fc_parameters_weight_
+        l_self_modules_h_modules_4_modules_mlp_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_4_modules_mlp_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_4_modules_mlp_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_4_modules_mlp_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_5_modules_ln_1_parameters_weight_ = L_self_modules_h_modules_5_modules_ln_1_parameters_weight_
+        l_self_modules_h_modules_5_modules_ln_1_parameters_bias_ = L_self_modules_h_modules_5_modules_ln_1_parameters_bias_
+        l_self_modules_h_modules_5_modules_attn_modules_c_attn_parameters_bias_ = L_self_modules_h_modules_5_modules_attn_modules_c_attn_parameters_bias_
+        l_self_modules_h_modules_5_modules_attn_modules_c_attn_parameters_weight_ = L_self_modules_h_modules_5_modules_attn_modules_c_attn_parameters_weight_
+        l_self_modules_h_modules_5_modules_attn_buffers_bias_ = causal_bias
+        l_self_modules_h_modules_5_modules_attn_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_5_modules_attn_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_5_modules_attn_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_5_modules_attn_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_5_modules_ln_2_parameters_weight_ = L_self_modules_h_modules_5_modules_ln_2_parameters_weight_
+        l_self_modules_h_modules_5_modules_ln_2_parameters_bias_ = L_self_modules_h_modules_5_modules_ln_2_parameters_bias_
+        l_self_modules_h_modules_5_modules_mlp_modules_c_fc2_parameters_bias_ = L_self_modules_h_modules_5_modules_mlp_modules_c_fc2_parameters_bias_
+        l_self_modules_h_modules_5_modules_mlp_modules_c_fc2_parameters_weight_ = L_self_modules_h_modules_5_modules_mlp_modules_c_fc2_parameters_weight_
+        l_self_modules_h_modules_5_modules_mlp_modules_c_fc_parameters_bias_ = L_self_modules_h_modules_5_modules_mlp_modules_c_fc_parameters_bias_
+        l_self_modules_h_modules_5_modules_mlp_modules_c_fc_parameters_weight_ = L_self_modules_h_modules_5_modules_mlp_modules_c_fc_parameters_weight_
+        l_self_modules_h_modules_5_modules_mlp_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_5_modules_mlp_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_5_modules_mlp_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_5_modules_mlp_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_6_modules_ln_1_parameters_weight_ = L_self_modules_h_modules_6_modules_ln_1_parameters_weight_
+        l_self_modules_h_modules_6_modules_ln_1_parameters_bias_ = L_self_modules_h_modules_6_modules_ln_1_parameters_bias_
+        l_self_modules_h_modules_6_modules_attn_modules_c_attn_parameters_bias_ = L_self_modules_h_modules_6_modules_attn_modules_c_attn_parameters_bias_
+        l_self_modules_h_modules_6_modules_attn_modules_c_attn_parameters_weight_ = L_self_modules_h_modules_6_modules_attn_modules_c_attn_parameters_weight_
+        l_self_modules_h_modules_6_modules_attn_buffers_bias_ = causal_bias
+        l_self_modules_h_modules_6_modules_attn_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_6_modules_attn_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_6_modules_attn_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_6_modules_attn_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_6_modules_ln_2_parameters_weight_ = L_self_modules_h_modules_6_modules_ln_2_parameters_weight_
+        l_self_modules_h_modules_6_modules_ln_2_parameters_bias_ = L_self_modules_h_modules_6_modules_ln_2_parameters_bias_
+        l_self_modules_h_modules_6_modules_mlp_modules_c_fc2_parameters_bias_ = L_self_modules_h_modules_6_modules_mlp_modules_c_fc2_parameters_bias_
+        l_self_modules_h_modules_6_modules_mlp_modules_c_fc2_parameters_weight_ = L_self_modules_h_modules_6_modules_mlp_modules_c_fc2_parameters_weight_
+        l_self_modules_h_modules_6_modules_mlp_modules_c_fc_parameters_bias_ = L_self_modules_h_modules_6_modules_mlp_modules_c_fc_parameters_bias_
+        l_self_modules_h_modules_6_modules_mlp_modules_c_fc_parameters_weight_ = L_self_modules_h_modules_6_modules_mlp_modules_c_fc_parameters_weight_
+        l_self_modules_h_modules_6_modules_mlp_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_6_modules_mlp_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_6_modules_mlp_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_6_modules_mlp_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_7_modules_ln_1_parameters_weight_ = L_self_modules_h_modules_7_modules_ln_1_parameters_weight_
+        l_self_modules_h_modules_7_modules_ln_1_parameters_bias_ = L_self_modules_h_modules_7_modules_ln_1_parameters_bias_
+        l_self_modules_h_modules_7_modules_attn_modules_c_attn_parameters_bias_ = L_self_modules_h_modules_7_modules_attn_modules_c_attn_parameters_bias_
+        l_self_modules_h_modules_7_modules_attn_modules_c_attn_parameters_weight_ = L_self_modules_h_modules_7_modules_attn_modules_c_attn_parameters_weight_
+        l_self_modules_h_modules_7_modules_attn_buffers_bias_ = causal_bias
+        l_self_modules_h_modules_7_modules_attn_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_7_modules_attn_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_7_modules_attn_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_7_modules_attn_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_7_modules_ln_2_parameters_weight_ = L_self_modules_h_modules_7_modules_ln_2_parameters_weight_
+        l_self_modules_h_modules_7_modules_ln_2_parameters_bias_ = L_self_modules_h_modules_7_modules_ln_2_parameters_bias_
+        l_self_modules_h_modules_7_modules_mlp_modules_c_fc2_parameters_bias_ = L_self_modules_h_modules_7_modules_mlp_modules_c_fc2_parameters_bias_
+        l_self_modules_h_modules_7_modules_mlp_modules_c_fc2_parameters_weight_ = L_self_modules_h_modules_7_modules_mlp_modules_c_fc2_parameters_weight_
+        l_self_modules_h_modules_7_modules_mlp_modules_c_fc_parameters_bias_ = L_self_modules_h_modules_7_modules_mlp_modules_c_fc_parameters_bias_
+        l_self_modules_h_modules_7_modules_mlp_modules_c_fc_parameters_weight_ = L_self_modules_h_modules_7_modules_mlp_modules_c_fc_parameters_weight_
+        l_self_modules_h_modules_7_modules_mlp_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_7_modules_mlp_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_7_modules_mlp_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_7_modules_mlp_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_8_modules_ln_1_parameters_weight_ = L_self_modules_h_modules_8_modules_ln_1_parameters_weight_
+        l_self_modules_h_modules_8_modules_ln_1_parameters_bias_ = L_self_modules_h_modules_8_modules_ln_1_parameters_bias_
+        l_self_modules_h_modules_8_modules_attn_modules_c_attn_parameters_bias_ = L_self_modules_h_modules_8_modules_attn_modules_c_attn_parameters_bias_
+        l_self_modules_h_modules_8_modules_attn_modules_c_attn_parameters_weight_ = L_self_modules_h_modules_8_modules_attn_modules_c_attn_parameters_weight_
+        l_self_modules_h_modules_8_modules_attn_buffers_bias_ = causal_bias
+        l_self_modules_h_modules_8_modules_attn_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_8_modules_attn_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_8_modules_attn_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_8_modules_attn_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_8_modules_ln_2_parameters_weight_ = L_self_modules_h_modules_8_modules_ln_2_parameters_weight_
+        l_self_modules_h_modules_8_modules_ln_2_parameters_bias_ = L_self_modules_h_modules_8_modules_ln_2_parameters_bias_
+        l_self_modules_h_modules_8_modules_mlp_modules_c_fc2_parameters_bias_ = L_self_modules_h_modules_8_modules_mlp_modules_c_fc2_parameters_bias_
+        l_self_modules_h_modules_8_modules_mlp_modules_c_fc2_parameters_weight_ = L_self_modules_h_modules_8_modules_mlp_modules_c_fc2_parameters_weight_
+        l_self_modules_h_modules_8_modules_mlp_modules_c_fc_parameters_bias_ = L_self_modules_h_modules_8_modules_mlp_modules_c_fc_parameters_bias_
+        l_self_modules_h_modules_8_modules_mlp_modules_c_fc_parameters_weight_ = L_self_modules_h_modules_8_modules_mlp_modules_c_fc_parameters_weight_
+        l_self_modules_h_modules_8_modules_mlp_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_8_modules_mlp_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_8_modules_mlp_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_8_modules_mlp_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_9_modules_ln_1_parameters_weight_ = L_self_modules_h_modules_9_modules_ln_1_parameters_weight_
+        l_self_modules_h_modules_9_modules_ln_1_parameters_bias_ = L_self_modules_h_modules_9_modules_ln_1_parameters_bias_
+        l_self_modules_h_modules_9_modules_attn_modules_c_attn_parameters_bias_ = L_self_modules_h_modules_9_modules_attn_modules_c_attn_parameters_bias_
+        l_self_modules_h_modules_9_modules_attn_modules_c_attn_parameters_weight_ = L_self_modules_h_modules_9_modules_attn_modules_c_attn_parameters_weight_
+        l_self_modules_h_modules_9_modules_attn_buffers_bias_ = causal_bias
+        l_self_modules_h_modules_9_modules_attn_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_9_modules_attn_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_9_modules_attn_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_9_modules_attn_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_9_modules_ln_2_parameters_weight_ = L_self_modules_h_modules_9_modules_ln_2_parameters_weight_
+        l_self_modules_h_modules_9_modules_ln_2_parameters_bias_ = L_self_modules_h_modules_9_modules_ln_2_parameters_bias_
+        l_self_modules_h_modules_9_modules_mlp_modules_c_fc2_parameters_bias_ = L_self_modules_h_modules_9_modules_mlp_modules_c_fc2_parameters_bias_
+        l_self_modules_h_modules_9_modules_mlp_modules_c_fc2_parameters_weight_ = L_self_modules_h_modules_9_modules_mlp_modules_c_fc2_parameters_weight_
+        l_self_modules_h_modules_9_modules_mlp_modules_c_fc_parameters_bias_ = L_self_modules_h_modules_9_modules_mlp_modules_c_fc_parameters_bias_
+        l_self_modules_h_modules_9_modules_mlp_modules_c_fc_parameters_weight_ = L_self_modules_h_modules_9_modules_mlp_modules_c_fc_parameters_weight_
+        l_self_modules_h_modules_9_modules_mlp_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_9_modules_mlp_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_9_modules_mlp_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_9_modules_mlp_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_10_modules_ln_1_parameters_weight_ = L_self_modules_h_modules_10_modules_ln_1_parameters_weight_
+        l_self_modules_h_modules_10_modules_ln_1_parameters_bias_ = L_self_modules_h_modules_10_modules_ln_1_parameters_bias_
+        l_self_modules_h_modules_10_modules_attn_modules_c_attn_parameters_bias_ = L_self_modules_h_modules_10_modules_attn_modules_c_attn_parameters_bias_
+        l_self_modules_h_modules_10_modules_attn_modules_c_attn_parameters_weight_ = L_self_modules_h_modules_10_modules_attn_modules_c_attn_parameters_weight_
+        l_self_modules_h_modules_10_modules_attn_buffers_bias_ = causal_bias
+        l_self_modules_h_modules_10_modules_attn_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_10_modules_attn_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_10_modules_attn_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_10_modules_attn_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_10_modules_ln_2_parameters_weight_ = L_self_modules_h_modules_10_modules_ln_2_parameters_weight_
+        l_self_modules_h_modules_10_modules_ln_2_parameters_bias_ = L_self_modules_h_modules_10_modules_ln_2_parameters_bias_
+        l_self_modules_h_modules_10_modules_mlp_modules_c_fc2_parameters_bias_ = L_self_modules_h_modules_10_modules_mlp_modules_c_fc2_parameters_bias_
+        l_self_modules_h_modules_10_modules_mlp_modules_c_fc2_parameters_weight_ = L_self_modules_h_modules_10_modules_mlp_modules_c_fc2_parameters_weight_
+        l_self_modules_h_modules_10_modules_mlp_modules_c_fc_parameters_bias_ = L_self_modules_h_modules_10_modules_mlp_modules_c_fc_parameters_bias_
+        l_self_modules_h_modules_10_modules_mlp_modules_c_fc_parameters_weight_ = L_self_modules_h_modules_10_modules_mlp_modules_c_fc_parameters_weight_
+        l_self_modules_h_modules_10_modules_mlp_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_10_modules_mlp_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_10_modules_mlp_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_10_modules_mlp_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_11_modules_ln_1_parameters_weight_ = L_self_modules_h_modules_11_modules_ln_1_parameters_weight_
+        l_self_modules_h_modules_11_modules_ln_1_parameters_bias_ = L_self_modules_h_modules_11_modules_ln_1_parameters_bias_
+        l_self_modules_h_modules_11_modules_attn_modules_c_attn_parameters_bias_ = L_self_modules_h_modules_11_modules_attn_modules_c_attn_parameters_bias_
+        l_self_modules_h_modules_11_modules_attn_modules_c_attn_parameters_weight_ = L_self_modules_h_modules_11_modules_attn_modules_c_attn_parameters_weight_
+        l_self_modules_h_modules_11_modules_attn_buffers_bias_ = causal_bias
+        l_self_modules_h_modules_11_modules_attn_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_11_modules_attn_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_11_modules_attn_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_11_modules_attn_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_11_modules_ln_2_parameters_weight_ = L_self_modules_h_modules_11_modules_ln_2_parameters_weight_
+        l_self_modules_h_modules_11_modules_ln_2_parameters_bias_ = L_self_modules_h_modules_11_modules_ln_2_parameters_bias_
+        l_self_modules_h_modules_11_modules_mlp_modules_c_fc2_parameters_bias_ = L_self_modules_h_modules_11_modules_mlp_modules_c_fc2_parameters_bias_
+        l_self_modules_h_modules_11_modules_mlp_modules_c_fc2_parameters_weight_ = L_self_modules_h_modules_11_modules_mlp_modules_c_fc2_parameters_weight_
+        l_self_modules_h_modules_11_modules_mlp_modules_c_fc_parameters_bias_ = L_self_modules_h_modules_11_modules_mlp_modules_c_fc_parameters_bias_
+        l_self_modules_h_modules_11_modules_mlp_modules_c_fc_parameters_weight_ = L_self_modules_h_modules_11_modules_mlp_modules_c_fc_parameters_weight_
+        l_self_modules_h_modules_11_modules_mlp_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_11_modules_mlp_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_11_modules_mlp_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_11_modules_mlp_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_12_modules_ln_1_parameters_weight_ = L_self_modules_h_modules_12_modules_ln_1_parameters_weight_
+        l_self_modules_h_modules_12_modules_ln_1_parameters_bias_ = L_self_modules_h_modules_12_modules_ln_1_parameters_bias_
+        l_self_modules_h_modules_12_modules_attn_modules_c_attn_parameters_bias_ = L_self_modules_h_modules_12_modules_attn_modules_c_attn_parameters_bias_
+        l_self_modules_h_modules_12_modules_attn_modules_c_attn_parameters_weight_ = L_self_modules_h_modules_12_modules_attn_modules_c_attn_parameters_weight_
+        l_self_modules_h_modules_12_modules_attn_buffers_bias_ = causal_bias
+        l_self_modules_h_modules_12_modules_attn_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_12_modules_attn_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_12_modules_attn_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_12_modules_attn_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_12_modules_ln_2_parameters_weight_ = L_self_modules_h_modules_12_modules_ln_2_parameters_weight_
+        l_self_modules_h_modules_12_modules_ln_2_parameters_bias_ = L_self_modules_h_modules_12_modules_ln_2_parameters_bias_
+        l_self_modules_h_modules_12_modules_mlp_modules_c_fc2_parameters_bias_ = L_self_modules_h_modules_12_modules_mlp_modules_c_fc2_parameters_bias_
+        l_self_modules_h_modules_12_modules_mlp_modules_c_fc2_parameters_weight_ = L_self_modules_h_modules_12_modules_mlp_modules_c_fc2_parameters_weight_
+        l_self_modules_h_modules_12_modules_mlp_modules_c_fc_parameters_bias_ = L_self_modules_h_modules_12_modules_mlp_modules_c_fc_parameters_bias_
+        l_self_modules_h_modules_12_modules_mlp_modules_c_fc_parameters_weight_ = L_self_modules_h_modules_12_modules_mlp_modules_c_fc_parameters_weight_
+        l_self_modules_h_modules_12_modules_mlp_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_12_modules_mlp_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_12_modules_mlp_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_12_modules_mlp_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_13_modules_ln_1_parameters_weight_ = L_self_modules_h_modules_13_modules_ln_1_parameters_weight_
+        l_self_modules_h_modules_13_modules_ln_1_parameters_bias_ = L_self_modules_h_modules_13_modules_ln_1_parameters_bias_
+        l_self_modules_h_modules_13_modules_attn_modules_c_attn_parameters_bias_ = L_self_modules_h_modules_13_modules_attn_modules_c_attn_parameters_bias_
+        l_self_modules_h_modules_13_modules_attn_modules_c_attn_parameters_weight_ = L_self_modules_h_modules_13_modules_attn_modules_c_attn_parameters_weight_
+        l_self_modules_h_modules_13_modules_attn_buffers_bias_ = causal_bias
+        l_self_modules_h_modules_13_modules_attn_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_13_modules_attn_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_13_modules_attn_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_13_modules_attn_modules_c_proj_parameters_weight_
+        l_self_modules_h_modules_13_modules_ln_2_parameters_weight_ = L_self_modules_h_modules_13_modules_ln_2_parameters_weight_
+        l_self_modules_h_modules_13_modules_ln_2_parameters_bias_ = L_self_modules_h_modules_13_modules_ln_2_parameters_bias_
+        l_self_modules_h_modules_13_modules_mlp_modules_c_fc2_parameters_bias_ = L_self_modules_h_modules_13_modules_mlp_modules_c_fc2_parameters_bias_
+        l_self_modules_h_modules_13_modules_mlp_modules_c_fc2_parameters_weight_ = L_self_modules_h_modules_13_modules_mlp_modules_c_fc2_parameters_weight_
+        l_self_modules_h_modules_13_modules_mlp_modules_c_fc_parameters_bias_ = L_self_modules_h_modules_13_modules_mlp_modules_c_fc_parameters_bias_
+        l_self_modules_h_modules_13_modules_mlp_modules_c_fc_parameters_weight_ = L_self_modules_h_modules_13_modules_mlp_modules_c_fc_parameters_weight_
+        l_self_modules_h_modules_13_modules_mlp_modules_c_proj_parameters_bias_ = L_self_modules_h_modules_13_modules_mlp_modules_c_proj_parameters_bias_
+        l_self_modules_h_modules_13_modules_mlp_modules_c_proj_parameters_weight_ = L_self_modules_h_modules_13_modules_mlp_modules_c_proj_parameters_weight_
+        l_self_modules_ln_f_parameters_weight_ = L_self_modules_ln_f_parameters_weight_
+        l_self_modules_ln_f_parameters_bias_ = L_self_modules_ln_f_parameters_bias_
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:880 in forward, code: input_ids = input_ids.view(-1, input_shape[-1])
+        input_ids: "i64[1, s70]" = l_input_ids_.view(-1, s70);  l_input_ids_ = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:893 in forward, code: position_ids = position_ids.view(-1, input_shape[-1])
+        position_ids: "i64[1, s70]" = l_position_ids_.view(-1, s70);  l_position_ids_ = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:942 in forward, code: inputs_embeds = self.wte(input_ids)
+        inputs_embeds: "f32[1, s70, 1088]" = torch.nn.functional.embedding(input_ids, l_self_modules_wte_parameters_weight_, None, None, 2.0, False, False);  input_ids = l_self_modules_wte_parameters_weight_ = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:944 in forward, code: position_embeds = self.wpe(position_ids)
+        position_embeds: "f32[1, s70, 1088]" = torch.nn.functional.embedding(position_ids, l_self_modules_wpe_parameters_weight_, None, None, 2.0, False, False);  position_ids = l_self_modules_wpe_parameters_weight_ = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:945 in forward, code: hidden_states = inputs_embeds + position_embeds
+        hidden_states: "f32[1, s70, 1088]" = inputs_embeds + position_embeds;  inputs_embeds = position_embeds = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:948 in forward, code: hidden_states *= torch.tensor(
+        tensor: "f32[]" = torch.tensor(9.1705785388303, dtype = torch.float32, device = device(type='cpu'))
+        hidden_states *= tensor;  hidden_states_1: "f32[1, s70, 1088]" = hidden_states;  hidden_states = tensor = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:956 in forward, code: hidden_states = self.drop(hidden_states)
+        hidden_states_2: "f32[1, s70, 1088]" = torch.nn.functional.dropout(hidden_states_1, 0.0, False, False);  hidden_states_1 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:454 in forward, code: hidden_states = self.ln_1(hidden_states)
+        hidden_states_3: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_2, (1088,), l_self_modules_h_modules_0_modules_ln_1_parameters_weight_, l_self_modules_h_modules_0_modules_ln_1_parameters_bias_, 1e-05);  l_self_modules_h_modules_0_modules_ln_1_parameters_weight_ = l_self_modules_h_modules_0_modules_ln_1_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_2: "f32[s70, 1088]" = hidden_states_3.view(-1, 1088);  hidden_states_3 = None
+        x: "f32[s70, 3264]" = torch.addmm(l_self_modules_h_modules_0_modules_attn_modules_c_attn_parameters_bias_, view_2, l_self_modules_h_modules_0_modules_attn_modules_c_attn_parameters_weight_);  l_self_modules_h_modules_0_modules_attn_modules_c_attn_parameters_bias_ = view_2 = l_self_modules_h_modules_0_modules_attn_modules_c_attn_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_3 = torch.Size([1, s70, 3264])
+        x_1: "f32[1, s70, 3264]" = x.view(size_3);  x = size_3 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:370 in forward, code: query, key, value = self.c_attn(hidden_states).split(self.split_size, dim=2)
+        split = x_1.split(1088, dim = 2);  x_1 = None
+        query: "f32[1, s70, 1088]" = split[0]
+        key: "f32[1, s70, 1088]" = split[1]
+        value: "f32[1, s70, 1088]" = split[2];  split = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_5 = torch.Size([1, s70, 17, 64])
+        tensor_1: "f32[1, s70, 17, 64]" = query.view(size_5);  query = size_5 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        query_1: "f32[1, 17, s70, 64]" = tensor_1.permute(0, 2, 1, 3);  tensor_1 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_7 = torch.Size([1, s70, 17, 64])
+        tensor_2: "f32[1, s70, 17, 64]" = key.view(size_7);  key = size_7 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        key_1: "f32[1, 17, s70, 64]" = tensor_2.permute(0, 2, 1, 3);  tensor_2 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_9 = torch.Size([1, s70, 17, 64])
+        tensor_3: "f32[1, s70, 17, 64]" = value.view(size_9);  value = size_9 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        value_1: "f32[1, 17, s70, 64]" = tensor_3.permute(0, 2, 1, 3);  tensor_3 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:236 in _attn, code: attn_weights = torch.matmul(query, key.transpose(-1, -2))
+        transpose: "f32[1, 17, 64, s70]" = key_1.transpose(-1, -2);  key_1 = None
+        attn_weights: "f32[1, 17, s70, s70]" = torch.matmul(query_1, transpose);  query_1 = transpose = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
+        full: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        attn_weights_1: "f32[1, 17, s70, s70]" = attn_weights / full;  attn_weights = full = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
+        sub: "Sym(0)" = s70 - s70
+        causal_mask: "b8[1, 1, s70, s70]" = l_self_modules_h_modules_0_modules_attn_buffers_bias_[(slice(None, None, None), slice(None, None, None), slice(sub, s70, None), slice(None, s70, None))];  l_self_modules_h_modules_0_modules_attn_buffers_bias_ = sub = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
+        full_1: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
+        mask_value: "f32[]" = full_1.to(device(type='cpu'));  full_1 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
+        to_1: "f32[1, 17, s70, s70]" = attn_weights_1.to(torch.float32);  attn_weights_1 = None
+        attn_weights_2: "f32[1, 17, s70, s70]" = torch.where(causal_mask, to_1, mask_value);  causal_mask = to_1 = mask_value = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:263 in _attn, code: attn_weights = nn.functional.softmax(attn_weights, dim=-1)
+        attn_weights_3: "f32[1, 17, s70, s70]" = torch.nn.functional.softmax(attn_weights_2, dim = -1);  attn_weights_2 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:266 in _attn, code: attn_weights = attn_weights.type(value.dtype)
+        attn_weights_4: "f32[1, 17, s70, s70]" = attn_weights_3.type(torch.float32);  attn_weights_3 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:267 in _attn, code: attn_weights = self.attn_dropout(attn_weights)
+        attn_weights_5: "f32[1, 17, s70, s70]" = torch.nn.functional.dropout(attn_weights_4, 0.0, False, False);  attn_weights_4 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:273 in _attn, code: attn_output = torch.matmul(attn_weights, value)
+        attn_output: "f32[1, 17, s70, 64]" = torch.matmul(attn_weights_5, value_1);  attn_weights_5 = value_1 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:343 in _merge_heads, code: tensor = tensor.permute(0, 2, 1, 3).contiguous()
+        permute_3: "f32[1, s70, 17, 64]" = attn_output.permute(0, 2, 1, 3);  attn_output = None
+        tensor_4: "f32[1, s70, 17, 64]" = permute_3.contiguous();  permute_3 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:345 in _merge_heads, code: return tensor.view(new_shape)
+        size_13 = torch.Size([1, s70, 1088])
+        attn_output_1: "f32[1, s70, 1088]" = tensor_4.view(size_13);  tensor_4 = size_13 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_8: "f32[s70, 1088]" = attn_output_1.view(-1, 1088);  attn_output_1 = None
+        x_2: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_0_modules_attn_modules_c_proj_parameters_bias_, view_8, l_self_modules_h_modules_0_modules_attn_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_0_modules_attn_modules_c_proj_parameters_bias_ = view_8 = l_self_modules_h_modules_0_modules_attn_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_15 = torch.Size([1, s70, 1088])
+        x_3: "f32[1, s70, 1088]" = x_2.view(size_15);  x_2 = size_15 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:395 in forward, code: attn_output = self.resid_dropout(attn_output)
+        attn_output_2: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_3, 0.0, False, False);  x_3 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:467 in forward, code: hidden_states = attn_output + residual
+        hidden_states_4: "f32[1, s70, 1088]" = attn_output_2 + hidden_states_2;  attn_output_2 = hidden_states_2 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:493 in forward, code: hidden_states = self.ln_2(hidden_states)
+        hidden_states_5: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_4, (1088,), l_self_modules_h_modules_0_modules_ln_2_parameters_weight_, l_self_modules_h_modules_0_modules_ln_2_parameters_bias_, 1e-05);  l_self_modules_h_modules_0_modules_ln_2_parameters_weight_ = l_self_modules_h_modules_0_modules_ln_2_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_10: "f32[s70, 1088]" = hidden_states_5.view(-1, 1088)
+        x_4: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_0_modules_mlp_modules_c_fc2_parameters_bias_, view_10, l_self_modules_h_modules_0_modules_mlp_modules_c_fc2_parameters_weight_);  l_self_modules_h_modules_0_modules_mlp_modules_c_fc2_parameters_bias_ = view_10 = l_self_modules_h_modules_0_modules_mlp_modules_c_fc2_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_17 = torch.Size([1, s70, 2912])
+        x_5: "f32[1, s70, 2912]" = x_4.view(size_17);  x_4 = size_17 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_12: "f32[s70, 1088]" = hidden_states_5.view(-1, 1088);  hidden_states_5 = None
+        x_6: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_0_modules_mlp_modules_c_fc_parameters_bias_, view_12, l_self_modules_h_modules_0_modules_mlp_modules_c_fc_parameters_weight_);  l_self_modules_h_modules_0_modules_mlp_modules_c_fc_parameters_bias_ = view_12 = l_self_modules_h_modules_0_modules_mlp_modules_c_fc_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_19 = torch.Size([1, s70, 2912])
+        x_7: "f32[1, s70, 2912]" = x_6.view(size_19);  x_6 = size_19 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:57 in forward, code: return x1 * nn.functional.silu(x2)
+        silu: "f32[1, s70, 2912]" = torch.nn.functional.silu(x_5);  x_5 = None
+        hidden_states_6: "f32[1, s70, 2912]" = x_7 * silu;  x_7 = silu = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_14: "f32[s70, 2912]" = hidden_states_6.view(-1, 2912);  hidden_states_6 = None
+        x_8: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_0_modules_mlp_modules_c_proj_parameters_bias_, view_14, l_self_modules_h_modules_0_modules_mlp_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_0_modules_mlp_modules_c_proj_parameters_bias_ = view_14 = l_self_modules_h_modules_0_modules_mlp_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_21 = torch.Size([1, s70, 1088])
+        x_9: "f32[1, s70, 1088]" = x_8.view(size_21);  x_8 = size_21 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:421 in forward, code: hidden_states = self.dropout(hidden_states)
+        hidden_states_7: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_9, 0.0, False, False);  x_9 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:496 in forward, code: hidden_states = residual + feed_forward_hidden_states
+        hidden_states_8: "f32[1, s70, 1088]" = hidden_states_4 + hidden_states_7;  hidden_states_4 = hidden_states_7 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:454 in forward, code: hidden_states = self.ln_1(hidden_states)
+        hidden_states_9: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_8, (1088,), l_self_modules_h_modules_1_modules_ln_1_parameters_weight_, l_self_modules_h_modules_1_modules_ln_1_parameters_bias_, 1e-05);  l_self_modules_h_modules_1_modules_ln_1_parameters_weight_ = l_self_modules_h_modules_1_modules_ln_1_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_16: "f32[s70, 1088]" = hidden_states_9.view(-1, 1088);  hidden_states_9 = None
+        x_10: "f32[s70, 3264]" = torch.addmm(l_self_modules_h_modules_1_modules_attn_modules_c_attn_parameters_bias_, view_16, l_self_modules_h_modules_1_modules_attn_modules_c_attn_parameters_weight_);  l_self_modules_h_modules_1_modules_attn_modules_c_attn_parameters_bias_ = view_16 = l_self_modules_h_modules_1_modules_attn_modules_c_attn_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_23 = torch.Size([1, s70, 3264])
+        x_11: "f32[1, s70, 3264]" = x_10.view(size_23);  x_10 = size_23 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:370 in forward, code: query, key, value = self.c_attn(hidden_states).split(self.split_size, dim=2)
+        split_1 = x_11.split(1088, dim = 2);  x_11 = None
+        query_2: "f32[1, s70, 1088]" = split_1[0]
+        key_2: "f32[1, s70, 1088]" = split_1[1]
+        value_2: "f32[1, s70, 1088]" = split_1[2];  split_1 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_25 = torch.Size([1, s70, 17, 64])
+        tensor_5: "f32[1, s70, 17, 64]" = query_2.view(size_25);  query_2 = size_25 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        query_3: "f32[1, 17, s70, 64]" = tensor_5.permute(0, 2, 1, 3);  tensor_5 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_27 = torch.Size([1, s70, 17, 64])
+        tensor_6: "f32[1, s70, 17, 64]" = key_2.view(size_27);  key_2 = size_27 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        key_3: "f32[1, 17, s70, 64]" = tensor_6.permute(0, 2, 1, 3);  tensor_6 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_29 = torch.Size([1, s70, 17, 64])
+        tensor_7: "f32[1, s70, 17, 64]" = value_2.view(size_29);  value_2 = size_29 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        value_3: "f32[1, 17, s70, 64]" = tensor_7.permute(0, 2, 1, 3);  tensor_7 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:236 in _attn, code: attn_weights = torch.matmul(query, key.transpose(-1, -2))
+        transpose_1: "f32[1, 17, 64, s70]" = key_3.transpose(-1, -2);  key_3 = None
+        attn_weights_6: "f32[1, 17, s70, s70]" = torch.matmul(query_3, transpose_1);  query_3 = transpose_1 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
+        full_2: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        attn_weights_7: "f32[1, 17, s70, s70]" = attn_weights_6 / full_2;  attn_weights_6 = full_2 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
+        sub_1: "Sym(0)" = s70 - s70
+        causal_mask_1: "b8[1, 1, s70, s70]" = l_self_modules_h_modules_1_modules_attn_buffers_bias_[(slice(None, None, None), slice(None, None, None), slice(sub_1, s70, None), slice(None, s70, None))];  l_self_modules_h_modules_1_modules_attn_buffers_bias_ = sub_1 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
+        full_3: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
+        mask_value_1: "f32[]" = full_3.to(device(type='cpu'));  full_3 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
+        to_3: "f32[1, 17, s70, s70]" = attn_weights_7.to(torch.float32);  attn_weights_7 = None
+        attn_weights_8: "f32[1, 17, s70, s70]" = torch.where(causal_mask_1, to_3, mask_value_1);  causal_mask_1 = to_3 = mask_value_1 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:263 in _attn, code: attn_weights = nn.functional.softmax(attn_weights, dim=-1)
+        attn_weights_9: "f32[1, 17, s70, s70]" = torch.nn.functional.softmax(attn_weights_8, dim = -1);  attn_weights_8 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:266 in _attn, code: attn_weights = attn_weights.type(value.dtype)
+        attn_weights_10: "f32[1, 17, s70, s70]" = attn_weights_9.type(torch.float32);  attn_weights_9 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:267 in _attn, code: attn_weights = self.attn_dropout(attn_weights)
+        attn_weights_11: "f32[1, 17, s70, s70]" = torch.nn.functional.dropout(attn_weights_10, 0.0, False, False);  attn_weights_10 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:273 in _attn, code: attn_output = torch.matmul(attn_weights, value)
+        attn_output_3: "f32[1, 17, s70, 64]" = torch.matmul(attn_weights_11, value_3);  attn_weights_11 = value_3 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:343 in _merge_heads, code: tensor = tensor.permute(0, 2, 1, 3).contiguous()
+        permute_7: "f32[1, s70, 17, 64]" = attn_output_3.permute(0, 2, 1, 3);  attn_output_3 = None
+        tensor_8: "f32[1, s70, 17, 64]" = permute_7.contiguous();  permute_7 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:345 in _merge_heads, code: return tensor.view(new_shape)
+        size_33 = torch.Size([1, s70, 1088])
+        attn_output_4: "f32[1, s70, 1088]" = tensor_8.view(size_33);  tensor_8 = size_33 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_22: "f32[s70, 1088]" = attn_output_4.view(-1, 1088);  attn_output_4 = None
+        x_12: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_1_modules_attn_modules_c_proj_parameters_bias_, view_22, l_self_modules_h_modules_1_modules_attn_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_1_modules_attn_modules_c_proj_parameters_bias_ = view_22 = l_self_modules_h_modules_1_modules_attn_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_35 = torch.Size([1, s70, 1088])
+        x_13: "f32[1, s70, 1088]" = x_12.view(size_35);  x_12 = size_35 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:395 in forward, code: attn_output = self.resid_dropout(attn_output)
+        attn_output_5: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_13, 0.0, False, False);  x_13 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:467 in forward, code: hidden_states = attn_output + residual
+        hidden_states_10: "f32[1, s70, 1088]" = attn_output_5 + hidden_states_8;  attn_output_5 = hidden_states_8 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:493 in forward, code: hidden_states = self.ln_2(hidden_states)
+        hidden_states_11: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_10, (1088,), l_self_modules_h_modules_1_modules_ln_2_parameters_weight_, l_self_modules_h_modules_1_modules_ln_2_parameters_bias_, 1e-05);  l_self_modules_h_modules_1_modules_ln_2_parameters_weight_ = l_self_modules_h_modules_1_modules_ln_2_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_24: "f32[s70, 1088]" = hidden_states_11.view(-1, 1088)
+        x_14: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_1_modules_mlp_modules_c_fc2_parameters_bias_, view_24, l_self_modules_h_modules_1_modules_mlp_modules_c_fc2_parameters_weight_);  l_self_modules_h_modules_1_modules_mlp_modules_c_fc2_parameters_bias_ = view_24 = l_self_modules_h_modules_1_modules_mlp_modules_c_fc2_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_37 = torch.Size([1, s70, 2912])
+        x_15: "f32[1, s70, 2912]" = x_14.view(size_37);  x_14 = size_37 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_26: "f32[s70, 1088]" = hidden_states_11.view(-1, 1088);  hidden_states_11 = None
+        x_16: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_1_modules_mlp_modules_c_fc_parameters_bias_, view_26, l_self_modules_h_modules_1_modules_mlp_modules_c_fc_parameters_weight_);  l_self_modules_h_modules_1_modules_mlp_modules_c_fc_parameters_bias_ = view_26 = l_self_modules_h_modules_1_modules_mlp_modules_c_fc_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_39 = torch.Size([1, s70, 2912])
+        x_17: "f32[1, s70, 2912]" = x_16.view(size_39);  x_16 = size_39 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:57 in forward, code: return x1 * nn.functional.silu(x2)
+        silu_1: "f32[1, s70, 2912]" = torch.nn.functional.silu(x_15);  x_15 = None
+        hidden_states_12: "f32[1, s70, 2912]" = x_17 * silu_1;  x_17 = silu_1 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_28: "f32[s70, 2912]" = hidden_states_12.view(-1, 2912);  hidden_states_12 = None
+        x_18: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_1_modules_mlp_modules_c_proj_parameters_bias_, view_28, l_self_modules_h_modules_1_modules_mlp_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_1_modules_mlp_modules_c_proj_parameters_bias_ = view_28 = l_self_modules_h_modules_1_modules_mlp_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_41 = torch.Size([1, s70, 1088])
+        x_19: "f32[1, s70, 1088]" = x_18.view(size_41);  x_18 = size_41 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:421 in forward, code: hidden_states = self.dropout(hidden_states)
+        hidden_states_13: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_19, 0.0, False, False);  x_19 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:496 in forward, code: hidden_states = residual + feed_forward_hidden_states
+        hidden_states_14: "f32[1, s70, 1088]" = hidden_states_10 + hidden_states_13;  hidden_states_10 = hidden_states_13 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:454 in forward, code: hidden_states = self.ln_1(hidden_states)
+        hidden_states_15: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_14, (1088,), l_self_modules_h_modules_2_modules_ln_1_parameters_weight_, l_self_modules_h_modules_2_modules_ln_1_parameters_bias_, 1e-05);  l_self_modules_h_modules_2_modules_ln_1_parameters_weight_ = l_self_modules_h_modules_2_modules_ln_1_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_30: "f32[s70, 1088]" = hidden_states_15.view(-1, 1088);  hidden_states_15 = None
+        x_20: "f32[s70, 3264]" = torch.addmm(l_self_modules_h_modules_2_modules_attn_modules_c_attn_parameters_bias_, view_30, l_self_modules_h_modules_2_modules_attn_modules_c_attn_parameters_weight_);  l_self_modules_h_modules_2_modules_attn_modules_c_attn_parameters_bias_ = view_30 = l_self_modules_h_modules_2_modules_attn_modules_c_attn_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_43 = torch.Size([1, s70, 3264])
+        x_21: "f32[1, s70, 3264]" = x_20.view(size_43);  x_20 = size_43 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:370 in forward, code: query, key, value = self.c_attn(hidden_states).split(self.split_size, dim=2)
+        split_2 = x_21.split(1088, dim = 2);  x_21 = None
+        query_4: "f32[1, s70, 1088]" = split_2[0]
+        key_4: "f32[1, s70, 1088]" = split_2[1]
+        value_4: "f32[1, s70, 1088]" = split_2[2];  split_2 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_45 = torch.Size([1, s70, 17, 64])
+        tensor_9: "f32[1, s70, 17, 64]" = query_4.view(size_45);  query_4 = size_45 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        query_5: "f32[1, 17, s70, 64]" = tensor_9.permute(0, 2, 1, 3);  tensor_9 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_47 = torch.Size([1, s70, 17, 64])
+        tensor_10: "f32[1, s70, 17, 64]" = key_4.view(size_47);  key_4 = size_47 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        key_5: "f32[1, 17, s70, 64]" = tensor_10.permute(0, 2, 1, 3);  tensor_10 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_49 = torch.Size([1, s70, 17, 64])
+        tensor_11: "f32[1, s70, 17, 64]" = value_4.view(size_49);  value_4 = size_49 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        value_5: "f32[1, 17, s70, 64]" = tensor_11.permute(0, 2, 1, 3);  tensor_11 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:236 in _attn, code: attn_weights = torch.matmul(query, key.transpose(-1, -2))
+        transpose_2: "f32[1, 17, 64, s70]" = key_5.transpose(-1, -2);  key_5 = None
+        attn_weights_12: "f32[1, 17, s70, s70]" = torch.matmul(query_5, transpose_2);  query_5 = transpose_2 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
+        full_4: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        attn_weights_13: "f32[1, 17, s70, s70]" = attn_weights_12 / full_4;  attn_weights_12 = full_4 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
+        sub_2: "Sym(0)" = s70 - s70
+        causal_mask_2: "b8[1, 1, s70, s70]" = l_self_modules_h_modules_2_modules_attn_buffers_bias_[(slice(None, None, None), slice(None, None, None), slice(sub_2, s70, None), slice(None, s70, None))];  l_self_modules_h_modules_2_modules_attn_buffers_bias_ = sub_2 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
+        full_5: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
+        mask_value_2: "f32[]" = full_5.to(device(type='cpu'));  full_5 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
+        to_5: "f32[1, 17, s70, s70]" = attn_weights_13.to(torch.float32);  attn_weights_13 = None
+        attn_weights_14: "f32[1, 17, s70, s70]" = torch.where(causal_mask_2, to_5, mask_value_2);  causal_mask_2 = to_5 = mask_value_2 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:263 in _attn, code: attn_weights = nn.functional.softmax(attn_weights, dim=-1)
+        attn_weights_15: "f32[1, 17, s70, s70]" = torch.nn.functional.softmax(attn_weights_14, dim = -1);  attn_weights_14 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:266 in _attn, code: attn_weights = attn_weights.type(value.dtype)
+        attn_weights_16: "f32[1, 17, s70, s70]" = attn_weights_15.type(torch.float32);  attn_weights_15 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:267 in _attn, code: attn_weights = self.attn_dropout(attn_weights)
+        attn_weights_17: "f32[1, 17, s70, s70]" = torch.nn.functional.dropout(attn_weights_16, 0.0, False, False);  attn_weights_16 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:273 in _attn, code: attn_output = torch.matmul(attn_weights, value)
+        attn_output_6: "f32[1, 17, s70, 64]" = torch.matmul(attn_weights_17, value_5);  attn_weights_17 = value_5 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:343 in _merge_heads, code: tensor = tensor.permute(0, 2, 1, 3).contiguous()
+        permute_11: "f32[1, s70, 17, 64]" = attn_output_6.permute(0, 2, 1, 3);  attn_output_6 = None
+        tensor_12: "f32[1, s70, 17, 64]" = permute_11.contiguous();  permute_11 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:345 in _merge_heads, code: return tensor.view(new_shape)
+        size_53 = torch.Size([1, s70, 1088])
+        attn_output_7: "f32[1, s70, 1088]" = tensor_12.view(size_53);  tensor_12 = size_53 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_36: "f32[s70, 1088]" = attn_output_7.view(-1, 1088);  attn_output_7 = None
+        x_22: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_2_modules_attn_modules_c_proj_parameters_bias_, view_36, l_self_modules_h_modules_2_modules_attn_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_2_modules_attn_modules_c_proj_parameters_bias_ = view_36 = l_self_modules_h_modules_2_modules_attn_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_55 = torch.Size([1, s70, 1088])
+        x_23: "f32[1, s70, 1088]" = x_22.view(size_55);  x_22 = size_55 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:395 in forward, code: attn_output = self.resid_dropout(attn_output)
+        attn_output_8: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_23, 0.0, False, False);  x_23 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:467 in forward, code: hidden_states = attn_output + residual
+        hidden_states_16: "f32[1, s70, 1088]" = attn_output_8 + hidden_states_14;  attn_output_8 = hidden_states_14 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:493 in forward, code: hidden_states = self.ln_2(hidden_states)
+        hidden_states_17: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_16, (1088,), l_self_modules_h_modules_2_modules_ln_2_parameters_weight_, l_self_modules_h_modules_2_modules_ln_2_parameters_bias_, 1e-05);  l_self_modules_h_modules_2_modules_ln_2_parameters_weight_ = l_self_modules_h_modules_2_modules_ln_2_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_38: "f32[s70, 1088]" = hidden_states_17.view(-1, 1088)
+        x_24: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_2_modules_mlp_modules_c_fc2_parameters_bias_, view_38, l_self_modules_h_modules_2_modules_mlp_modules_c_fc2_parameters_weight_);  l_self_modules_h_modules_2_modules_mlp_modules_c_fc2_parameters_bias_ = view_38 = l_self_modules_h_modules_2_modules_mlp_modules_c_fc2_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_57 = torch.Size([1, s70, 2912])
+        x_25: "f32[1, s70, 2912]" = x_24.view(size_57);  x_24 = size_57 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_40: "f32[s70, 1088]" = hidden_states_17.view(-1, 1088);  hidden_states_17 = None
+        x_26: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_2_modules_mlp_modules_c_fc_parameters_bias_, view_40, l_self_modules_h_modules_2_modules_mlp_modules_c_fc_parameters_weight_);  l_self_modules_h_modules_2_modules_mlp_modules_c_fc_parameters_bias_ = view_40 = l_self_modules_h_modules_2_modules_mlp_modules_c_fc_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_59 = torch.Size([1, s70, 2912])
+        x_27: "f32[1, s70, 2912]" = x_26.view(size_59);  x_26 = size_59 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:57 in forward, code: return x1 * nn.functional.silu(x2)
+        silu_2: "f32[1, s70, 2912]" = torch.nn.functional.silu(x_25);  x_25 = None
+        hidden_states_18: "f32[1, s70, 2912]" = x_27 * silu_2;  x_27 = silu_2 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_42: "f32[s70, 2912]" = hidden_states_18.view(-1, 2912);  hidden_states_18 = None
+        x_28: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_2_modules_mlp_modules_c_proj_parameters_bias_, view_42, l_self_modules_h_modules_2_modules_mlp_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_2_modules_mlp_modules_c_proj_parameters_bias_ = view_42 = l_self_modules_h_modules_2_modules_mlp_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_61 = torch.Size([1, s70, 1088])
+        x_29: "f32[1, s70, 1088]" = x_28.view(size_61);  x_28 = size_61 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:421 in forward, code: hidden_states = self.dropout(hidden_states)
+        hidden_states_19: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_29, 0.0, False, False);  x_29 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:496 in forward, code: hidden_states = residual + feed_forward_hidden_states
+        hidden_states_20: "f32[1, s70, 1088]" = hidden_states_16 + hidden_states_19;  hidden_states_16 = hidden_states_19 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:454 in forward, code: hidden_states = self.ln_1(hidden_states)
+        hidden_states_21: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_20, (1088,), l_self_modules_h_modules_3_modules_ln_1_parameters_weight_, l_self_modules_h_modules_3_modules_ln_1_parameters_bias_, 1e-05);  l_self_modules_h_modules_3_modules_ln_1_parameters_weight_ = l_self_modules_h_modules_3_modules_ln_1_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_44: "f32[s70, 1088]" = hidden_states_21.view(-1, 1088);  hidden_states_21 = None
+        x_30: "f32[s70, 3264]" = torch.addmm(l_self_modules_h_modules_3_modules_attn_modules_c_attn_parameters_bias_, view_44, l_self_modules_h_modules_3_modules_attn_modules_c_attn_parameters_weight_);  l_self_modules_h_modules_3_modules_attn_modules_c_attn_parameters_bias_ = view_44 = l_self_modules_h_modules_3_modules_attn_modules_c_attn_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_63 = torch.Size([1, s70, 3264])
+        x_31: "f32[1, s70, 3264]" = x_30.view(size_63);  x_30 = size_63 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:370 in forward, code: query, key, value = self.c_attn(hidden_states).split(self.split_size, dim=2)
+        split_3 = x_31.split(1088, dim = 2);  x_31 = None
+        query_6: "f32[1, s70, 1088]" = split_3[0]
+        key_6: "f32[1, s70, 1088]" = split_3[1]
+        value_6: "f32[1, s70, 1088]" = split_3[2];  split_3 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_65 = torch.Size([1, s70, 17, 64])
+        tensor_13: "f32[1, s70, 17, 64]" = query_6.view(size_65);  query_6 = size_65 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        query_7: "f32[1, 17, s70, 64]" = tensor_13.permute(0, 2, 1, 3);  tensor_13 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_67 = torch.Size([1, s70, 17, 64])
+        tensor_14: "f32[1, s70, 17, 64]" = key_6.view(size_67);  key_6 = size_67 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        key_7: "f32[1, 17, s70, 64]" = tensor_14.permute(0, 2, 1, 3);  tensor_14 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_69 = torch.Size([1, s70, 17, 64])
+        tensor_15: "f32[1, s70, 17, 64]" = value_6.view(size_69);  value_6 = size_69 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        value_7: "f32[1, 17, s70, 64]" = tensor_15.permute(0, 2, 1, 3);  tensor_15 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:236 in _attn, code: attn_weights = torch.matmul(query, key.transpose(-1, -2))
+        transpose_3: "f32[1, 17, 64, s70]" = key_7.transpose(-1, -2);  key_7 = None
+        attn_weights_18: "f32[1, 17, s70, s70]" = torch.matmul(query_7, transpose_3);  query_7 = transpose_3 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
+        full_6: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        attn_weights_19: "f32[1, 17, s70, s70]" = attn_weights_18 / full_6;  attn_weights_18 = full_6 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
+        sub_3: "Sym(0)" = s70 - s70
+        causal_mask_3: "b8[1, 1, s70, s70]" = l_self_modules_h_modules_3_modules_attn_buffers_bias_[(slice(None, None, None), slice(None, None, None), slice(sub_3, s70, None), slice(None, s70, None))];  l_self_modules_h_modules_3_modules_attn_buffers_bias_ = sub_3 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
+        full_7: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
+        mask_value_3: "f32[]" = full_7.to(device(type='cpu'));  full_7 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
+        to_7: "f32[1, 17, s70, s70]" = attn_weights_19.to(torch.float32);  attn_weights_19 = None
+        attn_weights_20: "f32[1, 17, s70, s70]" = torch.where(causal_mask_3, to_7, mask_value_3);  causal_mask_3 = to_7 = mask_value_3 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:263 in _attn, code: attn_weights = nn.functional.softmax(attn_weights, dim=-1)
+        attn_weights_21: "f32[1, 17, s70, s70]" = torch.nn.functional.softmax(attn_weights_20, dim = -1);  attn_weights_20 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:266 in _attn, code: attn_weights = attn_weights.type(value.dtype)
+        attn_weights_22: "f32[1, 17, s70, s70]" = attn_weights_21.type(torch.float32);  attn_weights_21 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:267 in _attn, code: attn_weights = self.attn_dropout(attn_weights)
+        attn_weights_23: "f32[1, 17, s70, s70]" = torch.nn.functional.dropout(attn_weights_22, 0.0, False, False);  attn_weights_22 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:273 in _attn, code: attn_output = torch.matmul(attn_weights, value)
+        attn_output_9: "f32[1, 17, s70, 64]" = torch.matmul(attn_weights_23, value_7);  attn_weights_23 = value_7 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:343 in _merge_heads, code: tensor = tensor.permute(0, 2, 1, 3).contiguous()
+        permute_15: "f32[1, s70, 17, 64]" = attn_output_9.permute(0, 2, 1, 3);  attn_output_9 = None
+        tensor_16: "f32[1, s70, 17, 64]" = permute_15.contiguous();  permute_15 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:345 in _merge_heads, code: return tensor.view(new_shape)
+        size_73 = torch.Size([1, s70, 1088])
+        attn_output_10: "f32[1, s70, 1088]" = tensor_16.view(size_73);  tensor_16 = size_73 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_50: "f32[s70, 1088]" = attn_output_10.view(-1, 1088);  attn_output_10 = None
+        x_32: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_3_modules_attn_modules_c_proj_parameters_bias_, view_50, l_self_modules_h_modules_3_modules_attn_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_3_modules_attn_modules_c_proj_parameters_bias_ = view_50 = l_self_modules_h_modules_3_modules_attn_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_75 = torch.Size([1, s70, 1088])
+        x_33: "f32[1, s70, 1088]" = x_32.view(size_75);  x_32 = size_75 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:395 in forward, code: attn_output = self.resid_dropout(attn_output)
+        attn_output_11: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_33, 0.0, False, False);  x_33 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:467 in forward, code: hidden_states = attn_output + residual
+        hidden_states_22: "f32[1, s70, 1088]" = attn_output_11 + hidden_states_20;  attn_output_11 = hidden_states_20 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:493 in forward, code: hidden_states = self.ln_2(hidden_states)
+        hidden_states_23: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_22, (1088,), l_self_modules_h_modules_3_modules_ln_2_parameters_weight_, l_self_modules_h_modules_3_modules_ln_2_parameters_bias_, 1e-05);  l_self_modules_h_modules_3_modules_ln_2_parameters_weight_ = l_self_modules_h_modules_3_modules_ln_2_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_52: "f32[s70, 1088]" = hidden_states_23.view(-1, 1088)
+        x_34: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_3_modules_mlp_modules_c_fc2_parameters_bias_, view_52, l_self_modules_h_modules_3_modules_mlp_modules_c_fc2_parameters_weight_);  l_self_modules_h_modules_3_modules_mlp_modules_c_fc2_parameters_bias_ = view_52 = l_self_modules_h_modules_3_modules_mlp_modules_c_fc2_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_77 = torch.Size([1, s70, 2912])
+        x_35: "f32[1, s70, 2912]" = x_34.view(size_77);  x_34 = size_77 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_54: "f32[s70, 1088]" = hidden_states_23.view(-1, 1088);  hidden_states_23 = None
+        x_36: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_3_modules_mlp_modules_c_fc_parameters_bias_, view_54, l_self_modules_h_modules_3_modules_mlp_modules_c_fc_parameters_weight_);  l_self_modules_h_modules_3_modules_mlp_modules_c_fc_parameters_bias_ = view_54 = l_self_modules_h_modules_3_modules_mlp_modules_c_fc_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_79 = torch.Size([1, s70, 2912])
+        x_37: "f32[1, s70, 2912]" = x_36.view(size_79);  x_36 = size_79 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:57 in forward, code: return x1 * nn.functional.silu(x2)
+        silu_3: "f32[1, s70, 2912]" = torch.nn.functional.silu(x_35);  x_35 = None
+        hidden_states_24: "f32[1, s70, 2912]" = x_37 * silu_3;  x_37 = silu_3 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_56: "f32[s70, 2912]" = hidden_states_24.view(-1, 2912);  hidden_states_24 = None
+        x_38: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_3_modules_mlp_modules_c_proj_parameters_bias_, view_56, l_self_modules_h_modules_3_modules_mlp_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_3_modules_mlp_modules_c_proj_parameters_bias_ = view_56 = l_self_modules_h_modules_3_modules_mlp_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_81 = torch.Size([1, s70, 1088])
+        x_39: "f32[1, s70, 1088]" = x_38.view(size_81);  x_38 = size_81 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:421 in forward, code: hidden_states = self.dropout(hidden_states)
+        hidden_states_25: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_39, 0.0, False, False);  x_39 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:496 in forward, code: hidden_states = residual + feed_forward_hidden_states
+        hidden_states_26: "f32[1, s70, 1088]" = hidden_states_22 + hidden_states_25;  hidden_states_22 = hidden_states_25 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:454 in forward, code: hidden_states = self.ln_1(hidden_states)
+        hidden_states_27: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_26, (1088,), l_self_modules_h_modules_4_modules_ln_1_parameters_weight_, l_self_modules_h_modules_4_modules_ln_1_parameters_bias_, 1e-05);  l_self_modules_h_modules_4_modules_ln_1_parameters_weight_ = l_self_modules_h_modules_4_modules_ln_1_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_58: "f32[s70, 1088]" = hidden_states_27.view(-1, 1088);  hidden_states_27 = None
+        x_40: "f32[s70, 3264]" = torch.addmm(l_self_modules_h_modules_4_modules_attn_modules_c_attn_parameters_bias_, view_58, l_self_modules_h_modules_4_modules_attn_modules_c_attn_parameters_weight_);  l_self_modules_h_modules_4_modules_attn_modules_c_attn_parameters_bias_ = view_58 = l_self_modules_h_modules_4_modules_attn_modules_c_attn_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_83 = torch.Size([1, s70, 3264])
+        x_41: "f32[1, s70, 3264]" = x_40.view(size_83);  x_40 = size_83 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:370 in forward, code: query, key, value = self.c_attn(hidden_states).split(self.split_size, dim=2)
+        split_4 = x_41.split(1088, dim = 2);  x_41 = None
+        query_8: "f32[1, s70, 1088]" = split_4[0]
+        key_8: "f32[1, s70, 1088]" = split_4[1]
+        value_8: "f32[1, s70, 1088]" = split_4[2];  split_4 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_85 = torch.Size([1, s70, 17, 64])
+        tensor_17: "f32[1, s70, 17, 64]" = query_8.view(size_85);  query_8 = size_85 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        query_9: "f32[1, 17, s70, 64]" = tensor_17.permute(0, 2, 1, 3);  tensor_17 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_87 = torch.Size([1, s70, 17, 64])
+        tensor_18: "f32[1, s70, 17, 64]" = key_8.view(size_87);  key_8 = size_87 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        key_9: "f32[1, 17, s70, 64]" = tensor_18.permute(0, 2, 1, 3);  tensor_18 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_89 = torch.Size([1, s70, 17, 64])
+        tensor_19: "f32[1, s70, 17, 64]" = value_8.view(size_89);  value_8 = size_89 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        value_9: "f32[1, 17, s70, 64]" = tensor_19.permute(0, 2, 1, 3);  tensor_19 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:236 in _attn, code: attn_weights = torch.matmul(query, key.transpose(-1, -2))
+        transpose_4: "f32[1, 17, 64, s70]" = key_9.transpose(-1, -2);  key_9 = None
+        attn_weights_24: "f32[1, 17, s70, s70]" = torch.matmul(query_9, transpose_4);  query_9 = transpose_4 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
+        full_8: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        attn_weights_25: "f32[1, 17, s70, s70]" = attn_weights_24 / full_8;  attn_weights_24 = full_8 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
+        sub_4: "Sym(0)" = s70 - s70
+        causal_mask_4: "b8[1, 1, s70, s70]" = l_self_modules_h_modules_4_modules_attn_buffers_bias_[(slice(None, None, None), slice(None, None, None), slice(sub_4, s70, None), slice(None, s70, None))];  l_self_modules_h_modules_4_modules_attn_buffers_bias_ = sub_4 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
+        full_9: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
+        mask_value_4: "f32[]" = full_9.to(device(type='cpu'));  full_9 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
+        to_9: "f32[1, 17, s70, s70]" = attn_weights_25.to(torch.float32);  attn_weights_25 = None
+        attn_weights_26: "f32[1, 17, s70, s70]" = torch.where(causal_mask_4, to_9, mask_value_4);  causal_mask_4 = to_9 = mask_value_4 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:263 in _attn, code: attn_weights = nn.functional.softmax(attn_weights, dim=-1)
+        attn_weights_27: "f32[1, 17, s70, s70]" = torch.nn.functional.softmax(attn_weights_26, dim = -1);  attn_weights_26 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:266 in _attn, code: attn_weights = attn_weights.type(value.dtype)
+        attn_weights_28: "f32[1, 17, s70, s70]" = attn_weights_27.type(torch.float32);  attn_weights_27 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:267 in _attn, code: attn_weights = self.attn_dropout(attn_weights)
+        attn_weights_29: "f32[1, 17, s70, s70]" = torch.nn.functional.dropout(attn_weights_28, 0.0, False, False);  attn_weights_28 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:273 in _attn, code: attn_output = torch.matmul(attn_weights, value)
+        attn_output_12: "f32[1, 17, s70, 64]" = torch.matmul(attn_weights_29, value_9);  attn_weights_29 = value_9 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:343 in _merge_heads, code: tensor = tensor.permute(0, 2, 1, 3).contiguous()
+        permute_19: "f32[1, s70, 17, 64]" = attn_output_12.permute(0, 2, 1, 3);  attn_output_12 = None
+        tensor_20: "f32[1, s70, 17, 64]" = permute_19.contiguous();  permute_19 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:345 in _merge_heads, code: return tensor.view(new_shape)
+        size_93 = torch.Size([1, s70, 1088])
+        attn_output_13: "f32[1, s70, 1088]" = tensor_20.view(size_93);  tensor_20 = size_93 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_64: "f32[s70, 1088]" = attn_output_13.view(-1, 1088);  attn_output_13 = None
+        x_42: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_4_modules_attn_modules_c_proj_parameters_bias_, view_64, l_self_modules_h_modules_4_modules_attn_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_4_modules_attn_modules_c_proj_parameters_bias_ = view_64 = l_self_modules_h_modules_4_modules_attn_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_95 = torch.Size([1, s70, 1088])
+        x_43: "f32[1, s70, 1088]" = x_42.view(size_95);  x_42 = size_95 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:395 in forward, code: attn_output = self.resid_dropout(attn_output)
+        attn_output_14: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_43, 0.0, False, False);  x_43 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:467 in forward, code: hidden_states = attn_output + residual
+        hidden_states_28: "f32[1, s70, 1088]" = attn_output_14 + hidden_states_26;  attn_output_14 = hidden_states_26 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:493 in forward, code: hidden_states = self.ln_2(hidden_states)
+        hidden_states_29: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_28, (1088,), l_self_modules_h_modules_4_modules_ln_2_parameters_weight_, l_self_modules_h_modules_4_modules_ln_2_parameters_bias_, 1e-05);  l_self_modules_h_modules_4_modules_ln_2_parameters_weight_ = l_self_modules_h_modules_4_modules_ln_2_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_66: "f32[s70, 1088]" = hidden_states_29.view(-1, 1088)
+        x_44: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_4_modules_mlp_modules_c_fc2_parameters_bias_, view_66, l_self_modules_h_modules_4_modules_mlp_modules_c_fc2_parameters_weight_);  l_self_modules_h_modules_4_modules_mlp_modules_c_fc2_parameters_bias_ = view_66 = l_self_modules_h_modules_4_modules_mlp_modules_c_fc2_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_97 = torch.Size([1, s70, 2912])
+        x_45: "f32[1, s70, 2912]" = x_44.view(size_97);  x_44 = size_97 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_68: "f32[s70, 1088]" = hidden_states_29.view(-1, 1088);  hidden_states_29 = None
+        x_46: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_4_modules_mlp_modules_c_fc_parameters_bias_, view_68, l_self_modules_h_modules_4_modules_mlp_modules_c_fc_parameters_weight_);  l_self_modules_h_modules_4_modules_mlp_modules_c_fc_parameters_bias_ = view_68 = l_self_modules_h_modules_4_modules_mlp_modules_c_fc_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_99 = torch.Size([1, s70, 2912])
+        x_47: "f32[1, s70, 2912]" = x_46.view(size_99);  x_46 = size_99 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:57 in forward, code: return x1 * nn.functional.silu(x2)
+        silu_4: "f32[1, s70, 2912]" = torch.nn.functional.silu(x_45);  x_45 = None
+        hidden_states_30: "f32[1, s70, 2912]" = x_47 * silu_4;  x_47 = silu_4 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_70: "f32[s70, 2912]" = hidden_states_30.view(-1, 2912);  hidden_states_30 = None
+        x_48: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_4_modules_mlp_modules_c_proj_parameters_bias_, view_70, l_self_modules_h_modules_4_modules_mlp_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_4_modules_mlp_modules_c_proj_parameters_bias_ = view_70 = l_self_modules_h_modules_4_modules_mlp_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_101 = torch.Size([1, s70, 1088])
+        x_49: "f32[1, s70, 1088]" = x_48.view(size_101);  x_48 = size_101 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:421 in forward, code: hidden_states = self.dropout(hidden_states)
+        hidden_states_31: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_49, 0.0, False, False);  x_49 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:496 in forward, code: hidden_states = residual + feed_forward_hidden_states
+        hidden_states_32: "f32[1, s70, 1088]" = hidden_states_28 + hidden_states_31;  hidden_states_28 = hidden_states_31 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:454 in forward, code: hidden_states = self.ln_1(hidden_states)
+        hidden_states_33: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_32, (1088,), l_self_modules_h_modules_5_modules_ln_1_parameters_weight_, l_self_modules_h_modules_5_modules_ln_1_parameters_bias_, 1e-05);  l_self_modules_h_modules_5_modules_ln_1_parameters_weight_ = l_self_modules_h_modules_5_modules_ln_1_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_72: "f32[s70, 1088]" = hidden_states_33.view(-1, 1088);  hidden_states_33 = None
+        x_50: "f32[s70, 3264]" = torch.addmm(l_self_modules_h_modules_5_modules_attn_modules_c_attn_parameters_bias_, view_72, l_self_modules_h_modules_5_modules_attn_modules_c_attn_parameters_weight_);  l_self_modules_h_modules_5_modules_attn_modules_c_attn_parameters_bias_ = view_72 = l_self_modules_h_modules_5_modules_attn_modules_c_attn_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_103 = torch.Size([1, s70, 3264])
+        x_51: "f32[1, s70, 3264]" = x_50.view(size_103);  x_50 = size_103 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:370 in forward, code: query, key, value = self.c_attn(hidden_states).split(self.split_size, dim=2)
+        split_5 = x_51.split(1088, dim = 2);  x_51 = None
+        query_10: "f32[1, s70, 1088]" = split_5[0]
+        key_10: "f32[1, s70, 1088]" = split_5[1]
+        value_10: "f32[1, s70, 1088]" = split_5[2];  split_5 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_105 = torch.Size([1, s70, 17, 64])
+        tensor_21: "f32[1, s70, 17, 64]" = query_10.view(size_105);  query_10 = size_105 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        query_11: "f32[1, 17, s70, 64]" = tensor_21.permute(0, 2, 1, 3);  tensor_21 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_107 = torch.Size([1, s70, 17, 64])
+        tensor_22: "f32[1, s70, 17, 64]" = key_10.view(size_107);  key_10 = size_107 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        key_11: "f32[1, 17, s70, 64]" = tensor_22.permute(0, 2, 1, 3);  tensor_22 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_109 = torch.Size([1, s70, 17, 64])
+        tensor_23: "f32[1, s70, 17, 64]" = value_10.view(size_109);  value_10 = size_109 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        value_11: "f32[1, 17, s70, 64]" = tensor_23.permute(0, 2, 1, 3);  tensor_23 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:236 in _attn, code: attn_weights = torch.matmul(query, key.transpose(-1, -2))
+        transpose_5: "f32[1, 17, 64, s70]" = key_11.transpose(-1, -2);  key_11 = None
+        attn_weights_30: "f32[1, 17, s70, s70]" = torch.matmul(query_11, transpose_5);  query_11 = transpose_5 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
+        full_10: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        attn_weights_31: "f32[1, 17, s70, s70]" = attn_weights_30 / full_10;  attn_weights_30 = full_10 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
+        sub_5: "Sym(0)" = s70 - s70
+        causal_mask_5: "b8[1, 1, s70, s70]" = l_self_modules_h_modules_5_modules_attn_buffers_bias_[(slice(None, None, None), slice(None, None, None), slice(sub_5, s70, None), slice(None, s70, None))];  l_self_modules_h_modules_5_modules_attn_buffers_bias_ = sub_5 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
+        full_11: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
+        mask_value_5: "f32[]" = full_11.to(device(type='cpu'));  full_11 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
+        to_11: "f32[1, 17, s70, s70]" = attn_weights_31.to(torch.float32);  attn_weights_31 = None
+        attn_weights_32: "f32[1, 17, s70, s70]" = torch.where(causal_mask_5, to_11, mask_value_5);  causal_mask_5 = to_11 = mask_value_5 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:263 in _attn, code: attn_weights = nn.functional.softmax(attn_weights, dim=-1)
+        attn_weights_33: "f32[1, 17, s70, s70]" = torch.nn.functional.softmax(attn_weights_32, dim = -1);  attn_weights_32 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:266 in _attn, code: attn_weights = attn_weights.type(value.dtype)
+        attn_weights_34: "f32[1, 17, s70, s70]" = attn_weights_33.type(torch.float32);  attn_weights_33 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:267 in _attn, code: attn_weights = self.attn_dropout(attn_weights)
+        attn_weights_35: "f32[1, 17, s70, s70]" = torch.nn.functional.dropout(attn_weights_34, 0.0, False, False);  attn_weights_34 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:273 in _attn, code: attn_output = torch.matmul(attn_weights, value)
+        attn_output_15: "f32[1, 17, s70, 64]" = torch.matmul(attn_weights_35, value_11);  attn_weights_35 = value_11 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:343 in _merge_heads, code: tensor = tensor.permute(0, 2, 1, 3).contiguous()
+        permute_23: "f32[1, s70, 17, 64]" = attn_output_15.permute(0, 2, 1, 3);  attn_output_15 = None
+        tensor_24: "f32[1, s70, 17, 64]" = permute_23.contiguous();  permute_23 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:345 in _merge_heads, code: return tensor.view(new_shape)
+        size_113 = torch.Size([1, s70, 1088])
+        attn_output_16: "f32[1, s70, 1088]" = tensor_24.view(size_113);  tensor_24 = size_113 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_78: "f32[s70, 1088]" = attn_output_16.view(-1, 1088);  attn_output_16 = None
+        x_52: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_5_modules_attn_modules_c_proj_parameters_bias_, view_78, l_self_modules_h_modules_5_modules_attn_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_5_modules_attn_modules_c_proj_parameters_bias_ = view_78 = l_self_modules_h_modules_5_modules_attn_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_115 = torch.Size([1, s70, 1088])
+        x_53: "f32[1, s70, 1088]" = x_52.view(size_115);  x_52 = size_115 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:395 in forward, code: attn_output = self.resid_dropout(attn_output)
+        attn_output_17: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_53, 0.0, False, False);  x_53 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:467 in forward, code: hidden_states = attn_output + residual
+        hidden_states_34: "f32[1, s70, 1088]" = attn_output_17 + hidden_states_32;  attn_output_17 = hidden_states_32 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:493 in forward, code: hidden_states = self.ln_2(hidden_states)
+        hidden_states_35: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_34, (1088,), l_self_modules_h_modules_5_modules_ln_2_parameters_weight_, l_self_modules_h_modules_5_modules_ln_2_parameters_bias_, 1e-05);  l_self_modules_h_modules_5_modules_ln_2_parameters_weight_ = l_self_modules_h_modules_5_modules_ln_2_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_80: "f32[s70, 1088]" = hidden_states_35.view(-1, 1088)
+        x_54: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_5_modules_mlp_modules_c_fc2_parameters_bias_, view_80, l_self_modules_h_modules_5_modules_mlp_modules_c_fc2_parameters_weight_);  l_self_modules_h_modules_5_modules_mlp_modules_c_fc2_parameters_bias_ = view_80 = l_self_modules_h_modules_5_modules_mlp_modules_c_fc2_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_117 = torch.Size([1, s70, 2912])
+        x_55: "f32[1, s70, 2912]" = x_54.view(size_117);  x_54 = size_117 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_82: "f32[s70, 1088]" = hidden_states_35.view(-1, 1088);  hidden_states_35 = None
+        x_56: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_5_modules_mlp_modules_c_fc_parameters_bias_, view_82, l_self_modules_h_modules_5_modules_mlp_modules_c_fc_parameters_weight_);  l_self_modules_h_modules_5_modules_mlp_modules_c_fc_parameters_bias_ = view_82 = l_self_modules_h_modules_5_modules_mlp_modules_c_fc_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_119 = torch.Size([1, s70, 2912])
+        x_57: "f32[1, s70, 2912]" = x_56.view(size_119);  x_56 = size_119 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:57 in forward, code: return x1 * nn.functional.silu(x2)
+        silu_5: "f32[1, s70, 2912]" = torch.nn.functional.silu(x_55);  x_55 = None
+        hidden_states_36: "f32[1, s70, 2912]" = x_57 * silu_5;  x_57 = silu_5 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_84: "f32[s70, 2912]" = hidden_states_36.view(-1, 2912);  hidden_states_36 = None
+        x_58: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_5_modules_mlp_modules_c_proj_parameters_bias_, view_84, l_self_modules_h_modules_5_modules_mlp_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_5_modules_mlp_modules_c_proj_parameters_bias_ = view_84 = l_self_modules_h_modules_5_modules_mlp_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_121 = torch.Size([1, s70, 1088])
+        x_59: "f32[1, s70, 1088]" = x_58.view(size_121);  x_58 = size_121 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:421 in forward, code: hidden_states = self.dropout(hidden_states)
+        hidden_states_37: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_59, 0.0, False, False);  x_59 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:496 in forward, code: hidden_states = residual + feed_forward_hidden_states
+        hidden_states_38: "f32[1, s70, 1088]" = hidden_states_34 + hidden_states_37;  hidden_states_34 = hidden_states_37 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:454 in forward, code: hidden_states = self.ln_1(hidden_states)
+        hidden_states_39: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_38, (1088,), l_self_modules_h_modules_6_modules_ln_1_parameters_weight_, l_self_modules_h_modules_6_modules_ln_1_parameters_bias_, 1e-05);  l_self_modules_h_modules_6_modules_ln_1_parameters_weight_ = l_self_modules_h_modules_6_modules_ln_1_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_86: "f32[s70, 1088]" = hidden_states_39.view(-1, 1088);  hidden_states_39 = None
+        x_60: "f32[s70, 3264]" = torch.addmm(l_self_modules_h_modules_6_modules_attn_modules_c_attn_parameters_bias_, view_86, l_self_modules_h_modules_6_modules_attn_modules_c_attn_parameters_weight_);  l_self_modules_h_modules_6_modules_attn_modules_c_attn_parameters_bias_ = view_86 = l_self_modules_h_modules_6_modules_attn_modules_c_attn_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_123 = torch.Size([1, s70, 3264])
+        x_61: "f32[1, s70, 3264]" = x_60.view(size_123);  x_60 = size_123 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:370 in forward, code: query, key, value = self.c_attn(hidden_states).split(self.split_size, dim=2)
+        split_6 = x_61.split(1088, dim = 2);  x_61 = None
+        query_12: "f32[1, s70, 1088]" = split_6[0]
+        key_12: "f32[1, s70, 1088]" = split_6[1]
+        value_12: "f32[1, s70, 1088]" = split_6[2];  split_6 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_125 = torch.Size([1, s70, 17, 64])
+        tensor_25: "f32[1, s70, 17, 64]" = query_12.view(size_125);  query_12 = size_125 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        query_13: "f32[1, 17, s70, 64]" = tensor_25.permute(0, 2, 1, 3);  tensor_25 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_127 = torch.Size([1, s70, 17, 64])
+        tensor_26: "f32[1, s70, 17, 64]" = key_12.view(size_127);  key_12 = size_127 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        key_13: "f32[1, 17, s70, 64]" = tensor_26.permute(0, 2, 1, 3);  tensor_26 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_129 = torch.Size([1, s70, 17, 64])
+        tensor_27: "f32[1, s70, 17, 64]" = value_12.view(size_129);  value_12 = size_129 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        value_13: "f32[1, 17, s70, 64]" = tensor_27.permute(0, 2, 1, 3);  tensor_27 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:236 in _attn, code: attn_weights = torch.matmul(query, key.transpose(-1, -2))
+        transpose_6: "f32[1, 17, 64, s70]" = key_13.transpose(-1, -2);  key_13 = None
+        attn_weights_36: "f32[1, 17, s70, s70]" = torch.matmul(query_13, transpose_6);  query_13 = transpose_6 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
+        full_12: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        attn_weights_37: "f32[1, 17, s70, s70]" = attn_weights_36 / full_12;  attn_weights_36 = full_12 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
+        sub_6: "Sym(0)" = s70 - s70
+        causal_mask_6: "b8[1, 1, s70, s70]" = l_self_modules_h_modules_6_modules_attn_buffers_bias_[(slice(None, None, None), slice(None, None, None), slice(sub_6, s70, None), slice(None, s70, None))];  l_self_modules_h_modules_6_modules_attn_buffers_bias_ = sub_6 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
+        full_13: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
+        mask_value_6: "f32[]" = full_13.to(device(type='cpu'));  full_13 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
+        to_13: "f32[1, 17, s70, s70]" = attn_weights_37.to(torch.float32);  attn_weights_37 = None
+        attn_weights_38: "f32[1, 17, s70, s70]" = torch.where(causal_mask_6, to_13, mask_value_6);  causal_mask_6 = to_13 = mask_value_6 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:263 in _attn, code: attn_weights = nn.functional.softmax(attn_weights, dim=-1)
+        attn_weights_39: "f32[1, 17, s70, s70]" = torch.nn.functional.softmax(attn_weights_38, dim = -1);  attn_weights_38 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:266 in _attn, code: attn_weights = attn_weights.type(value.dtype)
+        attn_weights_40: "f32[1, 17, s70, s70]" = attn_weights_39.type(torch.float32);  attn_weights_39 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:267 in _attn, code: attn_weights = self.attn_dropout(attn_weights)
+        attn_weights_41: "f32[1, 17, s70, s70]" = torch.nn.functional.dropout(attn_weights_40, 0.0, False, False);  attn_weights_40 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:273 in _attn, code: attn_output = torch.matmul(attn_weights, value)
+        attn_output_18: "f32[1, 17, s70, 64]" = torch.matmul(attn_weights_41, value_13);  attn_weights_41 = value_13 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:343 in _merge_heads, code: tensor = tensor.permute(0, 2, 1, 3).contiguous()
+        permute_27: "f32[1, s70, 17, 64]" = attn_output_18.permute(0, 2, 1, 3);  attn_output_18 = None
+        tensor_28: "f32[1, s70, 17, 64]" = permute_27.contiguous();  permute_27 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:345 in _merge_heads, code: return tensor.view(new_shape)
+        size_133 = torch.Size([1, s70, 1088])
+        attn_output_19: "f32[1, s70, 1088]" = tensor_28.view(size_133);  tensor_28 = size_133 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_92: "f32[s70, 1088]" = attn_output_19.view(-1, 1088);  attn_output_19 = None
+        x_62: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_6_modules_attn_modules_c_proj_parameters_bias_, view_92, l_self_modules_h_modules_6_modules_attn_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_6_modules_attn_modules_c_proj_parameters_bias_ = view_92 = l_self_modules_h_modules_6_modules_attn_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_135 = torch.Size([1, s70, 1088])
+        x_63: "f32[1, s70, 1088]" = x_62.view(size_135);  x_62 = size_135 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:395 in forward, code: attn_output = self.resid_dropout(attn_output)
+        attn_output_20: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_63, 0.0, False, False);  x_63 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:467 in forward, code: hidden_states = attn_output + residual
+        hidden_states_40: "f32[1, s70, 1088]" = attn_output_20 + hidden_states_38;  attn_output_20 = hidden_states_38 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:493 in forward, code: hidden_states = self.ln_2(hidden_states)
+        hidden_states_41: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_40, (1088,), l_self_modules_h_modules_6_modules_ln_2_parameters_weight_, l_self_modules_h_modules_6_modules_ln_2_parameters_bias_, 1e-05);  l_self_modules_h_modules_6_modules_ln_2_parameters_weight_ = l_self_modules_h_modules_6_modules_ln_2_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_94: "f32[s70, 1088]" = hidden_states_41.view(-1, 1088)
+        x_64: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_6_modules_mlp_modules_c_fc2_parameters_bias_, view_94, l_self_modules_h_modules_6_modules_mlp_modules_c_fc2_parameters_weight_);  l_self_modules_h_modules_6_modules_mlp_modules_c_fc2_parameters_bias_ = view_94 = l_self_modules_h_modules_6_modules_mlp_modules_c_fc2_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_137 = torch.Size([1, s70, 2912])
+        x_65: "f32[1, s70, 2912]" = x_64.view(size_137);  x_64 = size_137 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_96: "f32[s70, 1088]" = hidden_states_41.view(-1, 1088);  hidden_states_41 = None
+        x_66: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_6_modules_mlp_modules_c_fc_parameters_bias_, view_96, l_self_modules_h_modules_6_modules_mlp_modules_c_fc_parameters_weight_);  l_self_modules_h_modules_6_modules_mlp_modules_c_fc_parameters_bias_ = view_96 = l_self_modules_h_modules_6_modules_mlp_modules_c_fc_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_139 = torch.Size([1, s70, 2912])
+        x_67: "f32[1, s70, 2912]" = x_66.view(size_139);  x_66 = size_139 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:57 in forward, code: return x1 * nn.functional.silu(x2)
+        silu_6: "f32[1, s70, 2912]" = torch.nn.functional.silu(x_65);  x_65 = None
+        hidden_states_42: "f32[1, s70, 2912]" = x_67 * silu_6;  x_67 = silu_6 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_98: "f32[s70, 2912]" = hidden_states_42.view(-1, 2912);  hidden_states_42 = None
+        x_68: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_6_modules_mlp_modules_c_proj_parameters_bias_, view_98, l_self_modules_h_modules_6_modules_mlp_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_6_modules_mlp_modules_c_proj_parameters_bias_ = view_98 = l_self_modules_h_modules_6_modules_mlp_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_141 = torch.Size([1, s70, 1088])
+        x_69: "f32[1, s70, 1088]" = x_68.view(size_141);  x_68 = size_141 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:421 in forward, code: hidden_states = self.dropout(hidden_states)
+        hidden_states_43: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_69, 0.0, False, False);  x_69 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:496 in forward, code: hidden_states = residual + feed_forward_hidden_states
+        hidden_states_44: "f32[1, s70, 1088]" = hidden_states_40 + hidden_states_43;  hidden_states_40 = hidden_states_43 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:454 in forward, code: hidden_states = self.ln_1(hidden_states)
+        hidden_states_45: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_44, (1088,), l_self_modules_h_modules_7_modules_ln_1_parameters_weight_, l_self_modules_h_modules_7_modules_ln_1_parameters_bias_, 1e-05);  l_self_modules_h_modules_7_modules_ln_1_parameters_weight_ = l_self_modules_h_modules_7_modules_ln_1_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_100: "f32[s70, 1088]" = hidden_states_45.view(-1, 1088);  hidden_states_45 = None
+        x_70: "f32[s70, 3264]" = torch.addmm(l_self_modules_h_modules_7_modules_attn_modules_c_attn_parameters_bias_, view_100, l_self_modules_h_modules_7_modules_attn_modules_c_attn_parameters_weight_);  l_self_modules_h_modules_7_modules_attn_modules_c_attn_parameters_bias_ = view_100 = l_self_modules_h_modules_7_modules_attn_modules_c_attn_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_143 = torch.Size([1, s70, 3264])
+        x_71: "f32[1, s70, 3264]" = x_70.view(size_143);  x_70 = size_143 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:370 in forward, code: query, key, value = self.c_attn(hidden_states).split(self.split_size, dim=2)
+        split_7 = x_71.split(1088, dim = 2);  x_71 = None
+        query_14: "f32[1, s70, 1088]" = split_7[0]
+        key_14: "f32[1, s70, 1088]" = split_7[1]
+        value_14: "f32[1, s70, 1088]" = split_7[2];  split_7 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_145 = torch.Size([1, s70, 17, 64])
+        tensor_29: "f32[1, s70, 17, 64]" = query_14.view(size_145);  query_14 = size_145 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        query_15: "f32[1, 17, s70, 64]" = tensor_29.permute(0, 2, 1, 3);  tensor_29 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_147 = torch.Size([1, s70, 17, 64])
+        tensor_30: "f32[1, s70, 17, 64]" = key_14.view(size_147);  key_14 = size_147 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        key_15: "f32[1, 17, s70, 64]" = tensor_30.permute(0, 2, 1, 3);  tensor_30 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_149 = torch.Size([1, s70, 17, 64])
+        tensor_31: "f32[1, s70, 17, 64]" = value_14.view(size_149);  value_14 = size_149 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        value_15: "f32[1, 17, s70, 64]" = tensor_31.permute(0, 2, 1, 3);  tensor_31 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:236 in _attn, code: attn_weights = torch.matmul(query, key.transpose(-1, -2))
+        transpose_7: "f32[1, 17, 64, s70]" = key_15.transpose(-1, -2);  key_15 = None
+        attn_weights_42: "f32[1, 17, s70, s70]" = torch.matmul(query_15, transpose_7);  query_15 = transpose_7 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
+        full_14: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        attn_weights_43: "f32[1, 17, s70, s70]" = attn_weights_42 / full_14;  attn_weights_42 = full_14 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
+        sub_7: "Sym(0)" = s70 - s70
+        causal_mask_7: "b8[1, 1, s70, s70]" = l_self_modules_h_modules_7_modules_attn_buffers_bias_[(slice(None, None, None), slice(None, None, None), slice(sub_7, s70, None), slice(None, s70, None))];  l_self_modules_h_modules_7_modules_attn_buffers_bias_ = sub_7 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
+        full_15: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
+        mask_value_7: "f32[]" = full_15.to(device(type='cpu'));  full_15 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
+        to_15: "f32[1, 17, s70, s70]" = attn_weights_43.to(torch.float32);  attn_weights_43 = None
+        attn_weights_44: "f32[1, 17, s70, s70]" = torch.where(causal_mask_7, to_15, mask_value_7);  causal_mask_7 = to_15 = mask_value_7 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:263 in _attn, code: attn_weights = nn.functional.softmax(attn_weights, dim=-1)
+        attn_weights_45: "f32[1, 17, s70, s70]" = torch.nn.functional.softmax(attn_weights_44, dim = -1);  attn_weights_44 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:266 in _attn, code: attn_weights = attn_weights.type(value.dtype)
+        attn_weights_46: "f32[1, 17, s70, s70]" = attn_weights_45.type(torch.float32);  attn_weights_45 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:267 in _attn, code: attn_weights = self.attn_dropout(attn_weights)
+        attn_weights_47: "f32[1, 17, s70, s70]" = torch.nn.functional.dropout(attn_weights_46, 0.0, False, False);  attn_weights_46 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:273 in _attn, code: attn_output = torch.matmul(attn_weights, value)
+        attn_output_21: "f32[1, 17, s70, 64]" = torch.matmul(attn_weights_47, value_15);  attn_weights_47 = value_15 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:343 in _merge_heads, code: tensor = tensor.permute(0, 2, 1, 3).contiguous()
+        permute_31: "f32[1, s70, 17, 64]" = attn_output_21.permute(0, 2, 1, 3);  attn_output_21 = None
+        tensor_32: "f32[1, s70, 17, 64]" = permute_31.contiguous();  permute_31 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:345 in _merge_heads, code: return tensor.view(new_shape)
+        size_153 = torch.Size([1, s70, 1088])
+        attn_output_22: "f32[1, s70, 1088]" = tensor_32.view(size_153);  tensor_32 = size_153 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_106: "f32[s70, 1088]" = attn_output_22.view(-1, 1088);  attn_output_22 = None
+        x_72: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_7_modules_attn_modules_c_proj_parameters_bias_, view_106, l_self_modules_h_modules_7_modules_attn_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_7_modules_attn_modules_c_proj_parameters_bias_ = view_106 = l_self_modules_h_modules_7_modules_attn_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_155 = torch.Size([1, s70, 1088])
+        x_73: "f32[1, s70, 1088]" = x_72.view(size_155);  x_72 = size_155 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:395 in forward, code: attn_output = self.resid_dropout(attn_output)
+        attn_output_23: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_73, 0.0, False, False);  x_73 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:467 in forward, code: hidden_states = attn_output + residual
+        hidden_states_46: "f32[1, s70, 1088]" = attn_output_23 + hidden_states_44;  attn_output_23 = hidden_states_44 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:493 in forward, code: hidden_states = self.ln_2(hidden_states)
+        hidden_states_47: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_46, (1088,), l_self_modules_h_modules_7_modules_ln_2_parameters_weight_, l_self_modules_h_modules_7_modules_ln_2_parameters_bias_, 1e-05);  l_self_modules_h_modules_7_modules_ln_2_parameters_weight_ = l_self_modules_h_modules_7_modules_ln_2_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_108: "f32[s70, 1088]" = hidden_states_47.view(-1, 1088)
+        x_74: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_7_modules_mlp_modules_c_fc2_parameters_bias_, view_108, l_self_modules_h_modules_7_modules_mlp_modules_c_fc2_parameters_weight_);  l_self_modules_h_modules_7_modules_mlp_modules_c_fc2_parameters_bias_ = view_108 = l_self_modules_h_modules_7_modules_mlp_modules_c_fc2_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_157 = torch.Size([1, s70, 2912])
+        x_75: "f32[1, s70, 2912]" = x_74.view(size_157);  x_74 = size_157 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_110: "f32[s70, 1088]" = hidden_states_47.view(-1, 1088);  hidden_states_47 = None
+        x_76: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_7_modules_mlp_modules_c_fc_parameters_bias_, view_110, l_self_modules_h_modules_7_modules_mlp_modules_c_fc_parameters_weight_);  l_self_modules_h_modules_7_modules_mlp_modules_c_fc_parameters_bias_ = view_110 = l_self_modules_h_modules_7_modules_mlp_modules_c_fc_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_159 = torch.Size([1, s70, 2912])
+        x_77: "f32[1, s70, 2912]" = x_76.view(size_159);  x_76 = size_159 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:57 in forward, code: return x1 * nn.functional.silu(x2)
+        silu_7: "f32[1, s70, 2912]" = torch.nn.functional.silu(x_75);  x_75 = None
+        hidden_states_48: "f32[1, s70, 2912]" = x_77 * silu_7;  x_77 = silu_7 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_112: "f32[s70, 2912]" = hidden_states_48.view(-1, 2912);  hidden_states_48 = None
+        x_78: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_7_modules_mlp_modules_c_proj_parameters_bias_, view_112, l_self_modules_h_modules_7_modules_mlp_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_7_modules_mlp_modules_c_proj_parameters_bias_ = view_112 = l_self_modules_h_modules_7_modules_mlp_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_161 = torch.Size([1, s70, 1088])
+        x_79: "f32[1, s70, 1088]" = x_78.view(size_161);  x_78 = size_161 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:421 in forward, code: hidden_states = self.dropout(hidden_states)
+        hidden_states_49: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_79, 0.0, False, False);  x_79 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:496 in forward, code: hidden_states = residual + feed_forward_hidden_states
+        hidden_states_50: "f32[1, s70, 1088]" = hidden_states_46 + hidden_states_49;  hidden_states_46 = hidden_states_49 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:454 in forward, code: hidden_states = self.ln_1(hidden_states)
+        hidden_states_51: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_50, (1088,), l_self_modules_h_modules_8_modules_ln_1_parameters_weight_, l_self_modules_h_modules_8_modules_ln_1_parameters_bias_, 1e-05);  l_self_modules_h_modules_8_modules_ln_1_parameters_weight_ = l_self_modules_h_modules_8_modules_ln_1_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_114: "f32[s70, 1088]" = hidden_states_51.view(-1, 1088);  hidden_states_51 = None
+        x_80: "f32[s70, 3264]" = torch.addmm(l_self_modules_h_modules_8_modules_attn_modules_c_attn_parameters_bias_, view_114, l_self_modules_h_modules_8_modules_attn_modules_c_attn_parameters_weight_);  l_self_modules_h_modules_8_modules_attn_modules_c_attn_parameters_bias_ = view_114 = l_self_modules_h_modules_8_modules_attn_modules_c_attn_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_163 = torch.Size([1, s70, 3264])
+        x_81: "f32[1, s70, 3264]" = x_80.view(size_163);  x_80 = size_163 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:370 in forward, code: query, key, value = self.c_attn(hidden_states).split(self.split_size, dim=2)
+        split_8 = x_81.split(1088, dim = 2);  x_81 = None
+        query_16: "f32[1, s70, 1088]" = split_8[0]
+        key_16: "f32[1, s70, 1088]" = split_8[1]
+        value_16: "f32[1, s70, 1088]" = split_8[2];  split_8 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_165 = torch.Size([1, s70, 17, 64])
+        tensor_33: "f32[1, s70, 17, 64]" = query_16.view(size_165);  query_16 = size_165 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        query_17: "f32[1, 17, s70, 64]" = tensor_33.permute(0, 2, 1, 3);  tensor_33 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_167 = torch.Size([1, s70, 17, 64])
+        tensor_34: "f32[1, s70, 17, 64]" = key_16.view(size_167);  key_16 = size_167 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        key_17: "f32[1, 17, s70, 64]" = tensor_34.permute(0, 2, 1, 3);  tensor_34 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_169 = torch.Size([1, s70, 17, 64])
+        tensor_35: "f32[1, s70, 17, 64]" = value_16.view(size_169);  value_16 = size_169 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        value_17: "f32[1, 17, s70, 64]" = tensor_35.permute(0, 2, 1, 3);  tensor_35 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:236 in _attn, code: attn_weights = torch.matmul(query, key.transpose(-1, -2))
+        transpose_8: "f32[1, 17, 64, s70]" = key_17.transpose(-1, -2);  key_17 = None
+        attn_weights_48: "f32[1, 17, s70, s70]" = torch.matmul(query_17, transpose_8);  query_17 = transpose_8 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
+        full_16: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        attn_weights_49: "f32[1, 17, s70, s70]" = attn_weights_48 / full_16;  attn_weights_48 = full_16 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
+        sub_8: "Sym(0)" = s70 - s70
+        causal_mask_8: "b8[1, 1, s70, s70]" = l_self_modules_h_modules_8_modules_attn_buffers_bias_[(slice(None, None, None), slice(None, None, None), slice(sub_8, s70, None), slice(None, s70, None))];  l_self_modules_h_modules_8_modules_attn_buffers_bias_ = sub_8 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
+        full_17: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
+        mask_value_8: "f32[]" = full_17.to(device(type='cpu'));  full_17 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
+        to_17: "f32[1, 17, s70, s70]" = attn_weights_49.to(torch.float32);  attn_weights_49 = None
+        attn_weights_50: "f32[1, 17, s70, s70]" = torch.where(causal_mask_8, to_17, mask_value_8);  causal_mask_8 = to_17 = mask_value_8 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:263 in _attn, code: attn_weights = nn.functional.softmax(attn_weights, dim=-1)
+        attn_weights_51: "f32[1, 17, s70, s70]" = torch.nn.functional.softmax(attn_weights_50, dim = -1);  attn_weights_50 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:266 in _attn, code: attn_weights = attn_weights.type(value.dtype)
+        attn_weights_52: "f32[1, 17, s70, s70]" = attn_weights_51.type(torch.float32);  attn_weights_51 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:267 in _attn, code: attn_weights = self.attn_dropout(attn_weights)
+        attn_weights_53: "f32[1, 17, s70, s70]" = torch.nn.functional.dropout(attn_weights_52, 0.0, False, False);  attn_weights_52 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:273 in _attn, code: attn_output = torch.matmul(attn_weights, value)
+        attn_output_24: "f32[1, 17, s70, 64]" = torch.matmul(attn_weights_53, value_17);  attn_weights_53 = value_17 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:343 in _merge_heads, code: tensor = tensor.permute(0, 2, 1, 3).contiguous()
+        permute_35: "f32[1, s70, 17, 64]" = attn_output_24.permute(0, 2, 1, 3);  attn_output_24 = None
+        tensor_36: "f32[1, s70, 17, 64]" = permute_35.contiguous();  permute_35 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:345 in _merge_heads, code: return tensor.view(new_shape)
+        size_173 = torch.Size([1, s70, 1088])
+        attn_output_25: "f32[1, s70, 1088]" = tensor_36.view(size_173);  tensor_36 = size_173 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_120: "f32[s70, 1088]" = attn_output_25.view(-1, 1088);  attn_output_25 = None
+        x_82: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_8_modules_attn_modules_c_proj_parameters_bias_, view_120, l_self_modules_h_modules_8_modules_attn_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_8_modules_attn_modules_c_proj_parameters_bias_ = view_120 = l_self_modules_h_modules_8_modules_attn_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_175 = torch.Size([1, s70, 1088])
+        x_83: "f32[1, s70, 1088]" = x_82.view(size_175);  x_82 = size_175 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:395 in forward, code: attn_output = self.resid_dropout(attn_output)
+        attn_output_26: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_83, 0.0, False, False);  x_83 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:467 in forward, code: hidden_states = attn_output + residual
+        hidden_states_52: "f32[1, s70, 1088]" = attn_output_26 + hidden_states_50;  attn_output_26 = hidden_states_50 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:493 in forward, code: hidden_states = self.ln_2(hidden_states)
+        hidden_states_53: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_52, (1088,), l_self_modules_h_modules_8_modules_ln_2_parameters_weight_, l_self_modules_h_modules_8_modules_ln_2_parameters_bias_, 1e-05);  l_self_modules_h_modules_8_modules_ln_2_parameters_weight_ = l_self_modules_h_modules_8_modules_ln_2_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_122: "f32[s70, 1088]" = hidden_states_53.view(-1, 1088)
+        x_84: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_8_modules_mlp_modules_c_fc2_parameters_bias_, view_122, l_self_modules_h_modules_8_modules_mlp_modules_c_fc2_parameters_weight_);  l_self_modules_h_modules_8_modules_mlp_modules_c_fc2_parameters_bias_ = view_122 = l_self_modules_h_modules_8_modules_mlp_modules_c_fc2_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_177 = torch.Size([1, s70, 2912])
+        x_85: "f32[1, s70, 2912]" = x_84.view(size_177);  x_84 = size_177 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_124: "f32[s70, 1088]" = hidden_states_53.view(-1, 1088);  hidden_states_53 = None
+        x_86: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_8_modules_mlp_modules_c_fc_parameters_bias_, view_124, l_self_modules_h_modules_8_modules_mlp_modules_c_fc_parameters_weight_);  l_self_modules_h_modules_8_modules_mlp_modules_c_fc_parameters_bias_ = view_124 = l_self_modules_h_modules_8_modules_mlp_modules_c_fc_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_179 = torch.Size([1, s70, 2912])
+        x_87: "f32[1, s70, 2912]" = x_86.view(size_179);  x_86 = size_179 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:57 in forward, code: return x1 * nn.functional.silu(x2)
+        silu_8: "f32[1, s70, 2912]" = torch.nn.functional.silu(x_85);  x_85 = None
+        hidden_states_54: "f32[1, s70, 2912]" = x_87 * silu_8;  x_87 = silu_8 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_126: "f32[s70, 2912]" = hidden_states_54.view(-1, 2912);  hidden_states_54 = None
+        x_88: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_8_modules_mlp_modules_c_proj_parameters_bias_, view_126, l_self_modules_h_modules_8_modules_mlp_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_8_modules_mlp_modules_c_proj_parameters_bias_ = view_126 = l_self_modules_h_modules_8_modules_mlp_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_181 = torch.Size([1, s70, 1088])
+        x_89: "f32[1, s70, 1088]" = x_88.view(size_181);  x_88 = size_181 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:421 in forward, code: hidden_states = self.dropout(hidden_states)
+        hidden_states_55: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_89, 0.0, False, False);  x_89 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:496 in forward, code: hidden_states = residual + feed_forward_hidden_states
+        hidden_states_56: "f32[1, s70, 1088]" = hidden_states_52 + hidden_states_55;  hidden_states_52 = hidden_states_55 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:454 in forward, code: hidden_states = self.ln_1(hidden_states)
+        hidden_states_57: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_56, (1088,), l_self_modules_h_modules_9_modules_ln_1_parameters_weight_, l_self_modules_h_modules_9_modules_ln_1_parameters_bias_, 1e-05);  l_self_modules_h_modules_9_modules_ln_1_parameters_weight_ = l_self_modules_h_modules_9_modules_ln_1_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_128: "f32[s70, 1088]" = hidden_states_57.view(-1, 1088);  hidden_states_57 = None
+        x_90: "f32[s70, 3264]" = torch.addmm(l_self_modules_h_modules_9_modules_attn_modules_c_attn_parameters_bias_, view_128, l_self_modules_h_modules_9_modules_attn_modules_c_attn_parameters_weight_);  l_self_modules_h_modules_9_modules_attn_modules_c_attn_parameters_bias_ = view_128 = l_self_modules_h_modules_9_modules_attn_modules_c_attn_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_183 = torch.Size([1, s70, 3264])
+        x_91: "f32[1, s70, 3264]" = x_90.view(size_183);  x_90 = size_183 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:370 in forward, code: query, key, value = self.c_attn(hidden_states).split(self.split_size, dim=2)
+        split_9 = x_91.split(1088, dim = 2);  x_91 = None
+        query_18: "f32[1, s70, 1088]" = split_9[0]
+        key_18: "f32[1, s70, 1088]" = split_9[1]
+        value_18: "f32[1, s70, 1088]" = split_9[2];  split_9 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_185 = torch.Size([1, s70, 17, 64])
+        tensor_37: "f32[1, s70, 17, 64]" = query_18.view(size_185);  query_18 = size_185 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        query_19: "f32[1, 17, s70, 64]" = tensor_37.permute(0, 2, 1, 3);  tensor_37 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_187 = torch.Size([1, s70, 17, 64])
+        tensor_38: "f32[1, s70, 17, 64]" = key_18.view(size_187);  key_18 = size_187 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        key_19: "f32[1, 17, s70, 64]" = tensor_38.permute(0, 2, 1, 3);  tensor_38 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_189 = torch.Size([1, s70, 17, 64])
+        tensor_39: "f32[1, s70, 17, 64]" = value_18.view(size_189);  value_18 = size_189 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        value_19: "f32[1, 17, s70, 64]" = tensor_39.permute(0, 2, 1, 3);  tensor_39 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:236 in _attn, code: attn_weights = torch.matmul(query, key.transpose(-1, -2))
+        transpose_9: "f32[1, 17, 64, s70]" = key_19.transpose(-1, -2);  key_19 = None
+        attn_weights_54: "f32[1, 17, s70, s70]" = torch.matmul(query_19, transpose_9);  query_19 = transpose_9 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
+        full_18: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        attn_weights_55: "f32[1, 17, s70, s70]" = attn_weights_54 / full_18;  attn_weights_54 = full_18 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
+        sub_9: "Sym(0)" = s70 - s70
+        causal_mask_9: "b8[1, 1, s70, s70]" = l_self_modules_h_modules_9_modules_attn_buffers_bias_[(slice(None, None, None), slice(None, None, None), slice(sub_9, s70, None), slice(None, s70, None))];  l_self_modules_h_modules_9_modules_attn_buffers_bias_ = sub_9 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
+        full_19: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
+        mask_value_9: "f32[]" = full_19.to(device(type='cpu'));  full_19 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
+        to_19: "f32[1, 17, s70, s70]" = attn_weights_55.to(torch.float32);  attn_weights_55 = None
+        attn_weights_56: "f32[1, 17, s70, s70]" = torch.where(causal_mask_9, to_19, mask_value_9);  causal_mask_9 = to_19 = mask_value_9 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:263 in _attn, code: attn_weights = nn.functional.softmax(attn_weights, dim=-1)
+        attn_weights_57: "f32[1, 17, s70, s70]" = torch.nn.functional.softmax(attn_weights_56, dim = -1);  attn_weights_56 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:266 in _attn, code: attn_weights = attn_weights.type(value.dtype)
+        attn_weights_58: "f32[1, 17, s70, s70]" = attn_weights_57.type(torch.float32);  attn_weights_57 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:267 in _attn, code: attn_weights = self.attn_dropout(attn_weights)
+        attn_weights_59: "f32[1, 17, s70, s70]" = torch.nn.functional.dropout(attn_weights_58, 0.0, False, False);  attn_weights_58 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:273 in _attn, code: attn_output = torch.matmul(attn_weights, value)
+        attn_output_27: "f32[1, 17, s70, 64]" = torch.matmul(attn_weights_59, value_19);  attn_weights_59 = value_19 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:343 in _merge_heads, code: tensor = tensor.permute(0, 2, 1, 3).contiguous()
+        permute_39: "f32[1, s70, 17, 64]" = attn_output_27.permute(0, 2, 1, 3);  attn_output_27 = None
+        tensor_40: "f32[1, s70, 17, 64]" = permute_39.contiguous();  permute_39 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:345 in _merge_heads, code: return tensor.view(new_shape)
+        size_193 = torch.Size([1, s70, 1088])
+        attn_output_28: "f32[1, s70, 1088]" = tensor_40.view(size_193);  tensor_40 = size_193 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_134: "f32[s70, 1088]" = attn_output_28.view(-1, 1088);  attn_output_28 = None
+        x_92: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_9_modules_attn_modules_c_proj_parameters_bias_, view_134, l_self_modules_h_modules_9_modules_attn_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_9_modules_attn_modules_c_proj_parameters_bias_ = view_134 = l_self_modules_h_modules_9_modules_attn_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_195 = torch.Size([1, s70, 1088])
+        x_93: "f32[1, s70, 1088]" = x_92.view(size_195);  x_92 = size_195 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:395 in forward, code: attn_output = self.resid_dropout(attn_output)
+        attn_output_29: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_93, 0.0, False, False);  x_93 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:467 in forward, code: hidden_states = attn_output + residual
+        hidden_states_58: "f32[1, s70, 1088]" = attn_output_29 + hidden_states_56;  attn_output_29 = hidden_states_56 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:493 in forward, code: hidden_states = self.ln_2(hidden_states)
+        hidden_states_59: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_58, (1088,), l_self_modules_h_modules_9_modules_ln_2_parameters_weight_, l_self_modules_h_modules_9_modules_ln_2_parameters_bias_, 1e-05);  l_self_modules_h_modules_9_modules_ln_2_parameters_weight_ = l_self_modules_h_modules_9_modules_ln_2_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_136: "f32[s70, 1088]" = hidden_states_59.view(-1, 1088)
+        x_94: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_9_modules_mlp_modules_c_fc2_parameters_bias_, view_136, l_self_modules_h_modules_9_modules_mlp_modules_c_fc2_parameters_weight_);  l_self_modules_h_modules_9_modules_mlp_modules_c_fc2_parameters_bias_ = view_136 = l_self_modules_h_modules_9_modules_mlp_modules_c_fc2_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_197 = torch.Size([1, s70, 2912])
+        x_95: "f32[1, s70, 2912]" = x_94.view(size_197);  x_94 = size_197 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_138: "f32[s70, 1088]" = hidden_states_59.view(-1, 1088);  hidden_states_59 = None
+        x_96: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_9_modules_mlp_modules_c_fc_parameters_bias_, view_138, l_self_modules_h_modules_9_modules_mlp_modules_c_fc_parameters_weight_);  l_self_modules_h_modules_9_modules_mlp_modules_c_fc_parameters_bias_ = view_138 = l_self_modules_h_modules_9_modules_mlp_modules_c_fc_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_199 = torch.Size([1, s70, 2912])
+        x_97: "f32[1, s70, 2912]" = x_96.view(size_199);  x_96 = size_199 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:57 in forward, code: return x1 * nn.functional.silu(x2)
+        silu_9: "f32[1, s70, 2912]" = torch.nn.functional.silu(x_95);  x_95 = None
+        hidden_states_60: "f32[1, s70, 2912]" = x_97 * silu_9;  x_97 = silu_9 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_140: "f32[s70, 2912]" = hidden_states_60.view(-1, 2912);  hidden_states_60 = None
+        x_98: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_9_modules_mlp_modules_c_proj_parameters_bias_, view_140, l_self_modules_h_modules_9_modules_mlp_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_9_modules_mlp_modules_c_proj_parameters_bias_ = view_140 = l_self_modules_h_modules_9_modules_mlp_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_201 = torch.Size([1, s70, 1088])
+        x_99: "f32[1, s70, 1088]" = x_98.view(size_201);  x_98 = size_201 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:421 in forward, code: hidden_states = self.dropout(hidden_states)
+        hidden_states_61: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_99, 0.0, False, False);  x_99 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:496 in forward, code: hidden_states = residual + feed_forward_hidden_states
+        hidden_states_62: "f32[1, s70, 1088]" = hidden_states_58 + hidden_states_61;  hidden_states_58 = hidden_states_61 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:454 in forward, code: hidden_states = self.ln_1(hidden_states)
+        hidden_states_63: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_62, (1088,), l_self_modules_h_modules_10_modules_ln_1_parameters_weight_, l_self_modules_h_modules_10_modules_ln_1_parameters_bias_, 1e-05);  l_self_modules_h_modules_10_modules_ln_1_parameters_weight_ = l_self_modules_h_modules_10_modules_ln_1_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_142: "f32[s70, 1088]" = hidden_states_63.view(-1, 1088);  hidden_states_63 = None
+        x_100: "f32[s70, 3264]" = torch.addmm(l_self_modules_h_modules_10_modules_attn_modules_c_attn_parameters_bias_, view_142, l_self_modules_h_modules_10_modules_attn_modules_c_attn_parameters_weight_);  l_self_modules_h_modules_10_modules_attn_modules_c_attn_parameters_bias_ = view_142 = l_self_modules_h_modules_10_modules_attn_modules_c_attn_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_203 = torch.Size([1, s70, 3264])
+        x_101: "f32[1, s70, 3264]" = x_100.view(size_203);  x_100 = size_203 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:370 in forward, code: query, key, value = self.c_attn(hidden_states).split(self.split_size, dim=2)
+        split_10 = x_101.split(1088, dim = 2);  x_101 = None
+        query_20: "f32[1, s70, 1088]" = split_10[0]
+        key_20: "f32[1, s70, 1088]" = split_10[1]
+        value_20: "f32[1, s70, 1088]" = split_10[2];  split_10 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_205 = torch.Size([1, s70, 17, 64])
+        tensor_41: "f32[1, s70, 17, 64]" = query_20.view(size_205);  query_20 = size_205 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        query_21: "f32[1, 17, s70, 64]" = tensor_41.permute(0, 2, 1, 3);  tensor_41 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_207 = torch.Size([1, s70, 17, 64])
+        tensor_42: "f32[1, s70, 17, 64]" = key_20.view(size_207);  key_20 = size_207 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        key_21: "f32[1, 17, s70, 64]" = tensor_42.permute(0, 2, 1, 3);  tensor_42 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_209 = torch.Size([1, s70, 17, 64])
+        tensor_43: "f32[1, s70, 17, 64]" = value_20.view(size_209);  value_20 = size_209 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        value_21: "f32[1, 17, s70, 64]" = tensor_43.permute(0, 2, 1, 3);  tensor_43 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:236 in _attn, code: attn_weights = torch.matmul(query, key.transpose(-1, -2))
+        transpose_10: "f32[1, 17, 64, s70]" = key_21.transpose(-1, -2);  key_21 = None
+        attn_weights_60: "f32[1, 17, s70, s70]" = torch.matmul(query_21, transpose_10);  query_21 = transpose_10 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
+        full_20: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        attn_weights_61: "f32[1, 17, s70, s70]" = attn_weights_60 / full_20;  attn_weights_60 = full_20 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
+        sub_10: "Sym(0)" = s70 - s70
+        causal_mask_10: "b8[1, 1, s70, s70]" = l_self_modules_h_modules_10_modules_attn_buffers_bias_[(slice(None, None, None), slice(None, None, None), slice(sub_10, s70, None), slice(None, s70, None))];  l_self_modules_h_modules_10_modules_attn_buffers_bias_ = sub_10 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
+        full_21: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
+        mask_value_10: "f32[]" = full_21.to(device(type='cpu'));  full_21 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
+        to_21: "f32[1, 17, s70, s70]" = attn_weights_61.to(torch.float32);  attn_weights_61 = None
+        attn_weights_62: "f32[1, 17, s70, s70]" = torch.where(causal_mask_10, to_21, mask_value_10);  causal_mask_10 = to_21 = mask_value_10 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:263 in _attn, code: attn_weights = nn.functional.softmax(attn_weights, dim=-1)
+        attn_weights_63: "f32[1, 17, s70, s70]" = torch.nn.functional.softmax(attn_weights_62, dim = -1);  attn_weights_62 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:266 in _attn, code: attn_weights = attn_weights.type(value.dtype)
+        attn_weights_64: "f32[1, 17, s70, s70]" = attn_weights_63.type(torch.float32);  attn_weights_63 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:267 in _attn, code: attn_weights = self.attn_dropout(attn_weights)
+        attn_weights_65: "f32[1, 17, s70, s70]" = torch.nn.functional.dropout(attn_weights_64, 0.0, False, False);  attn_weights_64 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:273 in _attn, code: attn_output = torch.matmul(attn_weights, value)
+        attn_output_30: "f32[1, 17, s70, 64]" = torch.matmul(attn_weights_65, value_21);  attn_weights_65 = value_21 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:343 in _merge_heads, code: tensor = tensor.permute(0, 2, 1, 3).contiguous()
+        permute_43: "f32[1, s70, 17, 64]" = attn_output_30.permute(0, 2, 1, 3);  attn_output_30 = None
+        tensor_44: "f32[1, s70, 17, 64]" = permute_43.contiguous();  permute_43 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:345 in _merge_heads, code: return tensor.view(new_shape)
+        size_213 = torch.Size([1, s70, 1088])
+        attn_output_31: "f32[1, s70, 1088]" = tensor_44.view(size_213);  tensor_44 = size_213 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_148: "f32[s70, 1088]" = attn_output_31.view(-1, 1088);  attn_output_31 = None
+        x_102: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_10_modules_attn_modules_c_proj_parameters_bias_, view_148, l_self_modules_h_modules_10_modules_attn_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_10_modules_attn_modules_c_proj_parameters_bias_ = view_148 = l_self_modules_h_modules_10_modules_attn_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_215 = torch.Size([1, s70, 1088])
+        x_103: "f32[1, s70, 1088]" = x_102.view(size_215);  x_102 = size_215 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:395 in forward, code: attn_output = self.resid_dropout(attn_output)
+        attn_output_32: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_103, 0.0, False, False);  x_103 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:467 in forward, code: hidden_states = attn_output + residual
+        hidden_states_64: "f32[1, s70, 1088]" = attn_output_32 + hidden_states_62;  attn_output_32 = hidden_states_62 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:493 in forward, code: hidden_states = self.ln_2(hidden_states)
+        hidden_states_65: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_64, (1088,), l_self_modules_h_modules_10_modules_ln_2_parameters_weight_, l_self_modules_h_modules_10_modules_ln_2_parameters_bias_, 1e-05);  l_self_modules_h_modules_10_modules_ln_2_parameters_weight_ = l_self_modules_h_modules_10_modules_ln_2_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_150: "f32[s70, 1088]" = hidden_states_65.view(-1, 1088)
+        x_104: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_10_modules_mlp_modules_c_fc2_parameters_bias_, view_150, l_self_modules_h_modules_10_modules_mlp_modules_c_fc2_parameters_weight_);  l_self_modules_h_modules_10_modules_mlp_modules_c_fc2_parameters_bias_ = view_150 = l_self_modules_h_modules_10_modules_mlp_modules_c_fc2_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_217 = torch.Size([1, s70, 2912])
+        x_105: "f32[1, s70, 2912]" = x_104.view(size_217);  x_104 = size_217 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_152: "f32[s70, 1088]" = hidden_states_65.view(-1, 1088);  hidden_states_65 = None
+        x_106: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_10_modules_mlp_modules_c_fc_parameters_bias_, view_152, l_self_modules_h_modules_10_modules_mlp_modules_c_fc_parameters_weight_);  l_self_modules_h_modules_10_modules_mlp_modules_c_fc_parameters_bias_ = view_152 = l_self_modules_h_modules_10_modules_mlp_modules_c_fc_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_219 = torch.Size([1, s70, 2912])
+        x_107: "f32[1, s70, 2912]" = x_106.view(size_219);  x_106 = size_219 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:57 in forward, code: return x1 * nn.functional.silu(x2)
+        silu_10: "f32[1, s70, 2912]" = torch.nn.functional.silu(x_105);  x_105 = None
+        hidden_states_66: "f32[1, s70, 2912]" = x_107 * silu_10;  x_107 = silu_10 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_154: "f32[s70, 2912]" = hidden_states_66.view(-1, 2912);  hidden_states_66 = None
+        x_108: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_10_modules_mlp_modules_c_proj_parameters_bias_, view_154, l_self_modules_h_modules_10_modules_mlp_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_10_modules_mlp_modules_c_proj_parameters_bias_ = view_154 = l_self_modules_h_modules_10_modules_mlp_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_221 = torch.Size([1, s70, 1088])
+        x_109: "f32[1, s70, 1088]" = x_108.view(size_221);  x_108 = size_221 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:421 in forward, code: hidden_states = self.dropout(hidden_states)
+        hidden_states_67: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_109, 0.0, False, False);  x_109 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:496 in forward, code: hidden_states = residual + feed_forward_hidden_states
+        hidden_states_68: "f32[1, s70, 1088]" = hidden_states_64 + hidden_states_67;  hidden_states_64 = hidden_states_67 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:454 in forward, code: hidden_states = self.ln_1(hidden_states)
+        hidden_states_69: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_68, (1088,), l_self_modules_h_modules_11_modules_ln_1_parameters_weight_, l_self_modules_h_modules_11_modules_ln_1_parameters_bias_, 1e-05);  l_self_modules_h_modules_11_modules_ln_1_parameters_weight_ = l_self_modules_h_modules_11_modules_ln_1_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_156: "f32[s70, 1088]" = hidden_states_69.view(-1, 1088);  hidden_states_69 = None
+        x_110: "f32[s70, 3264]" = torch.addmm(l_self_modules_h_modules_11_modules_attn_modules_c_attn_parameters_bias_, view_156, l_self_modules_h_modules_11_modules_attn_modules_c_attn_parameters_weight_);  l_self_modules_h_modules_11_modules_attn_modules_c_attn_parameters_bias_ = view_156 = l_self_modules_h_modules_11_modules_attn_modules_c_attn_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_223 = torch.Size([1, s70, 3264])
+        x_111: "f32[1, s70, 3264]" = x_110.view(size_223);  x_110 = size_223 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:370 in forward, code: query, key, value = self.c_attn(hidden_states).split(self.split_size, dim=2)
+        split_11 = x_111.split(1088, dim = 2);  x_111 = None
+        query_22: "f32[1, s70, 1088]" = split_11[0]
+        key_22: "f32[1, s70, 1088]" = split_11[1]
+        value_22: "f32[1, s70, 1088]" = split_11[2];  split_11 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_225 = torch.Size([1, s70, 17, 64])
+        tensor_45: "f32[1, s70, 17, 64]" = query_22.view(size_225);  query_22 = size_225 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        query_23: "f32[1, 17, s70, 64]" = tensor_45.permute(0, 2, 1, 3);  tensor_45 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_227 = torch.Size([1, s70, 17, 64])
+        tensor_46: "f32[1, s70, 17, 64]" = key_22.view(size_227);  key_22 = size_227 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        key_23: "f32[1, 17, s70, 64]" = tensor_46.permute(0, 2, 1, 3);  tensor_46 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_229 = torch.Size([1, s70, 17, 64])
+        tensor_47: "f32[1, s70, 17, 64]" = value_22.view(size_229);  value_22 = size_229 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        value_23: "f32[1, 17, s70, 64]" = tensor_47.permute(0, 2, 1, 3);  tensor_47 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:236 in _attn, code: attn_weights = torch.matmul(query, key.transpose(-1, -2))
+        transpose_11: "f32[1, 17, 64, s70]" = key_23.transpose(-1, -2);  key_23 = None
+        attn_weights_66: "f32[1, 17, s70, s70]" = torch.matmul(query_23, transpose_11);  query_23 = transpose_11 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
+        full_22: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        attn_weights_67: "f32[1, 17, s70, s70]" = attn_weights_66 / full_22;  attn_weights_66 = full_22 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
+        sub_11: "Sym(0)" = s70 - s70
+        causal_mask_11: "b8[1, 1, s70, s70]" = l_self_modules_h_modules_11_modules_attn_buffers_bias_[(slice(None, None, None), slice(None, None, None), slice(sub_11, s70, None), slice(None, s70, None))];  l_self_modules_h_modules_11_modules_attn_buffers_bias_ = sub_11 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
+        full_23: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
+        mask_value_11: "f32[]" = full_23.to(device(type='cpu'));  full_23 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
+        to_23: "f32[1, 17, s70, s70]" = attn_weights_67.to(torch.float32);  attn_weights_67 = None
+        attn_weights_68: "f32[1, 17, s70, s70]" = torch.where(causal_mask_11, to_23, mask_value_11);  causal_mask_11 = to_23 = mask_value_11 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:263 in _attn, code: attn_weights = nn.functional.softmax(attn_weights, dim=-1)
+        attn_weights_69: "f32[1, 17, s70, s70]" = torch.nn.functional.softmax(attn_weights_68, dim = -1);  attn_weights_68 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:266 in _attn, code: attn_weights = attn_weights.type(value.dtype)
+        attn_weights_70: "f32[1, 17, s70, s70]" = attn_weights_69.type(torch.float32);  attn_weights_69 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:267 in _attn, code: attn_weights = self.attn_dropout(attn_weights)
+        attn_weights_71: "f32[1, 17, s70, s70]" = torch.nn.functional.dropout(attn_weights_70, 0.0, False, False);  attn_weights_70 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:273 in _attn, code: attn_output = torch.matmul(attn_weights, value)
+        attn_output_33: "f32[1, 17, s70, 64]" = torch.matmul(attn_weights_71, value_23);  attn_weights_71 = value_23 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:343 in _merge_heads, code: tensor = tensor.permute(0, 2, 1, 3).contiguous()
+        permute_47: "f32[1, s70, 17, 64]" = attn_output_33.permute(0, 2, 1, 3);  attn_output_33 = None
+        tensor_48: "f32[1, s70, 17, 64]" = permute_47.contiguous();  permute_47 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:345 in _merge_heads, code: return tensor.view(new_shape)
+        size_233 = torch.Size([1, s70, 1088])
+        attn_output_34: "f32[1, s70, 1088]" = tensor_48.view(size_233);  tensor_48 = size_233 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_162: "f32[s70, 1088]" = attn_output_34.view(-1, 1088);  attn_output_34 = None
+        x_112: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_11_modules_attn_modules_c_proj_parameters_bias_, view_162, l_self_modules_h_modules_11_modules_attn_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_11_modules_attn_modules_c_proj_parameters_bias_ = view_162 = l_self_modules_h_modules_11_modules_attn_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_235 = torch.Size([1, s70, 1088])
+        x_113: "f32[1, s70, 1088]" = x_112.view(size_235);  x_112 = size_235 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:395 in forward, code: attn_output = self.resid_dropout(attn_output)
+        attn_output_35: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_113, 0.0, False, False);  x_113 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:467 in forward, code: hidden_states = attn_output + residual
+        hidden_states_70: "f32[1, s70, 1088]" = attn_output_35 + hidden_states_68;  attn_output_35 = hidden_states_68 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:493 in forward, code: hidden_states = self.ln_2(hidden_states)
+        hidden_states_71: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_70, (1088,), l_self_modules_h_modules_11_modules_ln_2_parameters_weight_, l_self_modules_h_modules_11_modules_ln_2_parameters_bias_, 1e-05);  l_self_modules_h_modules_11_modules_ln_2_parameters_weight_ = l_self_modules_h_modules_11_modules_ln_2_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_164: "f32[s70, 1088]" = hidden_states_71.view(-1, 1088)
+        x_114: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_11_modules_mlp_modules_c_fc2_parameters_bias_, view_164, l_self_modules_h_modules_11_modules_mlp_modules_c_fc2_parameters_weight_);  l_self_modules_h_modules_11_modules_mlp_modules_c_fc2_parameters_bias_ = view_164 = l_self_modules_h_modules_11_modules_mlp_modules_c_fc2_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_237 = torch.Size([1, s70, 2912])
+        x_115: "f32[1, s70, 2912]" = x_114.view(size_237);  x_114 = size_237 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_166: "f32[s70, 1088]" = hidden_states_71.view(-1, 1088);  hidden_states_71 = None
+        x_116: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_11_modules_mlp_modules_c_fc_parameters_bias_, view_166, l_self_modules_h_modules_11_modules_mlp_modules_c_fc_parameters_weight_);  l_self_modules_h_modules_11_modules_mlp_modules_c_fc_parameters_bias_ = view_166 = l_self_modules_h_modules_11_modules_mlp_modules_c_fc_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_239 = torch.Size([1, s70, 2912])
+        x_117: "f32[1, s70, 2912]" = x_116.view(size_239);  x_116 = size_239 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:57 in forward, code: return x1 * nn.functional.silu(x2)
+        silu_11: "f32[1, s70, 2912]" = torch.nn.functional.silu(x_115);  x_115 = None
+        hidden_states_72: "f32[1, s70, 2912]" = x_117 * silu_11;  x_117 = silu_11 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_168: "f32[s70, 2912]" = hidden_states_72.view(-1, 2912);  hidden_states_72 = None
+        x_118: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_11_modules_mlp_modules_c_proj_parameters_bias_, view_168, l_self_modules_h_modules_11_modules_mlp_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_11_modules_mlp_modules_c_proj_parameters_bias_ = view_168 = l_self_modules_h_modules_11_modules_mlp_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_241 = torch.Size([1, s70, 1088])
+        x_119: "f32[1, s70, 1088]" = x_118.view(size_241);  x_118 = size_241 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:421 in forward, code: hidden_states = self.dropout(hidden_states)
+        hidden_states_73: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_119, 0.0, False, False);  x_119 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:496 in forward, code: hidden_states = residual + feed_forward_hidden_states
+        hidden_states_74: "f32[1, s70, 1088]" = hidden_states_70 + hidden_states_73;  hidden_states_70 = hidden_states_73 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:454 in forward, code: hidden_states = self.ln_1(hidden_states)
+        hidden_states_75: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_74, (1088,), l_self_modules_h_modules_12_modules_ln_1_parameters_weight_, l_self_modules_h_modules_12_modules_ln_1_parameters_bias_, 1e-05);  l_self_modules_h_modules_12_modules_ln_1_parameters_weight_ = l_self_modules_h_modules_12_modules_ln_1_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_170: "f32[s70, 1088]" = hidden_states_75.view(-1, 1088);  hidden_states_75 = None
+        x_120: "f32[s70, 3264]" = torch.addmm(l_self_modules_h_modules_12_modules_attn_modules_c_attn_parameters_bias_, view_170, l_self_modules_h_modules_12_modules_attn_modules_c_attn_parameters_weight_);  l_self_modules_h_modules_12_modules_attn_modules_c_attn_parameters_bias_ = view_170 = l_self_modules_h_modules_12_modules_attn_modules_c_attn_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_243 = torch.Size([1, s70, 3264])
+        x_121: "f32[1, s70, 3264]" = x_120.view(size_243);  x_120 = size_243 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:370 in forward, code: query, key, value = self.c_attn(hidden_states).split(self.split_size, dim=2)
+        split_12 = x_121.split(1088, dim = 2);  x_121 = None
+        query_24: "f32[1, s70, 1088]" = split_12[0]
+        key_24: "f32[1, s70, 1088]" = split_12[1]
+        value_24: "f32[1, s70, 1088]" = split_12[2];  split_12 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_245 = torch.Size([1, s70, 17, 64])
+        tensor_49: "f32[1, s70, 17, 64]" = query_24.view(size_245);  query_24 = size_245 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        query_25: "f32[1, 17, s70, 64]" = tensor_49.permute(0, 2, 1, 3);  tensor_49 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_247 = torch.Size([1, s70, 17, 64])
+        tensor_50: "f32[1, s70, 17, 64]" = key_24.view(size_247);  key_24 = size_247 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        key_25: "f32[1, 17, s70, 64]" = tensor_50.permute(0, 2, 1, 3);  tensor_50 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_249 = torch.Size([1, s70, 17, 64])
+        tensor_51: "f32[1, s70, 17, 64]" = value_24.view(size_249);  value_24 = size_249 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        value_25: "f32[1, 17, s70, 64]" = tensor_51.permute(0, 2, 1, 3);  tensor_51 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:236 in _attn, code: attn_weights = torch.matmul(query, key.transpose(-1, -2))
+        transpose_12: "f32[1, 17, 64, s70]" = key_25.transpose(-1, -2);  key_25 = None
+        attn_weights_72: "f32[1, 17, s70, s70]" = torch.matmul(query_25, transpose_12);  query_25 = transpose_12 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
+        full_24: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        attn_weights_73: "f32[1, 17, s70, s70]" = attn_weights_72 / full_24;  attn_weights_72 = full_24 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
+        sub_12: "Sym(0)" = s70 - s70
+        causal_mask_12: "b8[1, 1, s70, s70]" = l_self_modules_h_modules_12_modules_attn_buffers_bias_[(slice(None, None, None), slice(None, None, None), slice(sub_12, s70, None), slice(None, s70, None))];  l_self_modules_h_modules_12_modules_attn_buffers_bias_ = sub_12 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
+        full_25: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
+        mask_value_12: "f32[]" = full_25.to(device(type='cpu'));  full_25 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
+        to_25: "f32[1, 17, s70, s70]" = attn_weights_73.to(torch.float32);  attn_weights_73 = None
+        attn_weights_74: "f32[1, 17, s70, s70]" = torch.where(causal_mask_12, to_25, mask_value_12);  causal_mask_12 = to_25 = mask_value_12 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:263 in _attn, code: attn_weights = nn.functional.softmax(attn_weights, dim=-1)
+        attn_weights_75: "f32[1, 17, s70, s70]" = torch.nn.functional.softmax(attn_weights_74, dim = -1);  attn_weights_74 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:266 in _attn, code: attn_weights = attn_weights.type(value.dtype)
+        attn_weights_76: "f32[1, 17, s70, s70]" = attn_weights_75.type(torch.float32);  attn_weights_75 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:267 in _attn, code: attn_weights = self.attn_dropout(attn_weights)
+        attn_weights_77: "f32[1, 17, s70, s70]" = torch.nn.functional.dropout(attn_weights_76, 0.0, False, False);  attn_weights_76 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:273 in _attn, code: attn_output = torch.matmul(attn_weights, value)
+        attn_output_36: "f32[1, 17, s70, 64]" = torch.matmul(attn_weights_77, value_25);  attn_weights_77 = value_25 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:343 in _merge_heads, code: tensor = tensor.permute(0, 2, 1, 3).contiguous()
+        permute_51: "f32[1, s70, 17, 64]" = attn_output_36.permute(0, 2, 1, 3);  attn_output_36 = None
+        tensor_52: "f32[1, s70, 17, 64]" = permute_51.contiguous();  permute_51 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:345 in _merge_heads, code: return tensor.view(new_shape)
+        size_253 = torch.Size([1, s70, 1088])
+        attn_output_37: "f32[1, s70, 1088]" = tensor_52.view(size_253);  tensor_52 = size_253 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_176: "f32[s70, 1088]" = attn_output_37.view(-1, 1088);  attn_output_37 = None
+        x_122: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_12_modules_attn_modules_c_proj_parameters_bias_, view_176, l_self_modules_h_modules_12_modules_attn_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_12_modules_attn_modules_c_proj_parameters_bias_ = view_176 = l_self_modules_h_modules_12_modules_attn_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_255 = torch.Size([1, s70, 1088])
+        x_123: "f32[1, s70, 1088]" = x_122.view(size_255);  x_122 = size_255 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:395 in forward, code: attn_output = self.resid_dropout(attn_output)
+        attn_output_38: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_123, 0.0, False, False);  x_123 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:467 in forward, code: hidden_states = attn_output + residual
+        hidden_states_76: "f32[1, s70, 1088]" = attn_output_38 + hidden_states_74;  attn_output_38 = hidden_states_74 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:493 in forward, code: hidden_states = self.ln_2(hidden_states)
+        hidden_states_77: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_76, (1088,), l_self_modules_h_modules_12_modules_ln_2_parameters_weight_, l_self_modules_h_modules_12_modules_ln_2_parameters_bias_, 1e-05);  l_self_modules_h_modules_12_modules_ln_2_parameters_weight_ = l_self_modules_h_modules_12_modules_ln_2_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_178: "f32[s70, 1088]" = hidden_states_77.view(-1, 1088)
+        x_124: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_12_modules_mlp_modules_c_fc2_parameters_bias_, view_178, l_self_modules_h_modules_12_modules_mlp_modules_c_fc2_parameters_weight_);  l_self_modules_h_modules_12_modules_mlp_modules_c_fc2_parameters_bias_ = view_178 = l_self_modules_h_modules_12_modules_mlp_modules_c_fc2_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_257 = torch.Size([1, s70, 2912])
+        x_125: "f32[1, s70, 2912]" = x_124.view(size_257);  x_124 = size_257 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_180: "f32[s70, 1088]" = hidden_states_77.view(-1, 1088);  hidden_states_77 = None
+        x_126: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_12_modules_mlp_modules_c_fc_parameters_bias_, view_180, l_self_modules_h_modules_12_modules_mlp_modules_c_fc_parameters_weight_);  l_self_modules_h_modules_12_modules_mlp_modules_c_fc_parameters_bias_ = view_180 = l_self_modules_h_modules_12_modules_mlp_modules_c_fc_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_259 = torch.Size([1, s70, 2912])
+        x_127: "f32[1, s70, 2912]" = x_126.view(size_259);  x_126 = size_259 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:57 in forward, code: return x1 * nn.functional.silu(x2)
+        silu_12: "f32[1, s70, 2912]" = torch.nn.functional.silu(x_125);  x_125 = None
+        hidden_states_78: "f32[1, s70, 2912]" = x_127 * silu_12;  x_127 = silu_12 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_182: "f32[s70, 2912]" = hidden_states_78.view(-1, 2912);  hidden_states_78 = None
+        x_128: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_12_modules_mlp_modules_c_proj_parameters_bias_, view_182, l_self_modules_h_modules_12_modules_mlp_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_12_modules_mlp_modules_c_proj_parameters_bias_ = view_182 = l_self_modules_h_modules_12_modules_mlp_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_261 = torch.Size([1, s70, 1088])
+        x_129: "f32[1, s70, 1088]" = x_128.view(size_261);  x_128 = size_261 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:421 in forward, code: hidden_states = self.dropout(hidden_states)
+        hidden_states_79: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_129, 0.0, False, False);  x_129 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:496 in forward, code: hidden_states = residual + feed_forward_hidden_states
+        hidden_states_80: "f32[1, s70, 1088]" = hidden_states_76 + hidden_states_79;  hidden_states_76 = hidden_states_79 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:454 in forward, code: hidden_states = self.ln_1(hidden_states)
+        hidden_states_81: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_80, (1088,), l_self_modules_h_modules_13_modules_ln_1_parameters_weight_, l_self_modules_h_modules_13_modules_ln_1_parameters_bias_, 1e-05);  l_self_modules_h_modules_13_modules_ln_1_parameters_weight_ = l_self_modules_h_modules_13_modules_ln_1_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_184: "f32[s70, 1088]" = hidden_states_81.view(-1, 1088);  hidden_states_81 = None
+        x_130: "f32[s70, 3264]" = torch.addmm(l_self_modules_h_modules_13_modules_attn_modules_c_attn_parameters_bias_, view_184, l_self_modules_h_modules_13_modules_attn_modules_c_attn_parameters_weight_);  l_self_modules_h_modules_13_modules_attn_modules_c_attn_parameters_bias_ = view_184 = l_self_modules_h_modules_13_modules_attn_modules_c_attn_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_263 = torch.Size([1, s70, 3264])
+        x_131: "f32[1, s70, 3264]" = x_130.view(size_263);  x_130 = size_263 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:370 in forward, code: query, key, value = self.c_attn(hidden_states).split(self.split_size, dim=2)
+        split_13 = x_131.split(1088, dim = 2);  x_131 = None
+        query_26: "f32[1, s70, 1088]" = split_13[0]
+        key_26: "f32[1, s70, 1088]" = split_13[1]
+        value_26: "f32[1, s70, 1088]" = split_13[2];  split_13 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_265 = torch.Size([1, s70, 17, 64])
+        tensor_53: "f32[1, s70, 17, 64]" = query_26.view(size_265);  query_26 = size_265 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        query_27: "f32[1, 17, s70, 64]" = tensor_53.permute(0, 2, 1, 3);  tensor_53 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_267 = torch.Size([1, s70, 17, 64])
+        tensor_54: "f32[1, s70, 17, 64]" = key_26.view(size_267);  key_26 = size_267 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        key_27: "f32[1, 17, s70, 64]" = tensor_54.permute(0, 2, 1, 3);  tensor_54 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:336 in _split_heads, code: tensor = tensor.view(new_shape)
+        size_269 = torch.Size([1, s70, 17, 64])
+        tensor_55: "f32[1, s70, 17, 64]" = value_26.view(size_269);  value_26 = size_269 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:337 in _split_heads, code: return tensor.permute(0, 2, 1, 3)  # (batch, head, seq_length, head_features)
+        value_27: "f32[1, 17, s70, 64]" = tensor_55.permute(0, 2, 1, 3);  tensor_55 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:236 in _attn, code: attn_weights = torch.matmul(query, key.transpose(-1, -2))
+        transpose_13: "f32[1, 17, 64, s70]" = key_27.transpose(-1, -2);  key_27 = None
+        attn_weights_78: "f32[1, 17, s70, s70]" = torch.matmul(query_27, transpose_13);  query_27 = transpose_13 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
+        full_26: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        attn_weights_79: "f32[1, 17, s70, s70]" = attn_weights_78 / full_26;  attn_weights_78 = full_26 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
+        sub_13: "Sym(0)" = s70 - s70
+        causal_mask_13: "b8[1, 1, s70, s70]" = l_self_modules_h_modules_13_modules_attn_buffers_bias_[(slice(None, None, None), slice(None, None, None), slice(sub_13, s70, None), slice(None, s70, None))];  l_self_modules_h_modules_13_modules_attn_buffers_bias_ = sub_13 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
+        full_27: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
+        mask_value_13: "f32[]" = full_27.to(device(type='cpu'));  full_27 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
+        to_27: "f32[1, 17, s70, s70]" = attn_weights_79.to(torch.float32);  attn_weights_79 = None
+        attn_weights_80: "f32[1, 17, s70, s70]" = torch.where(causal_mask_13, to_27, mask_value_13);  causal_mask_13 = to_27 = mask_value_13 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:263 in _attn, code: attn_weights = nn.functional.softmax(attn_weights, dim=-1)
+        attn_weights_81: "f32[1, 17, s70, s70]" = torch.nn.functional.softmax(attn_weights_80, dim = -1);  attn_weights_80 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:266 in _attn, code: attn_weights = attn_weights.type(value.dtype)
+        attn_weights_82: "f32[1, 17, s70, s70]" = attn_weights_81.type(torch.float32);  attn_weights_81 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:267 in _attn, code: attn_weights = self.attn_dropout(attn_weights)
+        attn_weights_83: "f32[1, 17, s70, s70]" = torch.nn.functional.dropout(attn_weights_82, 0.0, False, False);  attn_weights_82 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:273 in _attn, code: attn_output = torch.matmul(attn_weights, value)
+        attn_output_39: "f32[1, 17, s70, 64]" = torch.matmul(attn_weights_83, value_27);  attn_weights_83 = value_27 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:343 in _merge_heads, code: tensor = tensor.permute(0, 2, 1, 3).contiguous()
+        permute_55: "f32[1, s70, 17, 64]" = attn_output_39.permute(0, 2, 1, 3);  attn_output_39 = None
+        tensor_56: "f32[1, s70, 17, 64]" = permute_55.contiguous();  permute_55 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:345 in _merge_heads, code: return tensor.view(new_shape)
+        size_273 = torch.Size([1, s70, 1088])
+        attn_output_40: "f32[1, s70, 1088]" = tensor_56.view(size_273);  tensor_56 = size_273 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_190: "f32[s70, 1088]" = attn_output_40.view(-1, 1088);  attn_output_40 = None
+        x_132: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_13_modules_attn_modules_c_proj_parameters_bias_, view_190, l_self_modules_h_modules_13_modules_attn_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_13_modules_attn_modules_c_proj_parameters_bias_ = view_190 = l_self_modules_h_modules_13_modules_attn_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_275 = torch.Size([1, s70, 1088])
+        x_133: "f32[1, s70, 1088]" = x_132.view(size_275);  x_132 = size_275 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:395 in forward, code: attn_output = self.resid_dropout(attn_output)
+        attn_output_41: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_133, 0.0, False, False);  x_133 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:467 in forward, code: hidden_states = attn_output + residual
+        hidden_states_82: "f32[1, s70, 1088]" = attn_output_41 + hidden_states_80;  attn_output_41 = hidden_states_80 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:493 in forward, code: hidden_states = self.ln_2(hidden_states)
+        hidden_states_83: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_82, (1088,), l_self_modules_h_modules_13_modules_ln_2_parameters_weight_, l_self_modules_h_modules_13_modules_ln_2_parameters_bias_, 1e-05);  l_self_modules_h_modules_13_modules_ln_2_parameters_weight_ = l_self_modules_h_modules_13_modules_ln_2_parameters_bias_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_192: "f32[s70, 1088]" = hidden_states_83.view(-1, 1088)
+        x_134: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_13_modules_mlp_modules_c_fc2_parameters_bias_, view_192, l_self_modules_h_modules_13_modules_mlp_modules_c_fc2_parameters_weight_);  l_self_modules_h_modules_13_modules_mlp_modules_c_fc2_parameters_bias_ = view_192 = l_self_modules_h_modules_13_modules_mlp_modules_c_fc2_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_277 = torch.Size([1, s70, 2912])
+        x_135: "f32[1, s70, 2912]" = x_134.view(size_277);  x_134 = size_277 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_194: "f32[s70, 1088]" = hidden_states_83.view(-1, 1088);  hidden_states_83 = None
+        x_136: "f32[s70, 2912]" = torch.addmm(l_self_modules_h_modules_13_modules_mlp_modules_c_fc_parameters_bias_, view_194, l_self_modules_h_modules_13_modules_mlp_modules_c_fc_parameters_weight_);  l_self_modules_h_modules_13_modules_mlp_modules_c_fc_parameters_bias_ = view_194 = l_self_modules_h_modules_13_modules_mlp_modules_c_fc_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_279 = torch.Size([1, s70, 2912])
+        x_137: "f32[1, s70, 2912]" = x_136.view(size_279);  x_136 = size_279 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:57 in forward, code: return x1 * nn.functional.silu(x2)
+        silu_13: "f32[1, s70, 2912]" = torch.nn.functional.silu(x_135);  x_135 = None
+        hidden_states_84: "f32[1, s70, 2912]" = x_137 * silu_13;  x_137 = silu_13 = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:122 in forward, code: x = torch.addmm(self.bias, x.view(-1, x.size(-1)), self.weight)
+        view_196: "f32[s70, 2912]" = hidden_states_84.view(-1, 2912);  hidden_states_84 = None
+        x_138: "f32[s70, 1088]" = torch.addmm(l_self_modules_h_modules_13_modules_mlp_modules_c_proj_parameters_bias_, view_196, l_self_modules_h_modules_13_modules_mlp_modules_c_proj_parameters_weight_);  l_self_modules_h_modules_13_modules_mlp_modules_c_proj_parameters_bias_ = view_196 = l_self_modules_h_modules_13_modules_mlp_modules_c_proj_parameters_weight_ = None
+        
+         # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/transformers/pytorch_utils.py:123 in forward, code: x = x.view(size_out)
+        size_281 = torch.Size([1, s70, 1088])
+        x_139: "f32[1, s70, 1088]" = x_138.view(size_281);  x_138 = size_281 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:421 in forward, code: hidden_states = self.dropout(hidden_states)
+        hidden_states_85: "f32[1, s70, 1088]" = torch.nn.functional.dropout(x_139, 0.0, False, False);  x_139 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:496 in forward, code: hidden_states = residual + feed_forward_hidden_states
+        hidden_states_86: "f32[1, s70, 1088]" = hidden_states_82 + hidden_states_85;  hidden_states_82 = hidden_states_85 = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:1042 in forward, code: hidden_states = self.ln_f(hidden_states)
+        hidden_states_87: "f32[1, s70, 1088]" = torch.nn.functional.layer_norm(hidden_states_86, (1088,), l_self_modules_ln_f_parameters_weight_, l_self_modules_ln_f_parameters_bias_, 1e-05);  hidden_states_86 = l_self_modules_ln_f_parameters_weight_ = l_self_modules_ln_f_parameters_bias_ = None
+        
+         # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:1044 in forward, code: hidden_states = hidden_states.view(output_shape)
+        size_282 = torch.Size([1, s70, 1088]);  s70 = None
+        hidden_states_88: "f32[1, s70, 1088]" = hidden_states_87.view(size_282);  hidden_states_87 = size_282 = None
+        return (hidden_states_88,)
+        

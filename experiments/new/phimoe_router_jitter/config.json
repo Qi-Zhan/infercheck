@@ -1,0 +1,7 @@
+{
+  "model_type": "phimoe",
+  "router_jitter_noise": 0.2,
+  "num_experts_per_tok": 2,
+  "num_local_experts": 4,
+  "vocab_size": 16
+}

@@ -1,0 +1,49 @@
+[
+  {
+    "kind": [],
+    "left": [
+      "l_self_parameters_hidden_states_"
+    ],
+    "right": [
+      "l_self_parameters_hidden_states_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [
+      {
+        "axis": 0,
+        "__type": "Concat"
+      }
+    ],
+    "left": [
+      "l_self_parameters_q_proj_weight_",
+      "l_self_parameters_k_proj_weight_",
+      "l_self_parameters_v_proj_weight_"
+    ],
+    "right": [
+      "l_self_parameters_qkv_proj_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_parameters_q_norm_weight_"
+    ],
+    "right": [
+      "l_self_parameters_q_norm_weight_"
+    ],
+    "reverse": false
+  },
+  {
+    "kind": [],
+    "left": [
+      "l_self_parameters_k_norm_weight_"
+    ],
+    "right": [
+      "l_self_parameters_k_norm_weight_"
+    ],
+    "reverse": false
+  }
+]

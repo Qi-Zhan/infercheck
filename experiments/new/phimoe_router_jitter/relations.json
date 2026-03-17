@@ -1,0 +1,12 @@
+[
+  {
+    "kind": [],
+    "left": [
+      "l_self_parameters_router_logits_"
+    ],
+    "right": [
+      "l_self_parameters_router_logits_"
+    ],
+    "reverse": false
+  }
+]

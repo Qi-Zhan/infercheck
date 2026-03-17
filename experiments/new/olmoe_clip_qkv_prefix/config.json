@@ -1,0 +1,6 @@
+{
+  "model_type": "olmoe",
+  "clip_qkv": 0.1,
+  "norm_topk_prob": false,
+  "vocab_size": 16
+}
