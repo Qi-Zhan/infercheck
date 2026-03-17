@@ -1,4 +1,5 @@
 import argparse
+import json
 import logging
 from collections.abc import Sequence
 
@@ -13,7 +14,11 @@ from graph import Graph, Node
 from infer_input import InputRelation, load_relations_from_json
 from relation import Concat
 from torch_execute import run_torch_op
-from utils import special_input_value
+from utils import (
+    configure_unified_attention_from_config_dict,
+    reset_unified_attention_config,
+    special_input_value,
+)
 
 import torch
 
@@ -244,10 +249,17 @@ def run(
     g_paths: list[str],
     relations_path: str,
     *,
+    config_path: str | None,
     float_dtype: torch.dtype | None,
     atol: float,
     rtol: float,
 ) -> bool:
+    if config_path:
+        with open(config_path, "r", encoding="utf-8") as handle:
+            configure_unified_attention_from_config_dict(json.load(handle))
+    else:
+        reset_unified_attention_config()
+
     left_graph = Converter.convert(f_path)
     if len(g_paths) == 1:
         right_graph = Converter.convert(g_paths[0])
@@ -318,7 +330,7 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--config",
-        help="Unused placeholder to keep parity with main.py",
+        help="Optional model config used to specialize run.py-only execution helpers",
         required=False,
     )
     parser.add_argument(
@@ -335,6 +347,7 @@ if __name__ == "__main__":
         args.f_path,
         args.g_path,
         args.relations,
+        config_path=args.config,
         float_dtype=_FLOAT_DTYPES[args.float_dtype],
         atol=args.atol,
         rtol=args.rtol,

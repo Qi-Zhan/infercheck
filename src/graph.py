@@ -51,6 +51,13 @@ class Graph:
         self.op2nodes: dict[str, list[Node]] = {}
         self.suffix = suffix
 
+    def rebuild_op_index(self):
+        self.op2nodes = {}
+        for node in self.nodes:
+            if node.op not in self.op2nodes:
+                self.op2nodes[node.op] = []
+            self.op2nodes[node.op].append(node)
+
     def add_node(self, node: Node):
         self.nodes.append(node)
         self.id2node[node.id] = node

@@ -60,6 +60,7 @@ METHOD_STYLE_OPS: set[str] = {
 	"flatten",
 	"long",
 	"float",
+	"type",
 	"mean",
 	"cos",
 	"sin",
@@ -113,6 +114,8 @@ _EXEC_GLOBALS: dict[str, Any] = {
 	"torch.ops.vllm._apply_gguf_embedding": _vllm_apply_gguf_embedding,
 }
 
+_INFERCHECK_OP_ANNOTATION = "|infercheck:"
+
 
 def _normalize_index(value: Any) -> Any:
 	if isinstance(value, list):
@@ -134,6 +137,10 @@ def _method_name(op: str) -> str:
 	return op
 
 
+def _strip_infercheck_annotation(op: str) -> str:
+	return op.split(_INFERCHECK_OP_ANNOTATION, 1)[0]
+
+
 def run_torch_op(
 	op: str,
 	args: list[Any],
@@ -142,6 +149,7 @@ def run_torch_op(
 	is_method: bool,
 ) -> Any:
 	"""Execute one graph op against torch using shared semantics."""
+	op = _strip_infercheck_annotation(op)
 	if op == "torch.ops.vllm.all_gather":
 		return _vllm_all_gather(*args, **kwargs)
 	if op == "torch.ops.vllm._apply_gguf_embedding":

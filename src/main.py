@@ -1,4 +1,5 @@
 import argparse
+import contextlib
 import json
 import itertools
 import logging
@@ -21,7 +22,11 @@ from rule import (
 from validate import validate, set_embedding_vocab_size
 from config import setup_logging
 from infer_input import InputRelation, load_relations_from_json
-from utils import graph_index_of
+from utils import (
+    configure_unified_attention_from_config_dict,
+    graph_index_of,
+    reset_unified_attention_config,
+)
 from constant_analysis import ConstantAnalyzer
 from dependency_analysis import DependencyAnalyzer
 from relation import relate, equal, UnRelated
@@ -37,6 +42,7 @@ setup_logging()
 
 logger = logging.getLogger(__name__)
 DEFAULT_MAX_ITERATIONS = 2
+_INFERCHECK_OP_ANNOTATION = "|infercheck:"
 if _AUTO_SELECTED_GPU is not None:
     logger.info("Auto-selected GPU %s via CUDA_VISIBLE_DEVICES", _AUTO_SELECTED_GPU)
 
@@ -58,6 +64,34 @@ def _load_vocab_size(config_json: str | None) -> int | None:
         return vocab_size
     logger.warning("config_json %s does not contain a valid vocab_size", config_json)
     return None
+
+
+def _load_config_dict(config_json: str | None) -> dict | None:
+    if not config_json:
+        return None
+    try:
+        with open(config_json, "r", encoding="utf-8") as f:
+            payload = json.load(f)
+    except Exception as e:
+        logger.warning("Failed to load config_json %s: %s", config_json, e)
+        return None
+    if isinstance(payload, dict):
+        return payload
+    logger.warning("config_json %s does not contain a JSON object", config_json)
+    return None
+
+
+@contextlib.contextmanager
+def configured_unified_attention(config_json: str | None):
+    config_dict = _load_config_dict(config_json)
+    if config_dict is not None:
+        configure_unified_attention_from_config_dict(config_dict)
+    else:
+        reset_unified_attention_config()
+    try:
+        yield
+    finally:
+        reset_unified_attention_config()
 
 
 def _is_rotary_inv_name(name: str) -> bool:
@@ -133,7 +167,25 @@ def compare(
     config_json: str | None,
     max_iterations: int = DEFAULT_MAX_ITERATIONS,
 ) -> bool:
+    with configured_unified_attention(config_json):
+        return _compare_impl(
+            f_path,
+            g_path,
+            relations_path,
+            config_json,
+            max_iterations=max_iterations,
+        )
+
+
+def _compare_impl(
+    f_path: str,
+    g_path: list[str],
+    relations_path: str | None,
+    config_json: str | None,
+    max_iterations: int = DEFAULT_MAX_ITERATIONS,
+) -> bool:
     set_embedding_vocab_size(_load_vocab_size(config_json))
+    config_dict = _load_config_dict(config_json)
     f = Converter.convert(f_path)
     if len(g_path) == 1:
         g = Converter.convert(g_path[0])
@@ -162,6 +214,13 @@ def compare(
         logging.error("  dim size: %s", precheck_failure.dim_size)
         logging.error("  reason: %s", precheck_failure.reason)
         return False
+
+    _annotate_unified_attention_semantics(f, config_dict)
+    if isinstance(g, list):
+        for graph in g:
+            _annotate_unified_attention_semantics(graph, config_dict)
+    else:
+        _annotate_unified_attention_semantics(g, config_dict)
 
     # build e-graph
     egraph = EGraph.from_graphs(f, g, analysis=execute)
@@ -269,6 +328,68 @@ def compare(
         logging.error("  %s: %s = %s", gs[1].path, right.name, right.src)
     logging.error("Failed to prove equivalence within iteration limit.")
     return False
+
+
+def _strip_infercheck_annotation(op: str) -> str:
+    return op.split(_INFERCHECK_OP_ANNOTATION, 1)[0]
+
+
+def _is_unified_attention_node(node: Node) -> bool:
+    return _strip_infercheck_annotation(node.op) == "torch.ops.vllm.unified_attention_with_output"
+
+
+def _attention_module_name(node: Node) -> str | None:
+    if not _is_unified_attention_node(node):
+        return None
+    if not node.args:
+        return None
+    name = node.args[-1]
+    if isinstance(name, str):
+        return name
+    return None
+
+
+def _infercheck_attention_tags(node: Node, config: dict | None) -> list[str]:
+    if not config or config.get("model_type") != "jais":
+        return []
+    name = _attention_module_name(node)
+    if name is None:
+        return []
+    if not (name.startswith("transformer.h.") and name.endswith(".attn.attn")):
+        return []
+
+    tags: list[str] = []
+    if config.get("infercheck_force_jais_alibi"):
+        tags.append("jais_forced_alibi")
+    scale_qk_dot_by_d = config.get("mup_scale_qk_dot_by_d")
+    if scale_qk_dot_by_d is None:
+        scale_qk_dot_by_d = config.get("scale_qk_dot_by_d")
+    if scale_qk_dot_by_d:
+        tags.append("scale=dot_by_d")
+    return tags
+
+
+def _annotate_unified_attention_semantics(graph: Graph, config: dict | None) -> None:
+    if not hasattr(graph, "nodes"):
+        return
+    changed = False
+    for node in graph.nodes:
+        tags = _infercheck_attention_tags(node, config)
+        if not tags:
+            continue
+        base_op = _strip_infercheck_annotation(node.op)
+        encoded_tags = ",".join(tags)
+        annotated_op = f"{base_op}{_INFERCHECK_OP_ANNOTATION}{encoded_tags}"
+        if node.op != annotated_op:
+            node.op = annotated_op
+            changed = True
+        semantics_note = f"infercheck semantics: {', '.join(tags)}"
+        if node.src is None:
+            node.src = semantics_note
+        elif semantics_note not in node.src:
+            node.src = f"{node.src}  # {semantics_note}"
+    if changed and hasattr(graph, "rebuild_op_index"):
+        graph.rebuild_op_index()
 
 
 def find_matches(

@@ -1,5 +1,138 @@
 import torch
+import math
 from config import DEVICE
+
+_UNIFIED_ATTENTION_CONFIG: dict | None = None
+
+
+def configure_unified_attention_from_config_dict(config: dict | None) -> None:
+    global _UNIFIED_ATTENTION_CONFIG
+    _UNIFIED_ATTENTION_CONFIG = dict(config) if config is not None else None
+
+
+def reset_unified_attention_config() -> None:
+    configure_unified_attention_from_config_dict(None)
+
+
+def _resolve_unified_attention_scale(
+    config: dict | None,
+    name: str | None,
+    head_dim: int,
+) -> float | None:
+    if config is None:
+        return None
+    if config.get("model_type") != "jais":
+        return None
+    scale_qk_dot_by_d = config.get("mup_scale_qk_dot_by_d")
+    if scale_qk_dot_by_d is None:
+        scale_qk_dot_by_d = config.get("scale_qk_dot_by_d")
+    if scale_qk_dot_by_d:
+        return 1.0 / float(head_dim)
+    return None
+
+
+def _should_force_jais_alibi(
+    config: dict | None,
+    name: str | None,
+) -> bool:
+    if config is None:
+        return False
+    if config.get("model_type") != "jais":
+        return False
+    if not config.get("infercheck_force_jais_alibi"):
+        return False
+    if name is None:
+        return False
+    return name.startswith("transformer.h.") and name.endswith(".attn.attn")
+
+
+def _get_jais_alibi_slopes(num_heads: int) -> list[float]:
+    def get_slopes_power_of_2(n: int) -> list[float]:
+        start = 2 ** (-(2 ** -(math.log2(n) - 3)))
+        ratio = start
+        return [start * ratio**i for i in range(n)]
+
+    if math.log2(num_heads).is_integer():
+        return get_slopes_power_of_2(num_heads)
+    closest_power_of_2 = 2 ** math.floor(math.log2(num_heads))
+    return get_slopes_power_of_2(closest_power_of_2) + _get_jais_alibi_slopes(
+        2 * closest_power_of_2
+    )[0::2][: num_heads - closest_power_of_2]
+
+
+def _make_jais_alibi_bias(
+    config: dict,
+    *,
+    num_heads: int,
+    query_length: int,
+    key_length: int,
+    device: torch.device,
+    dtype: torch.dtype,
+) -> torch.Tensor:
+    slopes = torch.tensor(
+        _get_jais_alibi_slopes(num_heads),
+        device=device,
+        dtype=torch.float32,
+    ).unsqueeze(-1)
+    context_position = torch.arange(
+        query_length,
+        device=device,
+        dtype=torch.float32,
+    )[:, None]
+    memory_position = torch.arange(
+        key_length,
+        device=device,
+        dtype=torch.float32,
+    )[None, :]
+    relative_position = (memory_position - context_position).abs()
+    relative_position = relative_position.unsqueeze(0).expand(num_heads, -1, -1)
+
+    alibi_scaling = config.get("alibi_scaling")
+    if alibi_scaling is None:
+        scale = 1.0
+    elif alibi_scaling.get("factor") is not None:
+        scale = alibi_scaling["factor"]
+    elif relative_position.shape[-1] > alibi_scaling["train_seq_len"]:
+        scale = relative_position.shape[-1] / alibi_scaling["train_seq_len"]
+    else:
+        scale = 1.0
+
+    return ((slopes / -scale).unsqueeze(1) * relative_position).to(dtype=dtype)
+
+
+def _manual_causal_attention(
+    query: torch.Tensor,
+    key: torch.Tensor,
+    value: torch.Tensor,
+    *,
+    scale: float | None,
+    additive_bias: torch.Tensor | None = None,
+) -> torch.Tensor:
+    manual_query = query.transpose(1, 0).contiguous()
+    manual_key = key.transpose(1, 0).contiguous()
+    manual_value = value.transpose(1, 0).contiguous()
+    logits = torch.matmul(manual_query, manual_key.transpose(-1, -2))
+    if scale is None:
+        logits = logits / (query.shape[-1] ** 0.5)
+    else:
+        logits = logits * scale
+
+    query_length, key_length = manual_query.shape[-2], manual_key.shape[-2]
+    causal_mask = torch.tril(
+        torch.ones((query_length, key_length), device=logits.device, dtype=torch.bool)
+    )
+    mask_value = torch.full(
+        [],
+        torch.finfo(logits.dtype).min,
+        device=logits.device,
+        dtype=logits.dtype,
+    )
+    logits = torch.where(causal_mask.unsqueeze(0), logits, mask_value)
+    if additive_bias is not None:
+        logits = logits + additive_bias.to(device=logits.device, dtype=logits.dtype)
+
+    probs = torch.softmax(logits, dim=-1)
+    return torch.matmul(probs, manual_value).transpose(1, 0).contiguous()
 
 
 def naive_attention(
@@ -36,6 +169,30 @@ def naive_attention(
     sdpa_query = query.transpose(1, 0).contiguous()
     sdpa_key = key.transpose(1, 0).contiguous()
     sdpa_value = value.transpose(1, 0).contiguous()
+    scale = _resolve_unified_attention_scale(
+        _UNIFIED_ATTENTION_CONFIG,
+        name,
+        query.shape[-1],
+    )
+    if _should_force_jais_alibi(_UNIFIED_ATTENTION_CONFIG, name):
+        assert (
+            not enable_gqa
+        ), "JAIS ALiBi special-case does not support GQA layouts"
+        assert _UNIFIED_ATTENTION_CONFIG is not None
+        return _manual_causal_attention(
+            query,
+            key,
+            value,
+            scale=scale,
+            additive_bias=_make_jais_alibi_bias(
+                _UNIFIED_ATTENTION_CONFIG,
+                num_heads=query.shape[1],
+                query_length=query.shape[0],
+                key_length=key.shape[0],
+                device=query.device,
+                dtype=query.dtype,
+            ),
+        )
 
     sdpa_attn_output = torch.nn.functional.scaled_dot_product_attention(
         sdpa_query,
@@ -44,7 +201,7 @@ def naive_attention(
         attn_mask=None,
         dropout_p=0.0,
         is_causal=True,
-        scale=None,
+        scale=scale,
         enable_gqa=enable_gqa,
     )
     attn_output = sdpa_attn_output.transpose(1, 0).contiguous()
