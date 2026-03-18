@@ -265,7 +265,7 @@ def _compare_impl(
             parallel_mode=parallel_mode,
             rotary_special_mode=rotary_special_mode,
             cross_graph_only=(rotary_special_mode or parallel_mode),
-            allow_size_ratio_match=parallel_mode,
+            allow_size_ratio_match=(parallel_mode or rotary_special_mode),
         )
         for candidate in candidates:
             a, b, relations = candidate
@@ -566,6 +566,7 @@ def match_output(
 _WRAPPER_OPS = {
     "view",
     "reshape",
+    "transpose",
     "contiguous",
     "clone",
     "detach",
@@ -586,59 +587,103 @@ def explain_first_mismatch(egraph: EGraph, graphs: list[Graph]) -> tuple[Node, N
         return None
     outputs = list(zip(graphs[0].outputs, graphs[1].outputs))
     for left, right in outputs:
-        mismatch = _find_first_substantive_mismatch(left, right, egraph, graphs, set())
-        if mismatch is not None:
-            return mismatch
+        left_frontier = _find_live_unmatched_frontier(
+            left, egraph, graphs, graph_idx=0, seen=set()
+        )
+        right_frontier = _find_live_unmatched_frontier(
+            right, egraph, graphs, graph_idx=1, seen=set()
+        )
+        if left_frontier or right_frontier:
+            return (
+                _choose_frontier_node(left_frontier, left, egraph),
+                _choose_frontier_node(right_frontier, right, egraph),
+            )
     return None
 
 
-def _find_first_substantive_mismatch(
-    left: Node,
-    right: Node,
+def _find_live_unmatched_frontier(
+    node: Node,
     egraph: EGraph,
     graphs: list[Graph],
-    seen: set[tuple[int, int]],
-) -> tuple[Node, Node] | None:
-    key = (left.id, right.id)
-    if key in seen:
-        return None
-    seen.add(key)
+    *,
+    graph_idx: int,
+    seen: set[int],
+) -> list[Node]:
+    node = _unwrap_trivial_node(node, egraph)
+    if node.id in seen:
+        return []
+    seen.add(node.id)
 
-    left = _unwrap_trivial_node(left, egraph)
-    right = _unwrap_trivial_node(right, egraph)
+    if graph_index_of(node, graphs) != graph_idx:
+        return []
 
-    if egraph.find(left.id) == egraph.find(right.id):
-        return None
-
-    unmatched_children = [
-        (a, b)
-        for a, b in _paired_children(left, right)
-        if graph_index_of(a, graphs) != graph_index_of(b, graphs)
-        and egraph.find(a.id) != egraph.find(b.id)
-    ]
-
-    tensor_unmatched_children = [
-        (a, b)
-        for a, b in unmatched_children
-        if _is_tensor_compute_node(a) and _is_tensor_compute_node(b)
-    ]
-    for a, b in sorted(
-        tensor_unmatched_children, key=lambda pair: max(pair[0].id, pair[1].id)
+    graph = graphs[graph_idx]
+    child_frontiers: list[Node] = []
+    for child in sorted(
+        _frontier_predecessors(node),
+        key=lambda current: _node_topo_key(current, graph),
     ):
-        deeper = _find_first_substantive_mismatch(a, b, egraph, graphs, seen)
-        if deeper is not None:
-            return deeper
-    if _is_substantive_node(left) or _is_substantive_node(right):
-        if (
-            not tensor_unmatched_children
-            and left.op == right.op
-            and left.src == right.src
-        ):
-            return None
-        return left, right
-    if unmatched_children and not tensor_unmatched_children:
-        return None
-    return left, right
+        child_frontiers.extend(
+            _find_live_unmatched_frontier(
+                child,
+                egraph,
+                graphs,
+                graph_idx=graph_idx,
+                seen=seen,
+            )
+        )
+
+    if child_frontiers:
+        return _earliest_nodes(child_frontiers, graph)
+    if _has_cross_graph_match(node, egraph, graphs):
+        return []
+    if _is_substantive_node(node):
+        return [node]
+    return []
+
+
+def _choose_frontier_node(
+    frontier: list[Node],
+    fallback: Node,
+    egraph: EGraph,
+) -> Node:
+    if frontier:
+        return frontier[0]
+    return _unwrap_trivial_node(fallback, egraph)
+
+
+def _earliest_nodes(nodes: list[Node], graph: Graph) -> list[Node]:
+    unique_nodes = {node.id: node for node in nodes}
+    if not unique_nodes:
+        return []
+    earliest = min(_node_topo_key(node, graph) for node in unique_nodes.values())
+    return sorted(
+        [node for node in unique_nodes.values() if _node_topo_key(node, graph) == earliest],
+        key=lambda node: node.id,
+    )
+
+
+def _node_topo_key(node: Node, graph: Graph) -> int:
+    if node.id in graph.id2node:
+        return node.id
+    return 1 << 60
+
+
+def _has_cross_graph_match(node: Node, egraph: EGraph, graphs: list[Graph]) -> bool:
+    uf = getattr(egraph, "uf", None)
+    egraph_graph = getattr(egraph, "G", None)
+    if uf is None or not hasattr(uf, "comp") or egraph_graph is None:
+        return False
+    root = egraph.find(node.id)
+    members = uf.comp[root]
+    node_graph_idx = graph_index_of(node, graphs)
+    for member_id in members:
+        if member_id == node.id:
+            continue
+        other = find_node(member_id, egraph_graph)
+        if graph_index_of(other, graphs) != node_graph_idx:
+            return True
+    return False
 
 
 def _unwrap_trivial_node(node: Node, egraph: EGraph) -> Node:
@@ -655,6 +700,14 @@ def _unwrap_once(node: Node, egraph: EGraph) -> Node | None:
         child = _single_tensor_child(node)
         if child is not None:
             return child
+    if _is_trivial_causal_mask_where(node):
+        child = _where_score_child(node)
+        if child is not None:
+            return child
+    if _is_trivial_inference_dropout(node):
+        child = _single_tensor_child(node)
+        if child is not None:
+            return child
     if node.op in _TRIVIAL_SLICE_OPS and _is_identity_like_index(node):
         child = _single_tensor_child(node)
         if child is not None:
@@ -665,22 +718,67 @@ def _unwrap_once(node: Node, egraph: EGraph) -> Node | None:
 
 
 def _single_tensor_child(node: Node) -> Node | None:
-    candidates = []
-    for item in list(node.args) + list(node.kwargs.values()):
-        candidates.extend(_extract_nodes(item))
+    candidates = _tensor_children(node)
     if len(candidates) == 1:
         return candidates[0]
     return None
 
 
 def _paired_children(left: Node, right: Node) -> list[tuple[Node, Node]]:
-    left_children = _extract_nodes(left.args) + _extract_nodes(tuple(left.kwargs.values()))
-    right_children = _extract_nodes(right.args) + _extract_nodes(tuple(right.kwargs.values()))
+    left_children = _tensor_children(left)
+    right_children = _tensor_children(right)
     if left.op == right.op and len(left_children) == len(right_children):
         return list(zip(left_children, right_children))
     if len(left_children) == len(right_children) == 1:
         return [(left_children[0], right_children[0])]
     return []
+
+
+def _tensor_children(node: Node) -> list[Node]:
+    children = _extract_nodes(node.args) + _extract_nodes(tuple(node.kwargs.values()))
+    return [child for child in children if _is_tensor_value_node(child)]
+
+
+def _frontier_predecessors(node: Node) -> list[Node]:
+    op = _strip_infercheck_annotation(node.op)
+    if _is_trivial_mask_builder_where(node):
+        return []
+    if op == "torch.ops.vllm.unified_attention_with_output":
+        return [
+            arg
+            for arg in node.args[:3]
+            if isinstance(arg, Node) and _is_tensor_value_node(arg)
+        ]
+    if op == "torch._C._nn.linear":
+        if node.args and isinstance(node.args[0], Node) and _is_tensor_value_node(node.args[0]):
+            return [node.args[0]]
+        return []
+    if op == "torch.addmm":
+        if (
+            len(node.args) >= 2
+            and isinstance(node.args[1], Node)
+            and _is_tensor_value_node(node.args[1])
+        ):
+            return [node.args[1]]
+        return []
+    if op == "torch.nn.functional.layer_norm":
+        if node.args and isinstance(node.args[0], Node) and _is_tensor_value_node(node.args[0]):
+            return [node.args[0]]
+        return []
+    if op == "torch.nn.functional.dropout" or op == "torch.dropout":
+        if node.args and isinstance(node.args[0], Node) and _is_tensor_value_node(node.args[0]):
+            return [node.args[0]]
+        return []
+    if op == "torch.where":
+        data_children = []
+        for arg in node.args[1:3]:
+            if isinstance(arg, Node) and _is_tensor_value_node(arg):
+                if getattr(arg.type, "dtype", None) != torch.bool:
+                    data_children.append(arg)
+        if data_children:
+            return data_children
+        return []
+    return _tensor_children(node)
 
 
 def _extract_nodes(value) -> list[Node]:
@@ -715,11 +813,72 @@ def _is_identity_like_index(node: Node) -> bool:
     return not has_axis_change
 
 
+def _is_trivial_inference_dropout(node: Node) -> bool:
+    if node.op not in {"torch.nn.functional.dropout", "torch.dropout"}:
+        return False
+    training = node.kwargs.get("training")
+    if training is None and len(node.args) >= 3:
+        training = node.args[2]
+    return training is False
+
+
+def _where_score_child(node: Node) -> Node | None:
+    if node.op != "torch.where" or len(node.args) < 3:
+        return None
+    cond, score, other = node.args[:3]
+    if not (
+        isinstance(cond, Node)
+        and _is_tensor_value_node(cond)
+        and getattr(cond.type, "dtype", None) == torch.bool
+    ):
+        return None
+    if not (isinstance(score, Node) and _is_tensor_value_node(score)):
+        return None
+    if getattr(score.type, "shape", None) != getattr(node.type, "shape", None):
+        return None
+    if isinstance(other, Node):
+        return None
+    return score
+
+
+def _is_trivial_causal_mask_where(node: Node) -> bool:
+    return _where_score_child(node) is not None
+
+
+def _is_trivial_mask_builder_where(node: Node) -> bool:
+    if node.op != "torch.where" or len(node.args) < 3:
+        return False
+    cond, score, other = node.args[:3]
+    if not (
+        isinstance(cond, Node)
+        and _is_tensor_value_node(cond)
+        and getattr(cond.type, "dtype", None) == torch.bool
+    ):
+        return False
+    if not isinstance(score, Node):
+        return False
+    score_dtype = getattr(getattr(score, "type", None), "dtype", None)
+    score_shape = getattr(getattr(score, "type", None), "shape", None)
+    if not isinstance(score_dtype, torch.dtype) or score_dtype == torch.bool:
+        return False
+    if score_shape not in {(), (1,)}:
+        return False
+    return True
+
+
 def _is_substantive_node(node: Node) -> bool:
     return (
         _is_tensor_compute_node(node)
+        and not _is_trivial_mask_builder_where(node)
         and node.op not in _WRAPPER_OPS
         and node.op not in _TRIVIAL_SLICE_OPS
+    )
+
+
+def _is_tensor_value_node(node: Node) -> bool:
+    return (
+        isinstance(getattr(node, "type", None), TensorType)
+        and isinstance(getattr(node.type, "dtype", None), torch.dtype)
     )
 
 

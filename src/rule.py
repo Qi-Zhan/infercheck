@@ -13,7 +13,10 @@ from extract import (
     ExtractNode,
 )
 
-_MAX_RULE_EXTRACTION_PAIRS = 512
+# Full-model equal cases can require several hundred extraction pair attempts
+# before the first shared-root cover shows up. Keep the search bounded, but
+# avoid cutting off moderately deep same-structure matches too early.
+_MAX_RULE_EXTRACTION_PAIRS = 4096
 
 @dataclass
 class Pattern:
@@ -316,6 +319,42 @@ def _infer_rule_input_shapes(
     return collected
 
 
+def _is_identity_getitem_pattern(pattern: Pattern) -> bool:
+    if not isinstance(pattern, OpPattern) or pattern.op != "__getitem__":
+        return False
+    if len(pattern.args) != 2:
+        return False
+    index = pattern.args[1]
+    if isinstance(index, ConstPattern):
+        # Rank-lowering / element extraction is never safe to erase.
+        if isinstance(index.value, int):
+            return True
+        return False
+    if not isinstance(index, (list, tuple)):
+        return False
+    if len(index) != 2:
+        return False
+    first, second = index
+    if not (
+        isinstance(first, ConstPattern)
+        and first.value is Ellipsis
+        and isinstance(second, ConstPattern)
+        and isinstance(second.value, slice)
+    ):
+        return False
+    slc = second.value
+    # Only the exact identity tail slice [..., :] is harmless.
+    return not (slc.start is None and slc.stop is None and slc.step is None)
+
+
+def _skip_problematic_rule(lhs: Pattern, rhs: Pattern) -> bool:
+    if isinstance(lhs, AtomPattern) and _is_identity_getitem_pattern(rhs):
+        return True
+    if isinstance(rhs, AtomPattern) and _is_identity_getitem_pattern(lhs):
+        return True
+    return False
+
+
 class Rule:
     def __init__(
         self,
@@ -527,23 +566,28 @@ def learn_from_match(node1: Node, node2: Node, egraph: EGraph, gs: list) -> Rule
     common = _reachable_eclasses(node1, egraph) & _reachable_eclasses(node2, egraph)
     node1_cover = extract(node1, egraph, common=common)
     node2_cover = extract(node2, egraph, common=common)
-    for i, (n1, n2) in enumerate(
-        islice(staircase_product(node1_cover, node2_cover), _MAX_RULE_EXTRACTION_PAIRS)
-    ):
-        # find common extraction
-        if n1[0] == n2[0]:
-            root_set = n1[0]
-            root_map = {rid: chr(ord("a") + i) for i, rid in enumerate(root_set)}
-            pattern1 = build_pattern(n1[1], egraph, root_map)
-            pattern2 = build_pattern(n2[1], egraph, root_map)
-            try:
-                if len(str(pattern1)) < len(str(pattern2)):
-                    rule = Rule(pattern2, pattern1)
-                else:
-                    rule = Rule(pattern1, pattern2)
-            except ValueError:
-                continue
-            return rule
+    try:
+        for i, (n1, n2) in enumerate(
+            islice(staircase_product(node1_cover, node2_cover), _MAX_RULE_EXTRACTION_PAIRS)
+        ):
+            # find common extraction
+            if n1[0] == n2[0]:
+                root_set = n1[0]
+                root_map = {rid: chr(ord("a") + i) for i, rid in enumerate(root_set)}
+                pattern1 = build_pattern(n1[1], egraph, root_map)
+                pattern2 = build_pattern(n2[1], egraph, root_map)
+                try:
+                    if len(str(pattern1)) < len(str(pattern2)):
+                        rule = Rule(pattern2, pattern1)
+                    else:
+                        rule = Rule(pattern1, pattern2)
+                except ValueError:
+                    continue
+                if _skip_problematic_rule(rule.lhs, rule.rhs):
+                    continue
+                return rule
+    except RecursionError:
+        return None
 def make_linear_rule(bias: str, weight: str, matrix: str) -> Rule:
     transpose = OpPattern(
         op="torch.transpose",
