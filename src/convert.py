@@ -107,6 +107,19 @@ class Converter(ast.NodeVisitor):
                             node.value
                         )  # give the node a source code
 
+    def visit_AugAssign(self, node: ast.AugAssign):
+        assert isinstance(
+            node.target, ast.Name
+        ), f"Unsupported AugAssign target: {ast.dump(node.target)}"
+        left = self.visit(node.target)
+        right = self.visit(node.value)
+        op = type(node.op).__name__
+        value = Node(name=node.target.id, op=op, args=[left, right], kwargs={}, is_method=False)
+        value.src = ast.unparse(node)
+        self.graph.add_node(value)
+        self.stacks[-1][node.target.id] = value
+        return value
+
     # assign with annotation
     def visit_AnnAssign(self, node: ast.AnnAssign):
         value = self.visit(node.value)
