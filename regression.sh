@@ -224,7 +224,8 @@ run_scale_suite() {
 			"scale/gpt-2-70m/layer-$layer" \
 			"$base_dir/layer-$layer/transformers/computation_graph.py" \
 			"$base_dir/layer-$layer/vllm/computation_graph.py" \
-			"$base_dir/layer-$layer/relations.json"
+			"$base_dir/layer-$layer/relations.json" \
+			"$base_dir/layer-$layer/config.json"
 	done < <(find "$base_dir" -maxdepth 1 -mindepth 1 -type d -name 'layer-*' -printf '%f\n' | sort -V)
 
 	while IFS= read -r layer; do
@@ -348,11 +349,11 @@ run_new_suite() {
 		"experiments/new/35402/relations.json" \
 		"experiments/new/35402/config.json"
 	run_negative_case \
-		"experiments/new/35402_bigcode_tiny" \
-		"experiments/new/35402_bigcode_tiny/transformers/computation_graph.py" \
-		"experiments/new/35402_bigcode_tiny/vllm/computation_graph.py" \
-		"experiments/new/35402_bigcode_tiny/relations.json" \
-		"experiments/new/35402_bigcode_tiny/config.json"
+		"experiments/new/36565_bigcode_tiny" \
+		"experiments/new/36565_bigcode_tiny/transformers/computation_graph.py" \
+		"experiments/new/36565_bigcode_tiny/vllm/computation_graph.py" \
+		"experiments/new/36565_bigcode_tiny/relations.json" \
+		"experiments/new/36565_bigcode_tiny/config.json"
 	run_negative_case \
 		"experiments/new/olmoe_norm_topk_prob" \
 		"experiments/new/olmoe_norm_topk_prob/transformers/computation_graph.py" \
@@ -371,6 +372,12 @@ run_new_suite() {
 		"experiments/new/phimoe_router_jitter/vllm/computation_graph.py" \
 		"experiments/new/phimoe_router_jitter/relations.json" \
 		"experiments/new/phimoe_router_jitter/config.json"
+	run_negative_case \
+		"experiments/new/phi_qk_layernorm" \
+		"experiments/new/phi_qk_layernorm/transformers/computation_graph.py" \
+		"experiments/new/phi_qk_layernorm/vllm/computation_graph.py" \
+		"experiments/new/phi_qk_layernorm/relations.json" \
+		"experiments/new/phi_qk_layernorm/config.json"
 	run_negative_case \
 		"experiments/new/qwen1_logn_attn_official_long" \
 		"experiments/new/qwen1_logn_attn_official_long/transformers/computation_graph.py" \

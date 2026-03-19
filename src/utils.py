@@ -1,13 +1,16 @@
 import torch
 import math
+import re
 from config import DEVICE
 
 _UNIFIED_ATTENTION_CONFIG: dict | None = None
+_inv_cache_dict = None
 
 
 def configure_unified_attention_from_config_dict(config: dict | None) -> None:
-    global _UNIFIED_ATTENTION_CONFIG
+    global _UNIFIED_ATTENTION_CONFIG, _inv_cache_dict
     _UNIFIED_ATTENTION_CONFIG = dict(config) if config is not None else None
+    _inv_cache_dict = None
 
 
 def reset_unified_attention_config() -> None:
@@ -21,6 +24,11 @@ def _resolve_unified_attention_scale(
 ) -> float | None:
     if config is None:
         return None
+    if config.get("model_type") == "gemma2":
+        query_pre_attn_scalar = config.get("query_pre_attn_scalar")
+        if query_pre_attn_scalar is None:
+            return None
+        return 1.0 / math.sqrt(float(query_pre_attn_scalar))
     if config.get("model_type") != "jais":
         return None
     scale_qk_dot_by_d = config.get("mup_scale_qk_dot_by_d")
@@ -29,6 +37,39 @@ def _resolve_unified_attention_scale(
     if scale_qk_dot_by_d:
         return 1.0 / float(head_dim)
     return None
+
+
+def _resolve_rope_theta(config: dict | None) -> float:
+    if not config:
+        return 10000.0
+    rope_theta = config.get("rope_theta")
+    if rope_theta is None:
+        return 10000.0
+    return float(rope_theta)
+
+
+def _resolve_position_offset(
+    config: dict | None,
+    *,
+    side: str | None = None,
+) -> int:
+    if not config:
+        return 0
+    if side == "left":
+        for key in ("infercheck_left_position_offset", "left_position_offset"):
+            value = config.get(key)
+            if isinstance(value, int):
+                return value
+    if side == "right":
+        for key in ("infercheck_right_position_offset", "right_position_offset"):
+            value = config.get(key)
+            if isinstance(value, int):
+                return value
+    for key in ("infercheck_position_offset", "position_offset"):
+        value = config.get(key)
+        if isinstance(value, int):
+            return value
+    return 0
 
 
 def _should_force_jais_alibi(
@@ -44,6 +85,41 @@ def _should_force_jais_alibi(
     if name is None:
         return False
     return name.startswith("transformer.h.") and name.endswith(".attn.attn")
+
+
+def _should_use_gemma2_sdpa_shape(
+    config: dict | None,
+    name: str | None,
+) -> bool:
+    if config is None or config.get("model_type") != "gemma2":
+        return False
+    if name is None:
+        return False
+    return name.startswith("model.layers.") and name.endswith(".self_attn.attn")
+
+
+def _gemma2_layer_index(name: str | None) -> int | None:
+    if name is None:
+        return None
+    match = re.match(r"model\.layers\.(\d+)\.self_attn\.attn$", name)
+    if match is None:
+        return None
+    return int(match.group(1))
+
+
+def _gemma2_attention_type(config: dict | None, name: str | None) -> str:
+    if config is None:
+        return "full_attention"
+    layer_types = config.get("layer_types")
+    layer_idx = _gemma2_layer_index(name)
+    if not isinstance(layer_types, list) or layer_idx is None:
+        return "full_attention"
+    if layer_idx < 0 or layer_idx >= len(layer_types):
+        return "full_attention"
+    layer_type = layer_types[layer_idx]
+    if layer_type in {"full_attention", "sliding_attention"}:
+        return layer_type
+    return "full_attention"
 
 
 def _get_jais_alibi_slopes(num_heads: int) -> list[float]:
@@ -111,6 +187,11 @@ def _manual_causal_attention(
     manual_query = query.transpose(1, 0).contiguous()
     manual_key = key.transpose(1, 0).contiguous()
     manual_value = value.transpose(1, 0).contiguous()
+    if manual_query.shape[0] != manual_key.shape[0]:
+        assert manual_query.shape[0] % manual_key.shape[0] == 0
+        groups = manual_query.shape[0] // manual_key.shape[0]
+        manual_key = manual_key.repeat_interleave(groups, dim=0)
+        manual_value = manual_value.repeat_interleave(groups, dim=0)
     logits = torch.matmul(manual_query, manual_key.transpose(-1, -2))
     if scale is None:
         logits = logits / (query.shape[-1] ** 0.5)
@@ -133,6 +214,102 @@ def _manual_causal_attention(
 
     probs = torch.softmax(logits, dim=-1)
     return torch.matmul(probs, manual_value).transpose(1, 0).contiguous()
+
+
+def _make_causal_bool_mask(
+    query_length: int,
+    key_length: int,
+    *,
+    device: torch.device,
+) -> torch.Tensor:
+    return torch.tril(
+        torch.ones((1, 1, query_length, key_length), device=device, dtype=torch.bool)
+    )
+
+
+def _make_sliding_causal_bool_mask(
+    query_length: int,
+    key_length: int,
+    *,
+    sliding_window: int,
+    device: torch.device,
+) -> torch.Tensor:
+    q_idx = torch.arange(query_length, device=device).unsqueeze(-1)
+    k_idx = torch.arange(key_length, device=device).unsqueeze(0)
+    causal = k_idx <= q_idx
+    window = k_idx > (q_idx - sliding_window)
+    return (causal & window).unsqueeze(0).unsqueeze(0)
+
+
+def _gemma2_sdpa_attention(
+    query: torch.Tensor,
+    key: torch.Tensor,
+    value: torch.Tensor,
+    *,
+    scale: float | None,
+    name: str | None,
+) -> torch.Tensor:
+    batch_query = query.permute(1, 0, 2).unsqueeze(0).contiguous()
+    batch_key = key.permute(1, 0, 2).unsqueeze(0).contiguous()
+    batch_value = value.permute(1, 0, 2).unsqueeze(0).contiguous()
+
+    q_heads = batch_query.shape[1]
+    kv_heads = batch_key.shape[1]
+    if q_heads != kv_heads:
+        assert q_heads % kv_heads == 0
+        repeat = q_heads // kv_heads
+        batch_key = batch_key[:, :, None, :, :].expand(
+            batch_key.shape[0],
+            batch_key.shape[1],
+            repeat,
+            batch_key.shape[2],
+            batch_key.shape[3],
+        ).reshape(
+            batch_key.shape[0],
+            q_heads,
+            batch_key.shape[2],
+            batch_key.shape[3],
+        )
+        batch_value = batch_value[:, :, None, :, :].expand(
+            batch_value.shape[0],
+            batch_value.shape[1],
+            repeat,
+            batch_value.shape[2],
+            batch_value.shape[3],
+        ).reshape(
+            batch_value.shape[0],
+            q_heads,
+            batch_value.shape[2],
+            batch_value.shape[3],
+        )
+
+    if (
+        _gemma2_attention_type(_UNIFIED_ATTENTION_CONFIG, name) == "sliding_attention"
+        and _UNIFIED_ATTENTION_CONFIG is not None
+        and _UNIFIED_ATTENTION_CONFIG.get("sliding_window") is not None
+    ):
+        attn_mask = _make_sliding_causal_bool_mask(
+            batch_query.shape[-2],
+            batch_key.shape[-2],
+            sliding_window=int(_UNIFIED_ATTENTION_CONFIG["sliding_window"]),
+            device=batch_query.device,
+        )
+    else:
+        attn_mask = _make_causal_bool_mask(
+            batch_query.shape[-2],
+            batch_key.shape[-2],
+            device=batch_query.device,
+        )
+    batch_output = torch.nn.functional.scaled_dot_product_attention(
+        batch_query,
+        batch_key,
+        batch_value,
+        attn_mask=attn_mask,
+        dropout_p=0.0,
+        is_causal=False,
+        scale=scale,
+    )
+    return batch_output.squeeze(0).permute(1, 0, 2).contiguous()
 
 
 def naive_attention(
@@ -193,6 +370,8 @@ def naive_attention(
                 dtype=query.dtype,
             ),
         )
+    if _should_use_gemma2_sdpa_shape(_UNIFIED_ATTENTION_CONFIG, name):
+        return _gemma2_sdpa_attention(query, key, value, scale=scale, name=name)
 
     sdpa_attn_output = torch.nn.functional.scaled_dot_product_attention(
         sdpa_query,
@@ -218,11 +397,12 @@ def all_reduce(a, b, **kwargs):
 torch.ops.vllm.all_reduce = all_reduce
 
 
-def make_rotary_inv_cache(shape, dtype, device=DEVICE):
+def make_rotary_inv_cache(shape, dtype, device=DEVICE, *, base: float | None = None):
     assert len(shape) >= 1, "Rotary inv cache must be at least 1D"
     dim = shape[0]
     assert dim > 0, "Rotary inv cache dimension must be positive"
-    base = 10000.0
+    if base is None:
+        base = _resolve_rope_theta(_UNIFIED_ATTENTION_CONFIG)
     idx = torch.arange(0, dim, 2, device=device, dtype=torch.float32)
     inv = base ** (idx / dim)
     inv_freq = 1.0 / inv
@@ -230,17 +410,14 @@ def make_rotary_inv_cache(shape, dtype, device=DEVICE):
     return inv_freq.to(dtype=dtype)
 
 
-_inv_cache_dict = None
-
-
-def make_rotary_cos_sin_cache(shape, dtype, device=DEVICE):
+def make_rotary_cos_sin_cache(shape, dtype, device=DEVICE, *, position_offset: int = 0):
     assert len(shape) >= 2, "Rotary cos/sin cache must be at least 2D"
     seq_len, dim2 = shape[0], shape[-1]
     if _inv_cache_dict is not None:
         inv = _inv_cache_dict
     else:
         inv = make_rotary_inv_cache((dim2,), torch.float32, device=device)
-    positions = torch.arange(seq_len, device=device, dtype=torch.float32)
+    positions = torch.arange(seq_len, device=device, dtype=torch.float32) + float(position_offset)
     angles = torch.outer(positions, inv)
     cos = torch.cos(angles)
     sin = torch.sin(angles)
@@ -250,13 +427,13 @@ def make_rotary_cos_sin_cache(shape, dtype, device=DEVICE):
     return cache.to(dtype=dtype)
 
 
-def make_rotary_freqs_ci(shape, dtype, device=DEVICE):
+def make_rotary_freqs_ci(shape, dtype, device=DEVICE, *, position_offset: int = 0):
     assert len(shape) >= 2, "Rotary freqs_ci must be at least 2D"
     seq_len = shape[0]
     complex_dim = shape[-1]
     real_dim = complex_dim * 2
     inv = make_rotary_inv_cache((real_dim,), torch.float32, device=device)
-    positions = torch.arange(seq_len, device=device, dtype=torch.float32)
+    positions = torch.arange(seq_len, device=device, dtype=torch.float32) + float(position_offset)
     angles = torch.outer(positions, inv)
     freqs = torch.polar(torch.ones_like(angles), angles)
     for _ in shape[1:-1]:
@@ -268,11 +445,13 @@ def rotary_cos_sin_cache_from_inv(
     inv_freq: torch.Tensor,
     seq_len: int,
     dtype: torch.dtype | str,
+    *,
+    position_offset: int = 0,
 ) -> torch.Tensor:
     if isinstance(dtype, str):
         dtype = getattr(torch, dtype)
     inv = inv_freq.to(dtype=torch.float32)
-    positions = torch.arange(seq_len, device=inv.device, dtype=torch.float32)
+    positions = torch.arange(seq_len, device=inv.device, dtype=torch.float32) + float(position_offset)
     angles = torch.outer(positions, inv)
     cos = torch.cos(angles)
     sin = torch.sin(angles)
@@ -280,12 +459,47 @@ def rotary_cos_sin_cache_from_inv(
     return cache.to(dtype=dtype)
 
 
-def special_input_value(name: str, dtype_obj):
+def _materialize_position_like_input(
+    shape,
+    dtype: torch.dtype,
+    *,
+    position_offset: int,
+):
+    if not isinstance(shape, tuple) or not all(isinstance(dim, int) for dim in shape):
+        return None
+    if len(shape) == 0:
+        return torch.tensor(position_offset, dtype=dtype, device=DEVICE)
+    values = torch.arange(
+        position_offset,
+        position_offset + shape[-1],
+        dtype=dtype,
+        device=DEVICE,
+    )
+    view_shape = (1,) * (len(shape) - 1) + (shape[-1],)
+    values = values.view(view_shape)
+    return values.expand(shape)
+
+
+def special_input_value_with_context(
+    name: str,
+    dtype_obj,
+    context: dict | None,
+    *,
+    side: str | None = None,
+):
     shape = dtype_obj.shape
     dtype = getattr(dtype_obj, "dtype", torch.float32)
     if shape is None:
         return None
     lname = name.lower()
+    if "position_ids" in lname or lname.endswith("positions") or lname == "positions":
+        if isinstance(dtype, torch.dtype) and dtype in (torch.long, torch.int64, torch.int32):
+            position_offset = _resolve_position_offset(context, side=side)
+            return _materialize_position_like_input(
+                shape,
+                dtype,
+                position_offset=position_offset,
+            )
     if "inv_freqs" in lname or ("inv" in lname and "freq" in lname):
         shape = dtype_obj.shape
         shape = list(shape)
@@ -300,10 +514,22 @@ def special_input_value(name: str, dtype_obj):
         or ("cos" in lname and "sin" in lname and "cache" in lname)
         or "rotary_cache" in lname
     ):
-        return make_rotary_cos_sin_cache(shape, dtype)
+        return make_rotary_cos_sin_cache(
+            shape,
+            dtype,
+            position_offset=_resolve_position_offset(context, side=side),
+        )
     if "freqs_ci" in lname or ("rotary" in lname and "freq" in lname and "ci" in lname):
-        return make_rotary_freqs_ci(shape, dtype)
+        return make_rotary_freqs_ci(
+            shape,
+            dtype,
+            position_offset=_resolve_position_offset(context, side=side),
+        )
     return None
+
+
+def special_input_value(name: str, dtype_obj):
+    return special_input_value_with_context(name, dtype_obj, _UNIFIED_ATTENTION_CONFIG)
 
 
 def hf_to_vllm_qkv(weight: torch.Tensor, num_heads: int):

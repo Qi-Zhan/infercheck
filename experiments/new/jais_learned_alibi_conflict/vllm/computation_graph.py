@@ -322,7 +322,7 @@ class GraphModule(torch.nn.Module):
             add: "f32[s44, 1088]" = embedding + embedding_1;  embedding = embedding_1 = None
             
              # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/vllm/model_executor/models/jais.py:296 in forward, code: hidden_states *= torch.tensor(
-            tensor: "f32[]" = torch.tensor(9.1705785388303, dtype = torch.float32)
+            tensor: "f32[]" = torch.tensor(9.1705785388303, dtype = torch.float32, device = device(type='cuda'))
             add *= tensor;  imul: "f32[s44, 1088]" = add;  add = tensor = None
             
              # File: /home/anonymous/anaconda3/envs/vllm/lib/python3.10/site-packages/vllm/model_executor/models/jais.py:222 in forward, code: hidden_states = self.ln_1(hidden_states)

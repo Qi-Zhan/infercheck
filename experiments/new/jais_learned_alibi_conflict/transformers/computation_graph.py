@@ -4,7 +4,7 @@ class GraphModule(torch.nn.Module):
         l_position_ids_ = L_position_ids_
         l_self_modules_wte_parameters_weight_ = L_self_modules_wte_parameters_weight_
         l_self_modules_wpe_parameters_weight_ = L_self_modules_wpe_parameters_weight_
-        causal_bias: "b8[1, 1, 2048, 2048]" = torch.tril(torch.ones((2048, 2048), dtype = torch.bool, device = torch.device(type='cpu'))).view(1, 1, 2048, 2048)
+        causal_bias: "b8[1, 1, 2048, 2048]" = torch.tril(torch.ones((2048, 2048), dtype = torch.bool, device = torch.device(type='cuda'))).view(1, 1, 2048, 2048)
         l_self_modules_h_modules_0_modules_ln_1_parameters_weight_ = L_self_modules_h_modules_0_modules_ln_1_parameters_weight_
         l_self_modules_h_modules_0_modules_ln_1_parameters_bias_ = L_self_modules_h_modules_0_modules_ln_1_parameters_bias_
         l_self_modules_h_modules_0_modules_attn_modules_c_attn_parameters_bias_ = L_self_modules_h_modules_0_modules_attn_modules_c_attn_parameters_bias_
@@ -234,7 +234,7 @@ class GraphModule(torch.nn.Module):
         hidden_states: "f32[1, s70, 1088]" = inputs_embeds + position_embeds;  inputs_embeds = position_embeds = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:948 in forward, code: hidden_states *= torch.tensor(
-        tensor: "f32[]" = torch.tensor(9.1705785388303, dtype = torch.float32, device = device(type='cpu'))
+        tensor: "f32[]" = torch.tensor(9.1705785388303, dtype = torch.float32, device = device(type='cuda'))
         hidden_states *= tensor;  hidden_states_1: "f32[1, s70, 1088]" = hidden_states;  hidden_states = tensor = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:956 in forward, code: hidden_states = self.drop(hidden_states)
@@ -283,7 +283,7 @@ class GraphModule(torch.nn.Module):
         attn_weights: "f32[1, 17, s70, s70]" = torch.matmul(query_1, transpose);  query_1 = transpose = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
-        full: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        full: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cuda'))
         attn_weights_1: "f32[1, 17, s70, s70]" = attn_weights / full;  attn_weights = full = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
@@ -292,7 +292,7 @@ class GraphModule(torch.nn.Module):
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
         full_1: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
-        mask_value: "f32[]" = full_1.to(device(type='cpu'));  full_1 = None
+        mask_value: "f32[]" = full_1.to(device(type='cuda'));  full_1 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
         to_1: "f32[1, 17, s70, s70]" = attn_weights_1.to(torch.float32);  attn_weights_1 = None
@@ -412,7 +412,7 @@ class GraphModule(torch.nn.Module):
         attn_weights_6: "f32[1, 17, s70, s70]" = torch.matmul(query_3, transpose_1);  query_3 = transpose_1 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
-        full_2: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        full_2: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cuda'))
         attn_weights_7: "f32[1, 17, s70, s70]" = attn_weights_6 / full_2;  attn_weights_6 = full_2 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
@@ -421,7 +421,7 @@ class GraphModule(torch.nn.Module):
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
         full_3: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
-        mask_value_1: "f32[]" = full_3.to(device(type='cpu'));  full_3 = None
+        mask_value_1: "f32[]" = full_3.to(device(type='cuda'));  full_3 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
         to_3: "f32[1, 17, s70, s70]" = attn_weights_7.to(torch.float32);  attn_weights_7 = None
@@ -541,7 +541,7 @@ class GraphModule(torch.nn.Module):
         attn_weights_12: "f32[1, 17, s70, s70]" = torch.matmul(query_5, transpose_2);  query_5 = transpose_2 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
-        full_4: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        full_4: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cuda'))
         attn_weights_13: "f32[1, 17, s70, s70]" = attn_weights_12 / full_4;  attn_weights_12 = full_4 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
@@ -550,7 +550,7 @@ class GraphModule(torch.nn.Module):
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
         full_5: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
-        mask_value_2: "f32[]" = full_5.to(device(type='cpu'));  full_5 = None
+        mask_value_2: "f32[]" = full_5.to(device(type='cuda'));  full_5 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
         to_5: "f32[1, 17, s70, s70]" = attn_weights_13.to(torch.float32);  attn_weights_13 = None
@@ -670,7 +670,7 @@ class GraphModule(torch.nn.Module):
         attn_weights_18: "f32[1, 17, s70, s70]" = torch.matmul(query_7, transpose_3);  query_7 = transpose_3 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
-        full_6: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        full_6: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cuda'))
         attn_weights_19: "f32[1, 17, s70, s70]" = attn_weights_18 / full_6;  attn_weights_18 = full_6 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
@@ -679,7 +679,7 @@ class GraphModule(torch.nn.Module):
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
         full_7: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
-        mask_value_3: "f32[]" = full_7.to(device(type='cpu'));  full_7 = None
+        mask_value_3: "f32[]" = full_7.to(device(type='cuda'));  full_7 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
         to_7: "f32[1, 17, s70, s70]" = attn_weights_19.to(torch.float32);  attn_weights_19 = None
@@ -799,7 +799,7 @@ class GraphModule(torch.nn.Module):
         attn_weights_24: "f32[1, 17, s70, s70]" = torch.matmul(query_9, transpose_4);  query_9 = transpose_4 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
-        full_8: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        full_8: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cuda'))
         attn_weights_25: "f32[1, 17, s70, s70]" = attn_weights_24 / full_8;  attn_weights_24 = full_8 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
@@ -808,7 +808,7 @@ class GraphModule(torch.nn.Module):
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
         full_9: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
-        mask_value_4: "f32[]" = full_9.to(device(type='cpu'));  full_9 = None
+        mask_value_4: "f32[]" = full_9.to(device(type='cuda'));  full_9 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
         to_9: "f32[1, 17, s70, s70]" = attn_weights_25.to(torch.float32);  attn_weights_25 = None
@@ -928,7 +928,7 @@ class GraphModule(torch.nn.Module):
         attn_weights_30: "f32[1, 17, s70, s70]" = torch.matmul(query_11, transpose_5);  query_11 = transpose_5 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
-        full_10: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        full_10: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cuda'))
         attn_weights_31: "f32[1, 17, s70, s70]" = attn_weights_30 / full_10;  attn_weights_30 = full_10 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
@@ -937,7 +937,7 @@ class GraphModule(torch.nn.Module):
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
         full_11: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
-        mask_value_5: "f32[]" = full_11.to(device(type='cpu'));  full_11 = None
+        mask_value_5: "f32[]" = full_11.to(device(type='cuda'));  full_11 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
         to_11: "f32[1, 17, s70, s70]" = attn_weights_31.to(torch.float32);  attn_weights_31 = None
@@ -1057,7 +1057,7 @@ class GraphModule(torch.nn.Module):
         attn_weights_36: "f32[1, 17, s70, s70]" = torch.matmul(query_13, transpose_6);  query_13 = transpose_6 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
-        full_12: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        full_12: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cuda'))
         attn_weights_37: "f32[1, 17, s70, s70]" = attn_weights_36 / full_12;  attn_weights_36 = full_12 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
@@ -1066,7 +1066,7 @@ class GraphModule(torch.nn.Module):
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
         full_13: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
-        mask_value_6: "f32[]" = full_13.to(device(type='cpu'));  full_13 = None
+        mask_value_6: "f32[]" = full_13.to(device(type='cuda'));  full_13 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
         to_13: "f32[1, 17, s70, s70]" = attn_weights_37.to(torch.float32);  attn_weights_37 = None
@@ -1186,7 +1186,7 @@ class GraphModule(torch.nn.Module):
         attn_weights_42: "f32[1, 17, s70, s70]" = torch.matmul(query_15, transpose_7);  query_15 = transpose_7 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
-        full_14: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        full_14: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cuda'))
         attn_weights_43: "f32[1, 17, s70, s70]" = attn_weights_42 / full_14;  attn_weights_42 = full_14 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
@@ -1195,7 +1195,7 @@ class GraphModule(torch.nn.Module):
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
         full_15: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
-        mask_value_7: "f32[]" = full_15.to(device(type='cpu'));  full_15 = None
+        mask_value_7: "f32[]" = full_15.to(device(type='cuda'));  full_15 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
         to_15: "f32[1, 17, s70, s70]" = attn_weights_43.to(torch.float32);  attn_weights_43 = None
@@ -1315,7 +1315,7 @@ class GraphModule(torch.nn.Module):
         attn_weights_48: "f32[1, 17, s70, s70]" = torch.matmul(query_17, transpose_8);  query_17 = transpose_8 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
-        full_16: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        full_16: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cuda'))
         attn_weights_49: "f32[1, 17, s70, s70]" = attn_weights_48 / full_16;  attn_weights_48 = full_16 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
@@ -1324,7 +1324,7 @@ class GraphModule(torch.nn.Module):
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
         full_17: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
-        mask_value_8: "f32[]" = full_17.to(device(type='cpu'));  full_17 = None
+        mask_value_8: "f32[]" = full_17.to(device(type='cuda'));  full_17 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
         to_17: "f32[1, 17, s70, s70]" = attn_weights_49.to(torch.float32);  attn_weights_49 = None
@@ -1444,7 +1444,7 @@ class GraphModule(torch.nn.Module):
         attn_weights_54: "f32[1, 17, s70, s70]" = torch.matmul(query_19, transpose_9);  query_19 = transpose_9 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
-        full_18: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        full_18: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cuda'))
         attn_weights_55: "f32[1, 17, s70, s70]" = attn_weights_54 / full_18;  attn_weights_54 = full_18 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
@@ -1453,7 +1453,7 @@ class GraphModule(torch.nn.Module):
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
         full_19: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
-        mask_value_9: "f32[]" = full_19.to(device(type='cpu'));  full_19 = None
+        mask_value_9: "f32[]" = full_19.to(device(type='cuda'));  full_19 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
         to_19: "f32[1, 17, s70, s70]" = attn_weights_55.to(torch.float32);  attn_weights_55 = None
@@ -1573,7 +1573,7 @@ class GraphModule(torch.nn.Module):
         attn_weights_60: "f32[1, 17, s70, s70]" = torch.matmul(query_21, transpose_10);  query_21 = transpose_10 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
-        full_20: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        full_20: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cuda'))
         attn_weights_61: "f32[1, 17, s70, s70]" = attn_weights_60 / full_20;  attn_weights_60 = full_20 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
@@ -1582,7 +1582,7 @@ class GraphModule(torch.nn.Module):
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
         full_21: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
-        mask_value_10: "f32[]" = full_21.to(device(type='cpu'));  full_21 = None
+        mask_value_10: "f32[]" = full_21.to(device(type='cuda'));  full_21 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
         to_21: "f32[1, 17, s70, s70]" = attn_weights_61.to(torch.float32);  attn_weights_61 = None
@@ -1702,7 +1702,7 @@ class GraphModule(torch.nn.Module):
         attn_weights_66: "f32[1, 17, s70, s70]" = torch.matmul(query_23, transpose_11);  query_23 = transpose_11 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
-        full_22: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        full_22: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cuda'))
         attn_weights_67: "f32[1, 17, s70, s70]" = attn_weights_66 / full_22;  attn_weights_66 = full_22 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
@@ -1711,7 +1711,7 @@ class GraphModule(torch.nn.Module):
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
         full_23: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
-        mask_value_11: "f32[]" = full_23.to(device(type='cpu'));  full_23 = None
+        mask_value_11: "f32[]" = full_23.to(device(type='cuda'));  full_23 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
         to_23: "f32[1, 17, s70, s70]" = attn_weights_67.to(torch.float32);  attn_weights_67 = None
@@ -1831,7 +1831,7 @@ class GraphModule(torch.nn.Module):
         attn_weights_72: "f32[1, 17, s70, s70]" = torch.matmul(query_25, transpose_12);  query_25 = transpose_12 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
-        full_24: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        full_24: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cuda'))
         attn_weights_73: "f32[1, 17, s70, s70]" = attn_weights_72 / full_24;  attn_weights_72 = full_24 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
@@ -1840,7 +1840,7 @@ class GraphModule(torch.nn.Module):
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
         full_25: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
-        mask_value_12: "f32[]" = full_25.to(device(type='cpu'));  full_25 = None
+        mask_value_12: "f32[]" = full_25.to(device(type='cuda'));  full_25 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
         to_25: "f32[1, 17, s70, s70]" = attn_weights_73.to(torch.float32);  attn_weights_73 = None
@@ -1960,7 +1960,7 @@ class GraphModule(torch.nn.Module):
         attn_weights_78: "f32[1, 17, s70, s70]" = torch.matmul(query_27, transpose_13);  query_27 = transpose_13 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:239 in _attn, code: attn_weights = attn_weights / torch.full(
-        full_26: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cpu'))
+        full_26: "f32[]" = torch.full([], 64.0, dtype = torch.float32, device = device(type='cuda'))
         attn_weights_79: "f32[1, 17, s70, s70]" = attn_weights_78 / full_26;  attn_weights_78 = full_26 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:250 in _attn, code: causal_mask = self.bias[:, :, key_length - query_length : key_length, :key_length]
@@ -1969,7 +1969,7 @@ class GraphModule(torch.nn.Module):
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:254 in _attn, code: mask_value = torch.full([], mask_value, dtype=attn_weights.dtype).to(attn_weights.device)
         full_27: "f32[]" = torch.full([], -3.4028234663852886e+38, dtype = torch.float32)
-        mask_value_13: "f32[]" = full_27.to(device(type='cpu'));  full_27 = None
+        mask_value_13: "f32[]" = full_27.to(device(type='cuda'));  full_27 = None
         
          # File: /home/anonymous/.cache/huggingface/modules/transformers_modules/jais_learned_model/modeling_jais.py:255 in _attn, code: attn_weights = torch.where(causal_mask, attn_weights.to(attn_weights.dtype), mask_value)
         to_27: "f32[1, 17, s70, s70]" = attn_weights_79.to(torch.float32);  attn_weights_79 = None

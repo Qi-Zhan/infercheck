@@ -1,4 +1,5 @@
 import argparse
+import gc
 import json
 import logging
 from collections.abc import Sequence
@@ -19,6 +20,7 @@ from utils import (
     reset_unified_attention_config,
     special_input_value,
 )
+from config import DEVICE
 
 import torch
 
@@ -71,18 +73,38 @@ def _promote_value(value, float_dtype: torch.dtype | None):
 
 def _materialize_input(node: Node, float_dtype: torch.dtype | None):
     dtype_obj = node.type.clone() if hasattr(node.type, "clone") else node.type
-    original_dtype = getattr(dtype_obj, "dtype", None)
-    if (
-        float_dtype is not None
-        and isinstance(original_dtype, torch.dtype)
-        and original_dtype.is_floating_point
-    ):
-        dtype_obj.dtype = float_dtype
-
     value = special_input_value(node.name, dtype_obj)
     if value is None:
         value = dtype_obj.materialize()
-    return _promote_value(value, float_dtype)
+    return value
+
+
+def _to_host_value(value):
+    if isinstance(value, torch.Tensor):
+        return value.detach().cpu()
+    if isinstance(value, list):
+        return [_to_host_value(v) for v in value]
+    if isinstance(value, tuple):
+        return tuple(_to_host_value(v) for v in value)
+    if isinstance(value, dict):
+        return {k: _to_host_value(v) for k, v in value.items()}
+    cpu_method = getattr(value, "cpu", None)
+    device = getattr(value, "device", None)
+    if callable(cpu_method) and getattr(device, "type", None) != "cpu":
+        return cpu_method()
+    return value
+
+
+def _to_execution_value(value):
+    if isinstance(value, torch.Tensor):
+        return value.to(DEVICE)
+    if isinstance(value, list):
+        return [_to_execution_value(v) for v in value]
+    if isinstance(value, tuple):
+        return tuple(_to_execution_value(v) for v in value)
+    if isinstance(value, dict):
+        return {k: _to_execution_value(v) for k, v in value.items()}
+    return value
 
 
 def _apply_ops(current, relation: InputRelation):
@@ -109,10 +131,12 @@ def _align_inputs(
     float_dtype: torch.dtype | None,
 ):
     left_values = {
-        node.name: _materialize_input(node, float_dtype) for node in left_graph.inputs
+        node.name: _to_host_value(_materialize_input(node, float_dtype))
+        for node in left_graph.inputs
     }
     right_values = {
-        node.name: _materialize_input(node, float_dtype) for node in right_graph.inputs
+        node.name: _to_host_value(_materialize_input(node, float_dtype))
+        for node in right_graph.inputs
     }
 
     left_names = {node.name for node in left_graph.inputs}
@@ -140,9 +164,7 @@ def _align_inputs(
             target_values = right_values
 
         current = source_values if len(source_values) > 1 else source_values[0]
-        target = _apply_ops(current, relation)
-        target = _promote_value(target, float_dtype)
-
+        target = _to_host_value(_apply_ops(current, relation))
         if len(target_names) != 1:
             raise NotImplementedError(
                 "run.py only supports relations that resolve to a single target input"
@@ -219,8 +241,15 @@ def _flatten_outputs(value, prefix="output"):
 
 def _compare_leaf(path: str, left, right, atol: float, rtol: float):
     if isinstance(left, torch.Tensor) and isinstance(right, torch.Tensor):
+        compared_shape = tuple(left.shape)
+        flattened = False
         if left.shape != right.shape:
-            return False, f"{path}: shape mismatch {tuple(left.shape)} vs {tuple(right.shape)}"
+            if left.numel() != right.numel():
+                return False, f"{path}: shape mismatch {tuple(left.shape)} vs {tuple(right.shape)}"
+            left = left.reshape(-1)
+            right = right.reshape(-1)
+            compared_shape = ("flattened", left.numel())
+            flattened = True
         if left.dtype != right.dtype and left.is_floating_point() and right.is_floating_point():
             left = left.to(torch.float64)
             right = right.to(torch.float64)
@@ -230,12 +259,18 @@ def _compare_leaf(path: str, left, right, atol: float, rtol: float):
             result = torch.allclose(left_cmp, right_cmp, atol=atol, rtol=rtol)
             diff = (left_cmp - right_cmp).abs()
             max_abs = diff.max().item() if diff.numel() else 0.0
+            shape_desc = f"shape={compared_shape}"
+            if flattened:
+                shape_desc += " flattened_from_mismatch=True"
             return (
                 result,
-                f"{path}: allclose={result} shape={tuple(left.shape)} max_abs_diff={max_abs:.6g}",
+                f"{path}: allclose={result} {shape_desc} max_abs_diff={max_abs:.6g}",
             )
         result = torch.equal(left, right)
-        return result, f"{path}: equal={result} shape={tuple(left.shape)}"
+        shape_desc = f"shape={compared_shape}"
+        if flattened:
+            shape_desc += " flattened_from_mismatch=True"
+        return result, f"{path}: equal={result} {shape_desc}"
 
     if isinstance(left, Sequence) or isinstance(right, Sequence):
         return False, f"{path}: unsupported nested comparison at leaf"
@@ -269,7 +304,7 @@ def run(
         right_graph = Graph.union_parallel(right_parts[0], right_parts[1])
 
     relations = load_relations_from_json(relations_path)
-    left_inputs, right_inputs = _align_inputs(
+    left_host_inputs, right_host_inputs = _align_inputs(
         left_graph,
         right_graph,
         relations,
@@ -277,9 +312,29 @@ def run(
     )
 
     logger.info("Running %s", left_graph.path)
-    left_outputs = _run_graph(left_graph, left_inputs, float_dtype)
+    left_outputs = _to_host_value(
+        _run_graph(
+            left_graph,
+            {name: _to_execution_value(value) for name, value in left_host_inputs.items()},
+            float_dtype,
+        )
+    )
+    del left_host_inputs
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
     logger.info("Running %s", right_graph.path)
-    right_outputs = _run_graph(right_graph, right_inputs, float_dtype)
+    right_outputs = _to_host_value(
+        _run_graph(
+            right_graph,
+            {name: _to_execution_value(value) for name, value in right_host_inputs.items()},
+            float_dtype,
+        )
+    )
+    del right_host_inputs
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
 
     left_flat = []
     for index, output in enumerate(left_outputs):

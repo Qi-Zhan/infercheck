@@ -414,11 +414,49 @@ class EffectfulRewriter(ast.NodeTransformer):
         )
 
 
+class InplaceMethodResultRewriter(ast.NodeTransformer):
+    def _inplace_base_name(self, value: ast.AST) -> str | None:
+        if not isinstance(value, ast.Call):
+            return None
+        if not isinstance(value.func, ast.Attribute):
+            return None
+        method_name = value.func.attr
+        if not method_name.endswith("_"):
+            return None
+        if method_name.startswith("__"):
+            return None
+        base = value.func.value
+        if isinstance(base, ast.Name):
+            return base.id
+        return None
+
+    def visit_Assign(self, node: ast.Assign):
+        self.generic_visit(node)
+        if len(node.targets) != 1 or not isinstance(node.targets[0], ast.Name):
+            return node
+        base_name = self._inplace_base_name(node.value)
+        if base_name is None or node.targets[0].id == base_name:
+            return node
+        node.targets = [ast.Name(id=base_name, ctx=ast.Store())]
+        return node
+
+    def visit_AnnAssign(self, node: ast.AnnAssign):
+        self.generic_visit(node)
+        if not isinstance(node.target, ast.Name):
+            return node
+        base_name = self._inplace_base_name(node.value)
+        if base_name is None or node.target.id == base_name:
+            return node
+        node.target = ast.Name(id=base_name, ctx=ast.Store())
+        return node
+
+
 def inplace_rewrite(tree: ast.AST) -> ast.AST:
     collector = EffectfulSubmodCollector()
     collector.visit(tree)
     rewriter = EffectfulRewriter(collector.effectful)
     tree = rewriter.visit(tree)
+    tree = InplaceMethodResultRewriter().visit(tree)
     ast.fix_missing_locations(tree)
     return tree
 

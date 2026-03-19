@@ -34,6 +34,7 @@ class Pattern:
 class AtomPattern(Pattern):
     name: str
     shape: tuple[int, ...] | None = None
+    dtype: Any = None
 
     def match(self, node: Node, binding: dict, egraph: EGraph):
         if not isinstance(node, Node):
@@ -311,6 +312,23 @@ def _collect_input_shapes(pattern: Pattern) -> dict[str, tuple[int, ...]]:
                 shapes[name] = shape
     return shapes
 
+
+def _collect_input_dtypes(pattern: Pattern) -> dict[str, Any]:
+    dtypes: dict[str, Any] = {}
+    if isinstance(pattern, AtomPattern):
+        if pattern.dtype is not None:
+            dtypes[pattern.name] = pattern.dtype
+        return dtypes
+    if isinstance(pattern, OpPattern):
+        for child in _iter_pattern_children(pattern):
+            for name, dtype in _collect_input_dtypes(child).items():
+                if name in dtypes and dtypes[name] != dtype:
+                    raise ValueError(
+                        f"Conflicting dtypes for atom {name}: {dtypes[name]} vs {dtype}"
+                    )
+                dtypes[name] = dtype
+    return dtypes
+
 def _infer_rule_input_shapes(
     lhs: Pattern,
     rhs: Pattern,
@@ -367,6 +385,7 @@ class Rule:
         self.validation_method = None
         self.validation_reason = None
         self.input_shapes = _infer_rule_input_shapes(lhs, rhs)
+        self.input_dtypes = _collect_input_dtypes(lhs) | _collect_input_dtypes(rhs)
 
     def match_nodes(self, node1: Node, node2: Node, egraph: EGraph) -> bool:
 
@@ -462,6 +481,18 @@ def build_pattern(node: ExtractNode, eg: EGraph, root_map: dict[int, str]) -> Pa
             return value.__class__([_extract_enode_shape(item) for item in value])
         return None
 
+    def _extract_enode_dtype(value) -> Any:
+        if isinstance(value, ExtractNode):
+            enode = eg.G.id2node[value.id]
+            if enode.type is None:
+                return None
+            return getattr(enode.type, "dtype", None)
+        elif isinstance(value, (list, tuple)):
+            if isinstance(value, torch.Size):
+                return tuple(_extract_enode_dtype(item) for item in value)
+            return value.__class__([_extract_enode_dtype(item) for item in value])
+        return None
+
     if isinstance(node, torch.Size):
         return ConstPattern(value=tuple(node))
     elif isinstance(node, (tuple, list)):
@@ -477,9 +508,10 @@ def build_pattern(node: ExtractNode, eg: EGraph, root_map: dict[int, str]) -> Pa
         )
     elif isinstance(node, ExtractNode):
         shape = eg.G.id2node[node.id].type.shape
+        dtype = getattr(eg.G.id2node[node.id].type, "dtype", None)
         nid = eg.find(node.id)
         if nid in root_map:
-            return AtomPattern(name=root_map[nid], shape=shape)
+            return AtomPattern(name=root_map[nid], shape=shape, dtype=dtype)
         assert node.op != "input"
         args_pattern = [build_pattern(arg, eg, root_map) for arg in node.args]
         kwargs_patterns = {

@@ -21,6 +21,8 @@ from relation import (
     relates,
     UnRelated,
     Padding,
+    Flatten,
+    Cast,
     Reshape,
     Transpose,
     HF2VLLM,
@@ -41,6 +43,8 @@ class InputRelation:
     # tuple of operations describing how left transforms to right
     kind: list[
         Union[
+            Flatten,
+            Cast,
             Reshape,
             Transpose,
             Padding,
@@ -212,22 +216,38 @@ def infer_special_relations(
 ) -> list[InputRelation]:
     """Infer special relations like input_ids, etc."""
     relations: list[InputRelation] = []
-    special_names = ["input_ids", "inputs_embeds_", "position"]
     removed_names = []
-    for name in special_names:
-        for na in nodes_a:
-            if name in na:
-                for nb in nodes_b:
-                    if name in nb:
-                        relations.append(InputRelation(kind=(), left=[na], right=[nb]))
-                        removed_names.append((na, nb))
-                        break
-                else:
-                    assert False, f"Missing special node {name} in second graph"
+    for na in list(nodes_a):
+        for nb in list(nodes_b):
+            if "input_ids" in na and "input_ids" in nb:
+                relations.append(
+                    InputRelation(
+                        kind=[Flatten(), Cast(dtype_name="int32")],
+                        left=[na],
+                        right=[nb],
+                    )
+                )
+                removed_names.append((na, nb))
+                break
+            if "position" in na and "position" in nb:
+                relations.append(
+                    InputRelation(
+                        kind=[Flatten()],
+                        left=[na],
+                        right=[nb],
+                    )
+                )
+                removed_names.append((na, nb))
+                break
+            if "inputs_embeds_" in na and "inputs_embeds_" in nb:
+                relations.append(InputRelation(kind=(), left=[na], right=[nb]))
+                removed_names.append((na, nb))
                 break
     for na, nb in removed_names:
-        nodes_a.remove(na)
-        nodes_b.remove(nb)
+        if na in nodes_a:
+            nodes_a.remove(na)
+        if nb in nodes_b:
+            nodes_b.remove(nb)
     return relations
 
 

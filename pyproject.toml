@@ -9,6 +9,7 @@ dependencies = [
     "dataclasses-json>=0.6.7",
     "numpy>=2.4.2",
     "openai>=2.24.0",
+    "pytest>=9.0.2",
     "safetensors>=0.7.0",
     "torch==2.10.0",
     "z3-solver>=4.16.0.0",

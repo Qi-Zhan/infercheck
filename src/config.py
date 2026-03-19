@@ -5,6 +5,10 @@ from pathlib import Path
 import colorlog
 import torch
 
+from gpu_select import auto_select_visible_gpu
+
+_AUTO_SELECTED_GPU = auto_select_visible_gpu()
+
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 SHAPE_DIV = int(os.environ.get("SHAPE_DIV", "1"))
 

@@ -112,6 +112,7 @@ def _augment_rotary_input_relations(
     left_graph: Graph,
     right_graph: Graph,
     input_relations: list[InputRelation],
+    config: dict | None = None,
 ) -> tuple[list[InputRelation], bool]:
     existing_pairs = {
         (tuple(rel.left), tuple(rel.right), rel.reverse) for rel in input_relations
@@ -119,6 +120,11 @@ def _augment_rotary_input_relations(
     left_rotary = [n for n in left_graph.inputs if _is_rotary_inv_name(n.name)]
     right_rotary = [n for n in right_graph.inputs if _is_rotary_cache_name(n.name)]
     added = False
+    position_offset = 0
+    if config is not None:
+        raw_offset = config.get("infercheck_position_offset")
+        if isinstance(raw_offset, int):
+            position_offset = raw_offset
     for left in left_rotary:
         left_shape = getattr(left.type, "shape", None)
         if not (isinstance(left_shape, tuple) and len(left_shape) == 1):
@@ -147,6 +153,7 @@ def _augment_rotary_input_relations(
                         RotaryInvToCosSin(
                             seq_len=right_shape[0],
                             dtype_name=str(right_dtype).split(".")[-1],
+                            position_offset=position_offset,
                         )
                     ],
                     left=[left.name],
@@ -241,7 +248,7 @@ def _compare_impl(
     logger.info("Loading input relations from %s", relations_path)
     input_relations = load_relations_from_json(relations_path)
     input_relations, rotary_special_mode = _augment_rotary_input_relations(
-        f, g, input_relations
+        f, g, input_relations, config=config_dict
     )
     egraph.build_equivalence_on_parameters(f, g, input_relations)
     egraph.rebuild_all()
@@ -414,6 +421,8 @@ def find_matches(
                 continue
             a_node = egraph.G.id2node[a]
             b_node = egraph.G.id2node[b]
+            if a_node.op == "input" or b_node.op == "input":
+                continue
             if cross_graph_only and graph_index_of(a_node, gs) == graph_index_of(b_node, gs):
                 continue
             if cross_graph_only and not (

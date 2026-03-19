@@ -10,6 +10,8 @@ from relation import (
     Transpose,
     Padding,
     Split,
+    Flatten,
+    Cast,
     Reshape,
     RotaryInvToCosSin,
 )
@@ -107,6 +109,43 @@ def add_op_node(op: Relation, node: Node, egraph) -> Node:
             reshape_node.type = node.type.clone()
             reshape_node.type.shape = new_shape
             node = reshape_node
+        case Flatten():
+            existing = _find_existing_user(
+                node,
+                "reshape",
+                lambda user: len(user.args) >= 2 and user.args[1] == (-1,),
+            )
+            if existing:
+                return existing
+            flatten_node = Node(
+                name=f"flatten_{node.name}",
+                op="reshape",
+                args=[node, (-1,)],
+                kwargs={},
+                is_method=True,
+            )
+            flatten_node.type = node.type.clone()
+            flatten_node.type.shape = (node.type.size(),)
+            node = flatten_node
+        case Cast(dtype_name):
+            dtype = getattr(torch, dtype_name)
+            existing = _find_existing_user(
+                node,
+                "to",
+                lambda user: len(user.args) >= 2 and user.args[1] == dtype,
+            )
+            if existing:
+                return existing
+            cast_node = Node(
+                name=f"cast_{dtype_name}_{node.name}",
+                op="to",
+                args=[node, dtype],
+                kwargs={},
+                is_method=True,
+            )
+            cast_node.type = node.type.clone()
+            cast_node.type.dtype = dtype
+            node = cast_node
         case RotaryInvToCosSin(seq_len, dtype_name):
             existing = _find_existing_user(
                 node,

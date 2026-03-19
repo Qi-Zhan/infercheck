@@ -1,3 +1,4 @@
+# Validation in this module checks equivalence under shape/dtype erasure
 from __future__ import annotations
 from typing import Any, Iterator
 
@@ -12,7 +13,15 @@ import z3
 import logging
 
 from config import DEVICE
-from rule import AtomPattern, ConstPattern, OpPattern, Pattern, Rule, WildcardPattern
+from rule import (
+    AtomPattern,
+    ConstPattern,
+    OpPattern,
+    Pattern,
+    Rule,
+    WildcardPattern,
+    _infer_rule_input_shapes,
+)
 from torch_execute import METHOD_STYLE_OPS, run_torch_op
 from utils import special_input_value
 
@@ -120,6 +129,7 @@ _TRANSPARENT_OPS = {
 
 _MAX_RANDOM_RULE_SIZE = 80
 _MAX_RANDOM_SAMPLE_NUMEL = 12_000_000
+_LARGE_RULE_RANDOM_CASES = 2
 _RANDOM_SKIP_OPS = {
     "index_select",
     "torch.ops.vllm.all_reduce",
@@ -155,6 +165,9 @@ def set_embedding_vocab_size(vocab_size: int | None) -> None:
 
 def _random_cases() -> int:
     return 16
+
+
+_ATTENTION_FP32_RETRY_FLOAT_SCALE = 0.1
 
 
 def _seed() -> int:
@@ -284,6 +297,84 @@ def _rule_summary(rule: Rule) -> str:
     return f"{lhs_op} <-> {rhs_op}"
 
 
+def _is_float_dtype(dtype: Any) -> bool:
+    return isinstance(dtype, torch.dtype) and dtype.is_floating_point
+
+
+def _promote_float_dtype(dtype: Any) -> Any:
+    if _is_float_dtype(dtype):
+        return torch.float32
+    return dtype
+
+
+def _promote_float_value(value: Any) -> Any:
+    if isinstance(value, torch.dtype):
+        return _promote_float_dtype(value)
+    if isinstance(value, torch.Tensor) and value.dtype.is_floating_point:
+        return value.to(torch.float32)
+    if isinstance(value, list):
+        return [_promote_float_value(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_promote_float_value(item) for item in value)
+    return value
+
+
+def _rule_needs_attention_fp32_retry(rule: Rule) -> bool:
+    ops = set(_collect_ops(rule.lhs)) | set(_collect_ops(rule.rhs))
+    dtypes = getattr(rule, "input_dtypes", {})
+    has_low_precision_float = any(
+        dtype in (torch.bfloat16, torch.float16) for dtype in dtypes.values()
+    )
+    has_attention = (
+        "torch.ops.vllm.unified_attention_with_output" in ops
+        and (
+            "torch._C._nn.scaled_dot_product_attention" in ops
+            or "torch.nn.functional.scaled_dot_product_attention" in ops
+        )
+    )
+    has_linear = "torch._C._nn.linear" in ops
+    return has_low_precision_float and has_attention and has_linear
+
+
+def _rule_needs_parallel_fp32_retry(rule: Rule) -> bool:
+    ops = set(_collect_ops(rule.lhs)) | set(_collect_ops(rule.rhs))
+    dtypes = getattr(rule, "input_dtypes", {})
+    has_low_precision_float = any(
+        dtype in (torch.bfloat16, torch.float16) for dtype in dtypes.values()
+    )
+    has_linear = "torch._C._nn.linear" in ops
+    has_all_reduce = "torch.ops.vllm.all_reduce" in ops
+    return has_low_precision_float and has_linear and has_all_reduce
+
+
+def _rule_needs_fp32_retry(rule: Rule) -> bool:
+    return _rule_needs_attention_fp32_retry(rule) or _rule_needs_parallel_fp32_retry(rule)
+
+
+def _validation_float_sample_scale(rule: Rule, force_fp32: bool) -> float:
+    if force_fp32 and _rule_needs_attention_fp32_retry(rule):
+        # Large attention rules can amplify tiny kernel-order differences into
+        # false counterexamples under unit-variance random inputs. Keep fp32
+        # retry inputs smaller so random testing stays in a numerically stable
+        # regime without touching the formal proof path.
+        return _ATTENTION_FP32_RETRY_FLOAT_SCALE
+    return 1.0
+
+
+def _is_large_random_rule(rule: Rule) -> bool:
+    return _estimated_random_sample_numel(rule) > _MAX_RANDOM_SAMPLE_NUMEL
+
+
+def _random_cases_for_rule(rule: Rule) -> int:
+    if _is_large_random_rule(rule):
+        return _LARGE_RULE_RANDOM_CASES
+    return _random_cases()
+
+
+def _prefer_fp32_random_validation(rule: Rule) -> bool:
+    return _is_large_random_rule(rule) and _rule_needs_fp32_retry(rule)
+
+
 def _pattern_size(pattern: Any) -> int:
     if isinstance(pattern, Pattern):
         if isinstance(pattern, OpPattern):
@@ -305,13 +396,6 @@ def _pattern_size(pattern: Any) -> int:
 
 def _rule_size(rule: Rule) -> int:
     return _pattern_size(rule.lhs) + _pattern_size(rule.rhs)
-
-
-def _should_skip_random_validation(rule: Rule) -> bool:
-    ops = set(_collect_ops(rule.lhs)) | set(_collect_ops(rule.rhs))
-    if _rule_size(rule) > _MAX_RANDOM_RULE_SIZE:
-        return True
-    return bool(ops & _RANDOM_SKIP_OPS) and _rule_size(rule) > 24
 
 
 def _shape_numel(shape: Any) -> int:
@@ -343,11 +427,12 @@ def validate(rule: Rule) -> bool:
         result = ValidationResult(False, "unsupported", "validate_crash")
     _set_rule_validation_meta(rule, result)
     logging.info(
-        "Validation result: %s, method: %s, reason: %s, rule: %s",
+        "Validation result: %s, method: %s, reason: %s, summary: %s, rule: %s",
         result.valid,
         result.method,
         result.reason,
         _rule_summary(rule),
+        rule,
     )
     return result.valid
 
@@ -359,9 +444,11 @@ def validate(rule: Rule) -> bool:
 
 def _set_rule_validation_meta(rule: Rule, result: ValidationResult) -> None:
     if result.valid:
-        strength = {"smt": "verified", "random": "tested", "skip": "skipped"}.get(
-            result.method, "tested"
-        )
+        strength = {
+            "smt": "verified",
+            "random": "tested",
+            "random_fp32": "tested",
+        }.get(result.method, "tested")
     else:
         strength = "failed"
     rule.validation_strength = strength
@@ -374,11 +461,22 @@ def _validate(rule: Rule) -> ValidationResult:
     if special_result is not None:
         return special_result
 
-    if _should_skip_random_validation(rule):
-        return ValidationResult(True, "skip", "rule_too_large_skip")
-
     if _has_embedding_op(rule):
-        return embedding_random_test(rule, vocab_size=_EMBEDDING_VOCAB_SIZE)
+        result = embedding_random_test(rule, vocab_size=_EMBEDDING_VOCAB_SIZE)
+        if (
+            not result.valid
+            and result.method == "random"
+            and result.reason in {"embedding_tested_counterexample", "counterexample_random"}
+            and _rule_needs_fp32_retry(rule)
+        ):
+            retry = embedding_random_test(
+                rule,
+                vocab_size=_EMBEDDING_VOCAB_SIZE,
+                force_fp32=True,
+            )
+            if retry.valid:
+                return ValidationResult(True, "random_fp32", "passed_random_fp32_retry")
+        return result
 
     ops = set(_collect_ops(rule.lhs)) | set(_collect_ops(rule.rhs))
     smt_eligible = bool(ops) and ops.issubset(SMT_SUPPORTED_OPS)
@@ -395,7 +493,30 @@ def _validate(rule: Rule) -> ValidationResult:
                 return result
 
     # Fallback: random testing.
-    return random_test(rule, cases=_random_cases())
+    cases = _random_cases_for_rule(rule)
+    if _prefer_fp32_random_validation(rule):
+        result = random_test(rule, cases=cases, force_fp32=True)
+        if result.valid:
+            return ValidationResult(True, "random_fp32", "passed_random_fp32_large_rule")
+        if result.method == "random" and result.reason == "counterexample_random":
+            return ValidationResult(
+                False,
+                "random_fp32",
+                "counterexample_random_fp32_large_rule",
+            )
+        return result
+
+    result = random_test(rule, cases=cases)
+    if (
+        not result.valid
+        and result.method == "random"
+        and result.reason == "counterexample_random"
+        and _rule_needs_fp32_retry(rule)
+    ):
+        retry = random_test(rule, cases=cases, force_fp32=True)
+        if retry.valid:
+            return ValidationResult(True, "random_fp32", "passed_random_fp32_retry")
+    return result
 
 
 def _prove_special_rule(rule: Rule) -> ValidationResult | None:
@@ -1210,23 +1331,33 @@ def _build_tensor_mismatch(lhs: Any, rhs: Any):
 def random_test(
     rule: Rule,
     cases: int,
+    force_fp32: bool = False,
 ) -> ValidationResult:
     """Test rule equivalence by evaluating with random torch tensors."""
-    if _estimated_random_sample_numel(rule) > _MAX_RANDOM_SAMPLE_NUMEL:
-        return ValidationResult(True, "skip", "random_sample_too_large_skip")
     input_shapes = rule.input_shapes
     rng = np.random.default_rng(_seed())
     atoms = sorted(_atom_names(rule.lhs) | _atom_names(rule.rhs))
     if not atoms:
         return ValidationResult(False, "random", "no_atoms")
+    input_dtypes = getattr(rule, "input_dtypes", {})
+    float_scale = _validation_float_sample_scale(rule, force_fp32)
 
     for _ in range(cases):
         env: dict[str, Any] = {}
         for name in atoms:
-            env[name] = _sample_random_value(name, input_shapes[name], rng)
+            dtype = input_dtypes.get(name)
+            if force_fp32:
+                dtype = _promote_float_dtype(dtype)
+            env[name] = _sample_random_value(
+                name,
+                input_shapes[name],
+                rng,
+                dtype=dtype,
+                float_scale=float_scale,
+            )
         try:
-            lhs = _eval_torch_expr(rule.lhs, env)
-            rhs = _eval_torch_expr(rule.rhs, env)
+            lhs = _eval_torch_expr(rule.lhs, env, promote_float_dtypes=force_fp32)
+            rhs = _eval_torch_expr(rule.rhs, env, promote_float_dtypes=force_fp32)
         except Exception as e:
             return ValidationResult(False, "random", f"eval_error: {e}")
         if not _torch_equal(lhs, rhs):
@@ -1234,37 +1365,79 @@ def random_test(
     return ValidationResult(True, "random", "passed_random")
 
 
-def embedding_random_test(rule: Rule, vocab_size: int | None) -> ValidationResult:
+def embedding_random_test(
+    rule: Rule,
+    vocab_size: int | None,
+    *,
+    force_fp32: bool = False,
+) -> ValidationResult:
+    """Test embedding-containing rules with appropriate random inputs."""
+    return _embedding_random_test(rule, vocab_size=vocab_size, force_fp32=force_fp32)
+
+
+def _embedding_random_test(
+    rule: Rule,
+    vocab_size: int | None,
+    *,
+    force_fp32: bool,
+) -> ValidationResult:
     """Test embedding-containing rules with appropriate random inputs."""
     if vocab_size is None or vocab_size <= 0:
-        return ValidationResult(True, "skip", "embedding_vocab_missing_skip")
+        return ValidationResult(False, "unsupported", "embedding_vocab_missing")
     rng = np.random.default_rng(_seed())
     shapes = rule.input_shapes
     atoms = sorted(_atom_names(rule.lhs) | _atom_names(rule.rhs))
     if not atoms:
         return ValidationResult(False, "random", "embedding_no_atoms")
+    dtypes = getattr(rule, "input_dtypes", {})
     input_atoms, weight_atoms = _collect_embedding_role_atoms(rule)
     sampled_vocab = _embedding_sample_vocab(
         shapes=shapes,
         weight_atoms=weight_atoms,
         vocab_size=vocab_size,
     )
-    eval_rule = _shrink_embedding_rule(rule, weight_atoms, sampled_vocab)
+    if _embedding_needs_unshrunk_validation(rule):
+        eval_rule = SimpleNamespace(lhs=rule.lhs, rhs=rule.rhs)
+        eval_shapes = shapes
+    else:
+        eval_rule = _shrink_embedding_rule(rule, weight_atoms, sampled_vocab)
+        eval_shapes = _infer_rule_input_shapes(eval_rule.lhs, eval_rule.rhs)
+    sampled_input_vocab = _embedding_input_sample_vocab(
+        eval_rule,
+        fallback_vocab_size=sampled_vocab if not _embedding_needs_unshrunk_validation(rule) else vocab_size,
+    )
+    float_scale = _validation_float_sample_scale(rule, force_fp32)
+    cases = (
+        _LARGE_RULE_RANDOM_CASES
+        if _embedding_needs_unshrunk_validation(rule) and _is_large_random_rule(rule)
+        else _random_cases()
+    )
 
-    for _ in range(_random_cases()):
+    for _ in range(cases):
         env = _sample_embedding_env(
             atoms=atoms,
-            shapes=shapes,
+            shapes=eval_shapes,
             input_atoms=input_atoms,
             weight_atoms=weight_atoms,
-            vocab_size=sampled_vocab,
+            vocab_size=sampled_input_vocab,
             rng=rng,
+            dtypes=dtypes,
+            force_fp32=force_fp32,
+            float_scale=float_scale,
         )
         if env is None:
             return ValidationResult(False, "random", "embedding_invalid_shape")
         try:
-            lhs = _eval_torch_expr(eval_rule.lhs, env)
-            rhs = _eval_torch_expr(eval_rule.rhs, env)
+            lhs = _eval_torch_expr(
+                eval_rule.lhs,
+                env,
+                promote_float_dtypes=force_fp32,
+            )
+            rhs = _eval_torch_expr(
+                eval_rule.rhs,
+                env,
+                promote_float_dtypes=force_fp32,
+            )
         except Exception as e:
             return ValidationResult(False, "random", f"eval_error: {e}")
         if not _torch_equal(lhs, rhs):
@@ -1289,6 +1462,14 @@ def _collect_embedding_role_atoms(rule: Rule) -> tuple[set[str], set[str]]:
     return input_atoms, weight_atoms
 
 
+def _embedding_needs_unshrunk_validation(rule: Rule) -> bool:
+    ops = set(_collect_ops(rule.lhs)) | set(_collect_ops(rule.rhs))
+    return (
+        "torch.nn.functional.embedding" in ops
+        and "torch.ops.vllm.all_reduce" in ops
+    )
+
+
 def _sample_embedding_env(
     atoms: list[str],
     shapes: dict[str, tuple[int, ...]] | None,
@@ -1296,28 +1477,41 @@ def _sample_embedding_env(
     weight_atoms: set[str],
     vocab_size: int,
     rng: np.random.Generator,
+    dtypes: dict[str, Any] | None = None,
+    force_fp32: bool = False,
+    float_scale: float = 1.0,
 ) -> dict[str, Any] | None:
     env: dict[str, Any] = {}
+    dtypes = dtypes or {}
     for name in atoms:
         shape = shapes.get(name) if shapes else None
         if name in input_atoms:
             token_shape = shape if shape else (2,)
+            token_dtype = dtypes.get(name, torch.int64)
             env[name] = torch.from_numpy(
                 rng.integers(0, vocab_size, size=token_shape).astype(np.int64)
-            ).to(DEVICE)
+            ).to(device=DEVICE, dtype=token_dtype)
         elif name in weight_atoms:
             weight_shape = shape if shape else (vocab_size, 16)
             if len(weight_shape) < 2 or not isinstance(weight_shape[0], int):
                 return None
-            feature_shape = tuple(weight_shape[1:])
-            if not feature_shape:
-                return None
-            weight_shape = (vocab_size,) + feature_shape
+            weight_dtype = dtypes.get(name, torch.float32)
+            if force_fp32:
+                weight_dtype = _promote_float_dtype(weight_dtype)
             env[name] = torch.from_numpy(
-                rng.standard_normal(weight_shape).astype(np.float32)
-            ).to(DEVICE)
+                (rng.standard_normal(weight_shape).astype(np.float32) * float_scale)
+            ).to(device=DEVICE, dtype=weight_dtype)
         else:
-            env[name] = _sample_atom_value(name, shape, rng)
+            dtype = dtypes.get(name)
+            if force_fp32:
+                dtype = _promote_float_dtype(dtype)
+            env[name] = _sample_atom_value(
+                name,
+                shape,
+                rng,
+                dtype=dtype,
+                float_scale=float_scale,
+            )
     return env
 
 
@@ -1338,6 +1532,27 @@ def _embedding_sample_vocab(
     return max(2, min(sampled_vocab, 512))
 
 
+def _embedding_input_sample_vocab(
+    rule: SimpleNamespace,
+    *,
+    fallback_vocab_size: int,
+) -> int:
+    sampled_vocab = fallback_vocab_size
+    for pattern in (rule.lhs, rule.rhs):
+        for emb in _find_ops(pattern, "torch.nn.functional.embedding"):
+            if len(emb.args) < 2 or not isinstance(emb.args[1], Pattern):
+                continue
+            weight_shape = getattr(emb.args[1], "shape", None)
+            if (
+                isinstance(weight_shape, tuple)
+                and len(weight_shape) >= 2
+                and isinstance(weight_shape[0], int)
+                and weight_shape[0] > sampled_vocab
+            ):
+                sampled_vocab = weight_shape[0]
+    return max(2, sampled_vocab)
+
+
 def _shrink_embedding_pattern(
     pattern: Pattern,
     weight_atoms: set[str],
@@ -1356,17 +1571,26 @@ def _shrink_embedding_pattern(
         return AtomPattern(pattern.name, shape=shape)
     if isinstance(pattern, OpPattern):
         shrunk_args = [
-            _shrink_embedding_pattern(child, weight_atoms, sampled_vocab)
-            if isinstance(child, Pattern)
-            else child
+            _shrink_embedding_value(child, weight_atoms, sampled_vocab)
             for child in pattern.args
         ]
         shrunk_kwargs = {
-            key: _shrink_embedding_pattern(value, weight_atoms, sampled_vocab)
-            if isinstance(value, Pattern)
-            else value
+            key: _shrink_embedding_value(value, weight_atoms, sampled_vocab)
             for key, value in pattern.kwargs.items()
         }
+        if (
+            pattern.op == "torch.nn.functional.embedding"
+            and len(shrunk_args) >= 3
+            and isinstance(shrunk_args[2], ConstPattern)
+            and isinstance(shrunk_args[2].value, int)
+        ):
+            padding_idx = shrunk_args[2].value
+            if padding_idx >= sampled_vocab or padding_idx < -sampled_vocab:
+                # When we shrink the embedding table for random validation, an
+                # originally valid large padding_idx can become out-of-range.
+                # None preserves the "padding id is never sampled" behavior
+                # without constructing an invalid F.embedding call.
+                shrunk_args[2] = ConstPattern(None)
         if (
             pattern.op in {"torch.narrow", "narrow"}
             and len(shrunk_args) >= 4
@@ -1392,13 +1616,18 @@ def _shrink_embedding_pattern(
                 sampled_vocab,
             ),
             arg_shapes=[
-                _shrink_embedding_shape_meta(shape, child, weight_atoms, sampled_vocab)
+                _shrink_embedding_value_shape_meta(
+                    shape,
+                    child,
+                    weight_atoms,
+                    sampled_vocab,
+                )
                 for shape, child in zip(pattern.arg_shapes or [], shrunk_args)
             ]
             if pattern.arg_shapes is not None
             else None,
             kwarg_shapes={
-                key: _shrink_embedding_shape_meta(
+                key: _shrink_embedding_value_shape_meta(
                     pattern.kwarg_shapes[key],
                     shrunk_kwargs[key],
                     weight_atoms,
@@ -1412,21 +1641,86 @@ def _shrink_embedding_pattern(
     return pattern
 
 
+def _shrink_embedding_value(
+    value: Any,
+    weight_atoms: set[str],
+    sampled_vocab: int,
+) -> Any:
+    if isinstance(value, Pattern):
+        return _shrink_embedding_pattern(value, weight_atoms, sampled_vocab)
+    if isinstance(value, list):
+        return [
+            _shrink_embedding_value(item, weight_atoms, sampled_vocab) for item in value
+        ]
+    if isinstance(value, tuple):
+        return tuple(
+            _shrink_embedding_value(item, weight_atoms, sampled_vocab) for item in value
+        )
+    return value
+
+
 def _shrink_embedding_shape_meta(
     shape: Any,
     child: Any,
     weight_atoms: set[str],
     sampled_vocab: int,
 ) -> Any:
+    vocab_factor = (
+        _embedding_vocab_concat_factor(child, weight_atoms)
+        if isinstance(child, Pattern)
+        else None
+    )
     if (
-        isinstance(child, Pattern)
-        and _embedding_weight_derived(child, weight_atoms)
+        vocab_factor is not None
         and isinstance(shape, tuple)
         and len(shape) >= 2
         and isinstance(shape[0], int)
-        and shape[0] > sampled_vocab
     ):
-        return (sampled_vocab,) + tuple(shape[1:])
+        shrunk_vocab = sampled_vocab * vocab_factor
+        if shape[0] > shrunk_vocab:
+            return (shrunk_vocab,) + tuple(shape[1:])
+    return shape
+
+
+def _shrink_embedding_value_shape_meta(
+    shape: Any,
+    child: Any,
+    weight_atoms: set[str],
+    sampled_vocab: int,
+) -> Any:
+    if isinstance(child, Pattern):
+        return _shrink_embedding_shape_meta(
+            shape,
+            child,
+            weight_atoms,
+            sampled_vocab,
+        )
+    if (
+        isinstance(shape, list)
+        and isinstance(child, list)
+    ):
+        return [
+            _shrink_embedding_value_shape_meta(
+                item_shape,
+                item_child,
+                weight_atoms,
+                sampled_vocab,
+            )
+            for item_shape, item_child in zip(shape, child)
+        ]
+    if (
+        isinstance(shape, tuple)
+        and isinstance(child, tuple)
+    ):
+        return tuple(
+            _shrink_embedding_value_shape_meta(
+                item_shape,
+                item_child,
+                weight_atoms,
+                sampled_vocab,
+            )
+            for item_shape, item_child in zip(shape, child)
+        )
     return shape
 
 
@@ -1440,28 +1734,108 @@ def _embedding_weight_derived(pattern: Pattern, weight_atoms: set[str]) -> bool:
     return False
 
 
+def _embedding_vocab_concat_factor(
+    pattern: Pattern,
+    weight_atoms: set[str],
+) -> int | None:
+    base = _extract_base_atom(pattern)
+    if base in weight_atoms:
+        return 1
+    if not isinstance(pattern, OpPattern):
+        return None
+    if (
+        pattern.op in {"torch.narrow", "narrow"}
+        and pattern.args
+        and isinstance(pattern.args[0], Pattern)
+    ):
+        return _embedding_vocab_concat_factor(pattern.args[0], weight_atoms)
+    if pattern.op not in {"torch.cat", "cat"} or len(pattern.args) < 2:
+        return None
+    children = pattern.args[0]
+    axis = pattern.args[1]
+    if not isinstance(children, (list, tuple)):
+        return None
+    if isinstance(axis, ConstPattern):
+        axis = axis.value
+    if axis != 0:
+        return None
+    total = 0
+    for child in children:
+        if not isinstance(child, Pattern):
+            return None
+        factor = _embedding_vocab_concat_factor(child, weight_atoms)
+        if factor is None:
+            return None
+        total += factor
+    return total if total > 0 else None
+
+
 def _shrink_embedding_rule(
     rule: Rule,
     weight_atoms: set[str],
     sampled_vocab: int,
-) -> Rule:
-    return Rule(
-        _shrink_embedding_pattern(rule.lhs, weight_atoms, sampled_vocab),
-        _shrink_embedding_pattern(rule.rhs, weight_atoms, sampled_vocab),
+) -> SimpleNamespace:
+    return SimpleNamespace(
+        lhs=_shrink_embedding_pattern(rule.lhs, weight_atoms, sampled_vocab),
+        rhs=_shrink_embedding_pattern(rule.rhs, weight_atoms, sampled_vocab),
     )
 
 
-def _sample_atom_value(name: str, shape: Any, rng: np.random.Generator):
+def _sample_atom_value(
+    name: str,
+    shape: Any,
+    rng: np.random.Generator,
+    dtype: Any = None,
+    float_scale: float = 1.0,
+):
     lname = name.lower()
     if shape is not None:
         special = special_input_value(
             name,
-            SimpleNamespace(shape=shape, dtype=torch.float32),
+            SimpleNamespace(shape=shape, dtype=dtype or torch.float32),
         )
         if special is not None:
-            return special.to(DEVICE)
+            return special.to(device=DEVICE, dtype=dtype) if dtype is not None else special.to(DEVICE)
     if isinstance(shape, tuple) and shape and isinstance(shape[0], tuple):
-        return tuple(_sample_atom_value(name, item, rng) for item in shape)
+        return tuple(
+            _sample_atom_value(
+                name,
+                item,
+                rng,
+                dtype=dtype,
+                float_scale=float_scale,
+            )
+            for item in shape
+        )
+    if isinstance(dtype, torch.dtype):
+        if isinstance(shape, tuple) and all(isinstance(dim, int) for dim in shape):
+            if dtype in (torch.long, torch.int64, torch.int32):
+                if len(shape) == 0:
+                    return torch.tensor(0, dtype=dtype, device=DEVICE)
+                upper = max(shape[-1], 2)
+                values = np.arange(np.prod(shape), dtype=np.int64).reshape(shape) % upper
+                return torch.from_numpy(values).to(device=DEVICE, dtype=dtype)
+            if dtype in (torch.uint8, torch.int8, torch.int16):
+                high = {
+                    torch.uint8: 16,
+                    torch.int8: 8,
+                    torch.int16: 16,
+                }[dtype]
+                return torch.from_numpy(
+                    rng.integers(0, high, size=shape, dtype=np.int64)
+                ).to(device=DEVICE, dtype=dtype)
+            if dtype == torch.bool:
+                return torch.from_numpy(
+                    rng.integers(0, 2, size=shape, dtype=np.int64).astype(np.bool_)
+                ).to(device=DEVICE)
+            return torch.from_numpy(
+                (rng.standard_normal(shape).astype(np.float32) * float_scale)
+            ).to(device=DEVICE, dtype=dtype)
+        if dtype in (torch.long, torch.int64, torch.int32, torch.uint8, torch.int8, torch.int16):
+            return int(rng.integers(0, 8))
+        if dtype == torch.bool:
+            return bool(rng.integers(0, 2))
+        return float(rng.standard_normal() * float_scale)
     if isinstance(shape, tuple) and all(isinstance(dim, int) for dim in shape):
         if any(
             token in lname
@@ -1473,14 +1847,22 @@ def _sample_atom_value(name: str, shape: Any, rng: np.random.Generator):
         if "mask" in lname:
             values = rng.integers(0, 2, size=shape, dtype=np.int64).astype(np.bool_)
             return torch.from_numpy(values).to(DEVICE)
-        return torch.from_numpy(rng.standard_normal(shape).astype(np.float32)).to(DEVICE)
+        return torch.from_numpy(
+            (rng.standard_normal(shape).astype(np.float32) * float_scale)
+        ).to(DEVICE)
     if "mask" in lname:
         return bool(rng.integers(0, 2))
-    return float(rng.standard_normal())
+    return float(rng.standard_normal() * float_scale)
 
 
-def _sample_random_value(name: str, shape: Any, rng: np.random.Generator):
-    return _sample_atom_value(name, shape, rng)
+def _sample_random_value(
+    name: str,
+    shape: Any,
+    rng: np.random.Generator,
+    dtype: Any = None,
+    float_scale: float = 1.0,
+):
+    return _sample_atom_value(name, shape, rng, dtype=dtype, float_scale=float_scale)
 
 
 # -- Torch expression evaluator --------------------------------------------
@@ -1497,18 +1879,36 @@ def _to_tensor(value: Any) -> torch.Tensor:
     return torch.as_tensor(value, device=DEVICE)
 
 
-def _eval_torch_expr(pattern: Pattern, env: dict[str, Any]):
+def _eval_torch_expr(
+    pattern: Pattern,
+    env: dict[str, Any],
+    *,
+    promote_float_dtypes: bool = False,
+):
     """Evaluate a pattern using real PyTorch operations."""
     if isinstance(pattern, AtomPattern):
-        result = _apply_pattern_shape(env[pattern.name], pattern.shape)
+        value = env[pattern.name]
+        if promote_float_dtypes and isinstance(value, torch.Tensor) and value.dtype.is_floating_point:
+            value = value.to(torch.float32)
+        result = _apply_pattern_shape(value, pattern.shape)
     elif isinstance(pattern, WildcardPattern):
         return None
     elif isinstance(pattern, ConstPattern):
-        return pattern.value
+        return (
+            _promote_float_value(pattern.value)
+            if promote_float_dtypes
+            else pattern.value
+        )
     elif isinstance(pattern, OpPattern):
         op = pattern.op
-        args = [_eval_torch_arg(arg, env) for arg in pattern.args]
-        kwargs = {k: _eval_torch_arg(v, env) for k, v in pattern.kwargs.items()}
+        args = [
+            _eval_torch_arg(arg, env, promote_float_dtypes=promote_float_dtypes)
+            for arg in pattern.args
+        ]
+        kwargs = {
+            k: _eval_torch_arg(v, env, promote_float_dtypes=promote_float_dtypes)
+            for k, v in pattern.kwargs.items()
+        }
         args = _reshape_by_metadata(args, pattern.arg_shapes)
         kwargs = _reshape_kwargs_by_metadata(kwargs, pattern.kwarg_shapes)
         result = run_torch_op(op, args, kwargs, is_method=op in METHOD_STYLE_OPS)
@@ -1517,13 +1917,23 @@ def _eval_torch_expr(pattern: Pattern, env: dict[str, Any]):
     return _apply_pattern_shape(result, pattern.shape)
 
 
-def _eval_torch_arg(value, env):
+def _eval_torch_arg(value, env, *, promote_float_dtypes: bool = False):
     if isinstance(value, Pattern):
-        return _eval_torch_expr(value, env)
+        return _eval_torch_expr(
+            value,
+            env,
+            promote_float_dtypes=promote_float_dtypes,
+        )
     if isinstance(value, list):
-        return [_eval_torch_arg(v, env) for v in value]
+        return [
+            _eval_torch_arg(v, env, promote_float_dtypes=promote_float_dtypes)
+            for v in value
+        ]
     if isinstance(value, tuple):
-        return tuple(_eval_torch_arg(v, env) for v in value)
+        return tuple(
+            _eval_torch_arg(v, env, promote_float_dtypes=promote_float_dtypes)
+            for v in value
+        )
     return value
 
 

@@ -39,6 +39,28 @@ class Reshape(Relation):
 
 @dataclass_json
 @dataclass(frozen=True)
+class Flatten(Relation):
+    def apply(self, tensor: torch.Tensor) -> torch.Tensor:
+        return tensor.reshape(-1)
+
+    def __str__(self) -> str:
+        return "flatten()"
+
+
+@dataclass_json
+@dataclass(frozen=True)
+class Cast(Relation):
+    dtype_name: str
+
+    def apply(self, tensor: torch.Tensor) -> torch.Tensor:
+        return tensor.to(getattr(torch, self.dtype_name))
+
+    def __str__(self) -> str:
+        return f"cast({self.dtype_name})"
+
+
+@dataclass_json
+@dataclass(frozen=True)
 class Transpose(Relation):
     axis1: int
     axis2: int
@@ -119,14 +141,22 @@ class HF2VLLM(Relation):
 class RotaryInvToCosSin(Relation):
     seq_len: int
     dtype_name: str
+    position_offset: int = 0
 
     def apply(self, tensor: torch.Tensor) -> torch.Tensor:
         dtype = getattr(torch, self.dtype_name)
-        return rotary_cos_sin_cache_from_inv(tensor, self.seq_len, dtype=dtype)
+        return rotary_cos_sin_cache_from_inv(
+            tensor,
+            self.seq_len,
+            dtype=dtype,
+            position_offset=self.position_offset,
+        )
 
     def __str__(self) -> str:
         return (
-            f"RotaryInvToCosSin(seq_len={self.seq_len}, dtype_name={self.dtype_name})"
+            "RotaryInvToCosSin("
+            f"seq_len={self.seq_len}, dtype_name={self.dtype_name}, "
+            f"position_offset={self.position_offset})"
         )
 
 
