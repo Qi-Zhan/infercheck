@@ -10,9 +10,11 @@ RUN_OLD_ONLY=0
 RUN_NEW_ONLY=0
 RUN_PARALLEL_ONLY=0
 COLLECT_SCALE_STATS=0
+COLLECT_EXAMPLE_STATS=0
 declare -A SCALE_GPT2_LAYER_SECONDS=()
 declare -A SCALE_QWEN_LAYER_SECONDS=()
 declare -A SCALE_LLAMA_LAYER_SECONDS=()
+declare -A EXAMPLE_SECONDS=()
 
 usage() {
 	cat <<'EOF'
@@ -41,6 +43,14 @@ record_scale_case() {
 	fi
 }
 
+record_example_case() {
+	local name="$1"
+	local elapsed="$2"
+	if [[ "$name" == examples/* ]]; then
+		EXAMPLE_SECONDS["$name"]="$elapsed"
+	fi
+}
+
 print_scale_group_stats() {
 	local label="$1"
 	local array_name="$2"
@@ -61,6 +71,20 @@ print_scale_stats() {
 	print_scale_group_stats "gpt-2" SCALE_GPT2_LAYER_SECONDS "experiments/scale/gpt-2-70m"
 	print_scale_group_stats "Qwen" SCALE_QWEN_LAYER_SECONDS "experiments/scale/Qwen/Qwen2-0.5B-Instruct"
 	print_scale_group_stats "llama" SCALE_LLAMA_LAYER_SECONDS "experiments/scale/meta-llama/Meta-Llama-3-8B"
+}
+
+print_example_stats() {
+	echo ""
+	echo "[STATS] examples"
+	local name
+	for name in \
+		"examples/gpt-2-70m" \
+		"examples/Qwen/Qwen2-0.5B-Instruct" \
+		"examples/meta-llama/Meta-Llama-3-8B"; do
+		if [[ -n "${EXAMPLE_SECONDS[$name]:-}" ]]; then
+			echo "[STATS]   ${name#examples/}: ${EXAMPLE_SECONDS[$name]}s"
+		fi
+	done
 }
 
 while [[ $# -gt 0 ]]; do
@@ -129,10 +153,13 @@ start = float(sys.argv[1])
 end = float(sys.argv[2])
 print(f"{end - start:.2f}")
 PY
-)
+	)
 	echo "[OK]  $name"
 	if [[ "$COLLECT_SCALE_STATS" -eq 1 ]]; then
 		record_scale_case "$name" "$elapsed"
+	fi
+	if [[ "$COLLECT_EXAMPLE_STATS" -eq 1 ]]; then
+		record_example_case "$name" "$elapsed"
 	fi
 }
 
@@ -142,7 +169,6 @@ run_negative_case() {
 	local g_path="$3"
 	local relations="$4"
 	local config="${5:-}"
-
 	echo "[RUN] $name"
 	if [[ -n "$config" ]]; then
 		if LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py --f_path "$f_path" --g_path "$g_path" --relations "$relations" --config "$config"; then
@@ -165,7 +191,6 @@ run_case_multi_g() {
 	local config="$4"
 	shift 4
 	local -a g_paths=("$@")
-
 	echo "[RUN] $name"
 	LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py \
 		--f_path "$f_path" \
@@ -182,7 +207,6 @@ run_negative_case_multi_g() {
 	local config="$4"
 	shift 4
 	local -a g_paths=("$@")
-
 	echo "[RUN] $name"
 	if LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py \
 		--f_path "$f_path" \
@@ -201,7 +225,6 @@ run_parallel_case() {
 	local config="$3"
 	shift 3
 	local -a g_paths=("$@")
-
 	echo "[RUN] $name"
 	LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py \
 		--f_path "experiments/parallel/computation_graph.py" \
@@ -412,11 +435,17 @@ elif [[ "$RUN_OLD_ONLY" -eq 1 ]]; then
 elif [[ "$RUN_NEW_ONLY" -eq 1 ]]; then
 	run_new_suite
 elif [[ "$RUN_ALL" -eq 1 ]]; then
+	COLLECT_EXAMPLE_STATS=1
 	run_examples_suite
+	print_example_stats
+	COLLECT_SCALE_STATS=1
 	run_scale_suite
+	print_scale_stats
 	run_parallel_suite
 	run_old_suite
 	run_new_suite
 else
+	COLLECT_EXAMPLE_STATS=1
 	run_examples_suite
+	print_example_stats
 fi

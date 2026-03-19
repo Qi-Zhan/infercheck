@@ -492,7 +492,12 @@ def special_input_value_with_context(
     if shape is None:
         return None
     lname = name.lower()
-    if "position_ids" in lname or lname.endswith("positions") or lname == "positions":
+    normalized_name = lname.strip("_")
+    if (
+        "position_ids" in normalized_name
+        or normalized_name.endswith("positions")
+        or normalized_name == "positions"
+    ):
         if isinstance(dtype, torch.dtype) and dtype in (torch.long, torch.int64, torch.int32):
             position_offset = _resolve_position_offset(context, side=side)
             return _materialize_position_like_input(
@@ -500,7 +505,9 @@ def special_input_value_with_context(
                 dtype,
                 position_offset=position_offset,
             )
-    if "inv_freqs" in lname or ("inv" in lname and "freq" in lname):
+    if "inv_freqs" in normalized_name or (
+        "inv" in normalized_name and "freq" in normalized_name
+    ):
         shape = dtype_obj.shape
         shape = list(shape)
         shape[0] *= 2
@@ -510,16 +517,18 @@ def special_input_value_with_context(
         _inv_cache_dict = inv_cache
         return inv_cache
     if (
-        "cos_sin_cache" in lname
-        or ("cos" in lname and "sin" in lname and "cache" in lname)
-        or "rotary_cache" in lname
+        "cos_sin_cache" in normalized_name
+        or ("cos" in normalized_name and "sin" in normalized_name and "cache" in normalized_name)
+        or "rotary_cache" in normalized_name
     ):
         return make_rotary_cos_sin_cache(
             shape,
             dtype,
             position_offset=_resolve_position_offset(context, side=side),
         )
-    if "freqs_ci" in lname or ("rotary" in lname and "freq" in lname and "ci" in lname):
+    if "freqs_ci" in normalized_name or (
+        "rotary" in normalized_name and "freq" in normalized_name and "ci" in normalized_name
+    ):
         return make_rotary_freqs_ci(
             shape,
             dtype,

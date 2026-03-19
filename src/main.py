@@ -9,7 +9,7 @@ from gpu_select import auto_select_visible_gpu
 _AUTO_SELECTED_GPU = auto_select_visible_gpu()
 
 from graph import Graph, Node
-from add_node import add_op_node
+from add_node import RelationApplicationError, add_op_node
 from convert import Converter
 from dtype import DType, TensorType
 from egraph import EGraph
@@ -277,8 +277,21 @@ def _compare_impl(
         for candidate in candidates:
             a, b, relations = candidate
 
+            candidate_valid = True
             for op in relations:
-                a = add_op_node(op, a, egraph)
+                try:
+                    a = add_op_node(op, a, egraph)
+                except RelationApplicationError as e:
+                    logger.debug(
+                        "Skipping candidate %s <-> %s because %s",
+                        a.name,
+                        b.name,
+                        e,
+                    )
+                    candidate_valid = False
+                    break
+            if not candidate_valid:
+                continue
             # we already know they are equivalent
             if egraph.find(a.id) == egraph.find(b.id):
                 continue
@@ -504,7 +517,7 @@ def execute(node: Node, env, G: Graph, uf: UnionFind):
             return parameter
 
     nid = node.id
-    if isinstance(env[nid], torch.Tensor) and is_batchedtensor(env[nid]):
+    if nid < len(env) and isinstance(env[nid], torch.Tensor) and is_batchedtensor(env[nid]):
         return env[nid]
     if node.op == "input":
         return env[nid]

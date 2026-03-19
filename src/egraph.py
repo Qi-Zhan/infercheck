@@ -4,7 +4,7 @@ from relation import equal, Concat, Reshape
 from dtype import TensorType
 from infer_input import InputRelation
 from utils import special_input_value
-from add_node import add_op_node
+from add_node import RelationApplicationError, add_op_node
 
 from itertools import chain, combinations
 import logging
@@ -113,9 +113,14 @@ class EGraph:
                 new_parents[p_node] = self.find(p_eclass)
         self.parent[eclass] = new_parents
         # 2. update eclass data
+        parent_recompute_nodes = {}
         for p_node, p_eclass in self.parent[eclass].items():
+            chosen = parent_recompute_nodes.get(p_eclass)
+            if chosen is None or p_node < chosen:
+                parent_recompute_nodes[p_eclass] = p_node
+        for p_eclass, p_node in parent_recompute_nodes.items():
             new_data = self.analysis(
-                self.G.id2node[p_eclass], self.uf.data, self.G, self.uf
+                self.G.id2node[p_node], self.uf.data, self.G, self.uf
             )
             old_data = self.uf.data[p_eclass]
             if not should_relate:
@@ -139,13 +144,16 @@ class EGraph:
                     self.worklist.append(p_eclass)
 
     def add(self, node: Node, initialize_parent=True):
+        expected_nid = len(self.uf.parent)
+        assert node.id == expected_nid
+        value = self.analysis(node, self.uf.data, self.G, self.uf)
         self.G.add_node(node)
         nid = self.uf.mkset()
         if initialize_parent:
             self.parent.append({p.id: self.find(p.id) for p in node.users})
         else:
             self.parent.append({})
-        self.uf.data[nid] = self.analysis(node, self.uf.data, self.G, self.uf)
+        self.uf.data[nid] = value
         assert nid == node.id
         return node
 
@@ -184,73 +192,77 @@ class EGraph:
                 concat_node.type = base_type
                 return self.add(concat_node)
 
-            if len(left_nodes) == 1 and len(right_nodes) == 1:
-                left_node = left_nodes[0]
-                right_node = right_nodes[0]
-                if relation.reverse:
-                    left_node, right_node = right_node, left_node
-                for op in ops:
-                    left_node = add_op_node(op, left_node, self)
-                # hack to make sure data is consistent after adding ops
-                self.uf.data[self.find(right_node.id)] = self.uf.data[
-                    self.find(left_node.id)
-                ]
-                self.merge(left_node.id, right_node.id)
-            elif len(left_nodes) == 1:
-                left_node = left_nodes[0]
-                # one-to-many: apply ops on the right nodes and merge into left
-                assert relation.reverse is True
+            try:
+                if len(left_nodes) == 1 and len(right_nodes) == 1:
+                    left_node = left_nodes[0]
+                    right_node = right_nodes[0]
+                    if relation.reverse:
+                        left_node, right_node = right_node, left_node
+                    for op in ops:
+                        left_node = add_op_node(op, left_node, self)
+                    # hack to make sure data is consistent after adding ops
+                    self.uf.data[self.find(right_node.id)] = self.uf.data[
+                        self.find(left_node.id)
+                    ]
+                    self.merge(left_node.id, right_node.id)
+                elif len(left_nodes) == 1:
+                    left_node = left_nodes[0]
+                    # one-to-many: apply ops on the right nodes and merge into left
+                    assert relation.reverse is True
 
-                current: Node | list[Node] = right_nodes
-                for op in ops:
-                    if isinstance(op, Concat):
-                        assert isinstance(current, list)
-                        current = concat_nodes(
-                            current,
-                            op.axis,
-                            f"concat_{op.axis}_for_{left_node.name}",
-                        )
-                    else:
-                        if isinstance(current, list):
-                            current = [add_op_node(op, n, self) for n in current]
+                    current: Node | list[Node] = right_nodes
+                    for op in ops:
+                        if isinstance(op, Concat):
+                            assert isinstance(current, list)
+                            current = concat_nodes(
+                                current,
+                                op.axis,
+                                f"concat_{op.axis}_for_{left_node.name}",
+                            )
                         else:
+                            if isinstance(current, list):
+                                current = [add_op_node(op, n, self) for n in current]
+                            else:
+                                current = add_op_node(op, current, self)
+
+                    if isinstance(current, list):
+                        assert len(current) == 1
+                        current = current[0]
+                    self.uf.data[self.find(left_node.id)] = self.uf.data[
+                        self.find(current.id)
+                    ]
+                    self.merge(current.id, left_node.id)
+                elif len(right_nodes) == 1:
+                    right_node = right_nodes[0]
+                    current: Node | list[Node] = left_nodes
+                    for op in ops:
+                        if isinstance(op, Concat):
+                            assert isinstance(current, list)
+                            current = concat_nodes(
+                                current,
+                                op.axis,
+                                f"concat_{op.axis}_for_{right_node.name}",
+                            )
+                        else:
+                            if isinstance(current, list):
+                                assert len(current) == 1
+                                current = current[0]
                             current = add_op_node(op, current, self)
 
-                if isinstance(current, list):
-                    assert len(current) == 1
-                    current = current[0]
-                self.uf.data[self.find(left_node.id)] = self.uf.data[
-                    self.find(current.id)
-                ]
-                self.merge(current.id, left_node.id)
-            elif len(right_nodes) == 1:
-                right_node = right_nodes[0]
-                current: Node | list[Node] = left_nodes
-                for op in ops:
-                    if isinstance(op, Concat):
-                        assert isinstance(current, list)
-                        current = concat_nodes(
-                            current,
-                            op.axis,
-                            f"concat_{op.axis}_for_{right_node.name}",
-                        )
-                    else:
-                        if isinstance(current, list):
-                            assert len(current) == 1
-                            current = current[0]
-                        current = add_op_node(op, current, self)
-
-                if isinstance(current, list):
-                    assert len(current) == 1
-                    current = current[0]
-                self.uf.data[self.find(right_node.id)] = self.uf.data[
-                    self.find(current.id)
-                ]
-                self.merge(current.id, right_node.id)
-            else:
-                raise NotImplementedError(
-                    "Only support one-to-one, one-to-many, or many-to-one input relation"
-                )
+                    if isinstance(current, list):
+                        assert len(current) == 1
+                        current = current[0]
+                    self.uf.data[self.find(right_node.id)] = self.uf.data[
+                        self.find(current.id)
+                    ]
+                    self.merge(current.id, right_node.id)
+                else:
+                    raise NotImplementedError(
+                        "Only support one-to-one, one-to-many, or many-to-one input relation"
+                    )
+            except RelationApplicationError as e:
+                logger.debug("Skipping input relation %s because %s", relation, e)
+                continue
             left_remains.difference_update(relation.left)
             right_remains.difference_update(relation.right)
 
