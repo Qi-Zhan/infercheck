@@ -11,10 +11,11 @@ RUN_NEW_ONLY=0
 RUN_PARALLEL_ONLY=0
 COLLECT_SCALE_STATS=0
 COLLECT_EXAMPLE_STATS=0
-declare -A SCALE_GPT2_LAYER_SECONDS=()
 declare -A SCALE_QWEN_LAYER_SECONDS=()
 declare -A SCALE_LLAMA_LAYER_SECONDS=()
+declare -A SCALE_MISTRAL_LAYER_SECONDS=()
 declare -A EXAMPLE_SECONDS=()
+SCALE_LAYERS=(2 6 10 14 18 22)
 
 usage() {
 	cat <<'EOF'
@@ -34,12 +35,12 @@ record_scale_case() {
 	local name="$1"
 	local elapsed="$2"
 	local layer_name="${name##*/}"
-	if [[ "$name" == scale/gpt-2-70m/* ]]; then
-		SCALE_GPT2_LAYER_SECONDS["$layer_name"]="$elapsed"
-	elif [[ "$name" == scale/Qwen/* ]]; then
+	if [[ "$name" == scale/Qwen/* ]]; then
 		SCALE_QWEN_LAYER_SECONDS["$layer_name"]="$elapsed"
 	elif [[ "$name" == scale/meta-llama/* ]]; then
 		SCALE_LLAMA_LAYER_SECONDS["$layer_name"]="$elapsed"
+	elif [[ "$name" == scale/mistralai/* ]]; then
+		SCALE_MISTRAL_LAYER_SECONDS["$layer_name"]="$elapsed"
 	fi
 }
 
@@ -54,23 +55,23 @@ record_example_case() {
 print_scale_group_stats() {
 	local label="$1"
 	local array_name="$2"
-	local root_dir="$3"
-	local layer_name
+	local layer
 	declare -n group_stats="$array_name"
 
 	echo "[STATS] scale $label"
-	while IFS= read -r layer_name; do
+	for layer in "${SCALE_LAYERS[@]}"; do
+		local layer_name="layer-$layer"
 		if [[ -n "${group_stats[$layer_name]:-}" ]]; then
 			echo "[STATS]   $layer_name: ${group_stats[$layer_name]}s"
 		fi
-	done < <(find "$root_dir" -maxdepth 1 -mindepth 1 -type d -name 'layer-*' -printf '%f\n' | sort -V)
+	done
 }
 
 print_scale_stats() {
 	echo ""
-	print_scale_group_stats "gpt-2" SCALE_GPT2_LAYER_SECONDS "experiments/scale/gpt-2-70m"
-	print_scale_group_stats "Qwen" SCALE_QWEN_LAYER_SECONDS "experiments/scale/Qwen/Qwen2-0.5B-Instruct"
-	print_scale_group_stats "llama" SCALE_LLAMA_LAYER_SECONDS "experiments/scale/meta-llama/Meta-Llama-3-8B"
+	print_scale_group_stats "Qwen" SCALE_QWEN_LAYER_SECONDS
+	print_scale_group_stats "llama" SCALE_LLAMA_LAYER_SECONDS
+	print_scale_group_stats "Mistral" SCALE_MISTRAL_LAYER_SECONDS
 }
 
 print_example_stats() {
@@ -80,7 +81,8 @@ print_example_stats() {
 	for name in \
 		"examples/gpt-2-70m" \
 		"examples/Qwen/Qwen2-0.5B-Instruct" \
-		"examples/meta-llama/Meta-Llama-3-8B"; do
+		"examples/meta-llama/Meta-Llama-3-8B" \
+		"examples/mistralai/Mistral-Nemo-Instruct-2407"; do
 		if [[ -n "${EXAMPLE_SECONDS[$name]:-}" ]]; then
 			echo "[STATS]   ${name#examples/}: ${EXAMPLE_SECONDS[$name]}s"
 		fi
@@ -235,41 +237,30 @@ run_parallel_case() {
 	echo "[OK]  $name"
 }
 
-run_scale_suite() {
-	local base_dir="experiments/scale/gpt-2-70m"
-	local qwen_dir="experiments/scale/Qwen/Qwen2-0.5B-Instruct"
-	local llama_dir="experiments/scale/meta-llama/Meta-Llama-3-8B"
+run_scale_model_suite() {
+	local name_prefix="$1"
+	local root_dir="$2"
 	local layer
 
-	while IFS= read -r layer; do
-		layer="${layer#layer-}"
+	for layer in "${SCALE_LAYERS[@]}"; do
+		local layer_dir="$root_dir/layer-$layer"
 		run_case \
-			"scale/gpt-2-70m/layer-$layer" \
-			"$base_dir/layer-$layer/transformers/computation_graph.py" \
-			"$base_dir/layer-$layer/vllm/computation_graph.py" \
-			"$base_dir/layer-$layer/relations.json" \
-			"$base_dir/layer-$layer/config.json"
-	done < <(find "$base_dir" -maxdepth 1 -mindepth 1 -type d -name 'layer-*' -printf '%f\n' | sort -V)
+			"$name_prefix/layer-$layer" \
+			"$layer_dir/transformers/computation_graph.py" \
+			"$layer_dir/vllm/computation_graph.py" \
+			"$layer_dir/relations.json" \
+			"$layer_dir/config.json"
+	done
+}
 
-	while IFS= read -r layer; do
-		layer="${layer#layer-}"
-		run_case \
-			"scale/Qwen/Qwen2-0.5B-Instruct/layer-$layer" \
-			"$qwen_dir/layer-$layer/transformers/computation_graph.py" \
-			"$qwen_dir/layer-$layer/vllm/computation_graph.py" \
-			"$qwen_dir/layer-$layer/relations.json" \
-			"$qwen_dir/layer-$layer/config.json"
-	done < <(find "$qwen_dir" -maxdepth 1 -mindepth 1 -type d -name 'layer-*' -printf '%f\n' | sort -V)
+run_scale_suite() {
+	local qwen_dir="experiments/scale/Qwen/Qwen2-0.5B-Instruct"
+	local llama_dir="experiments/scale/meta-llama/Meta-Llama-3-8B"
+	local mistral_dir="experiments/scale/mistralai/Mistral-Nemo-Instruct-2407"
 
-	while IFS= read -r layer; do
-		layer="${layer#layer-}"
-		run_case \
-			"scale/meta-llama/Meta-Llama-3-8B/layer-$layer" \
-			"$llama_dir/layer-$layer/transformers/computation_graph.py" \
-			"$llama_dir/layer-$layer/vllm/computation_graph.py" \
-			"$llama_dir/layer-$layer/relations.json" \
-			"$llama_dir/layer-$layer/config.json"
-	done < <(find "$llama_dir" -maxdepth 1 -mindepth 1 -type d -name 'layer-*' -printf '%f\n' | sort -V)
+	run_scale_model_suite "scale/Qwen/Qwen2-0.5B-Instruct" "$qwen_dir"
+	run_scale_model_suite "scale/meta-llama/Meta-Llama-3-8B" "$llama_dir"
+	run_scale_model_suite "scale/mistralai/Mistral-Nemo-Instruct-2407" "$mistral_dir"
 }
 
 run_examples_suite() {
@@ -291,6 +282,12 @@ run_examples_suite() {
 		"experiments/examples/meta-llama/Meta-Llama-3-8B/vllm/computation_graph.py" \
 		"experiments/examples/meta-llama/Meta-Llama-3-8B/relations.json" \
 		"experiments/examples/meta-llama/Meta-Llama-3-8B/config.json"
+	run_case \
+		"examples/mistralai/Mistral-Nemo-Instruct-2407" \
+		"experiments/examples/mistralai/Mistral-Nemo-Instruct-2407/transformers/computation_graph.py" \
+		"experiments/examples/mistralai/Mistral-Nemo-Instruct-2407/vllm/computation_graph.py" \
+		"experiments/examples/mistralai/Mistral-Nemo-Instruct-2407/relations.json" \
+		"experiments/examples/mistralai/Mistral-Nemo-Instruct-2407/config.json"
 }
 
 run_old_suite() {
