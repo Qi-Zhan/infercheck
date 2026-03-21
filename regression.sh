@@ -82,6 +82,7 @@ print_example_stats() {
 		"examples/gpt-2-70m" \
 		"examples/Qwen/Qwen2-0.5B-Instruct" \
 		"examples/meta-llama/Meta-Llama-3-8B" \
+		"examples/microsoft/Phi-3-mini-4k-instruct" \
 		"examples/mistralai/Mistral-Nemo-Instruct-2407"; do
 		if [[ -n "${EXAMPLE_SECONDS[$name]:-}" ]]; then
 			echo "[STATS]   ${name#examples/}: ${EXAMPLE_SECONDS[$name]}s"
@@ -282,6 +283,12 @@ run_examples_suite() {
 		"experiments/examples/meta-llama/Meta-Llama-3-8B/vllm/computation_graph.py" \
 		"experiments/examples/meta-llama/Meta-Llama-3-8B/relations.json" \
 		"experiments/examples/meta-llama/Meta-Llama-3-8B/config.json"
+	run_case \
+		"examples/microsoft/Phi-3-mini-4k-instruct" \
+		"experiments/examples/microsoft/Phi-3-mini-4k-instruct/transformers/computation_graph.py" \
+		"experiments/examples/microsoft/Phi-3-mini-4k-instruct/vllm/computation_graph.py" \
+		"experiments/examples/microsoft/Phi-3-mini-4k-instruct/relations.json" \
+		"experiments/examples/microsoft/Phi-3-mini-4k-instruct/config.json"
 	run_case \
 		"examples/mistralai/Mistral-Nemo-Instruct-2407" \
 		"experiments/examples/mistralai/Mistral-Nemo-Instruct-2407/transformers/computation_graph.py" \

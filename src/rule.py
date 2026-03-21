@@ -337,6 +337,16 @@ def _infer_rule_input_shapes(
     return collected
 
 
+def _patterns_same(lhs: Any, rhs: Any) -> bool:
+    if isinstance(lhs, Pattern) and isinstance(rhs, Pattern):
+        return lhs.eq(rhs, {})
+    if isinstance(lhs, (list, tuple)) and isinstance(rhs, (list, tuple)):
+        if len(lhs) != len(rhs):
+            return False
+        return all(_patterns_same(l_item, r_item) for l_item, r_item in zip(lhs, rhs))
+    return lhs == rhs
+
+
 def _is_identity_getitem_pattern(pattern: Pattern) -> bool:
     if not isinstance(pattern, OpPattern) or pattern.op != "__getitem__":
         return False
@@ -365,12 +375,85 @@ def _is_identity_getitem_pattern(pattern: Pattern) -> bool:
     return not (slc.start is None and slc.stop is None and slc.step is None)
 
 
+def _peel_layout_wrappers(pattern: Pattern) -> Pattern:
+    current = pattern
+    while (
+        isinstance(current, OpPattern)
+        and current.op in {"contiguous", "reshape", "view"}
+        and current.args
+        and isinstance(current.args[0], Pattern)
+    ):
+        current = current.args[0]
+    return current
+
+
+def _wrapped_non_atom_cores_match(lhs: Pattern, rhs: Pattern) -> bool:
+    lhs_core = _peel_layout_wrappers(lhs)
+    rhs_core = _peel_layout_wrappers(rhs)
+    if lhs_core is lhs and rhs_core is rhs:
+        return False
+    if isinstance(lhs_core, AtomPattern) or isinstance(rhs_core, AtomPattern):
+        return False
+    return _patterns_same(lhs_core, rhs_core)
+
+
+def _linear_signature(pattern: Pattern) -> tuple[Pattern, Pattern | None, Pattern | None] | None:
+    if not isinstance(pattern, OpPattern) or pattern.op != "torch._C._nn.linear":
+        return None
+    if len(pattern.args) != 3:
+        return None
+    return pattern.args[0], pattern.args[1], pattern.args[2]
+
+
+def _is_linear_non_atom_layout_elision_rule(lhs: Pattern, rhs: Pattern) -> bool:
+    lhs_sig = _linear_signature(lhs)
+    rhs_sig = _linear_signature(rhs)
+    if lhs_sig is None or rhs_sig is None:
+        return False
+    lhs_input, lhs_weight, lhs_bias = lhs_sig
+    rhs_input, rhs_weight, rhs_bias = rhs_sig
+    if not (_patterns_same(lhs_weight, rhs_weight) and _patterns_same(lhs_bias, rhs_bias)):
+        return False
+    return _wrapped_non_atom_cores_match(lhs_input, rhs_input)
+
+
 def _skip_problematic_rule(lhs: Pattern, rhs: Pattern) -> bool:
     if isinstance(lhs, AtomPattern) and _is_identity_getitem_pattern(rhs):
         return True
     if isinstance(rhs, AtomPattern) and _is_identity_getitem_pattern(lhs):
         return True
+    if _wrapped_non_atom_cores_match(lhs, rhs):
+        return True
+    if _is_linear_non_atom_layout_elision_rule(lhs, rhs):
+        return True
     return False
+
+
+_ATTENTION_OPS = {
+    "torch.ops.vllm.unified_attention_with_output",
+    "torch._C._nn.scaled_dot_product_attention",
+    "torch.nn.functional.scaled_dot_product_attention",
+}
+
+
+def _is_attention_core(pattern: Pattern) -> bool:
+    core = _peel_layout_wrappers(pattern)
+    if not isinstance(core, OpPattern):
+        return False
+    if core.op in _ATTENTION_OPS:
+        return True
+    if not (
+        core.op in {"transpose", "torch.transpose"}
+        and core.args
+        and isinstance(core.args[0], Pattern)
+    ):
+        return False
+    inner = _peel_layout_wrappers(core.args[0])
+    return isinstance(inner, OpPattern) and inner.op in _ATTENTION_OPS
+
+
+def _rule_needs_attention_first_candidate(rule) -> bool:
+    return _is_attention_core(rule.lhs) or _is_attention_core(rule.rhs)
 
 
 class Rule:
@@ -591,6 +674,36 @@ def _reachable_eclasses(node: Node, egraph: EGraph) -> set[int]:
                             queue.append(item)
     return visited
 
+
+def _pattern_size(pattern: Pattern) -> int:
+    if isinstance(pattern, (AtomPattern, ConstPattern, WildcardPattern)):
+        return 1
+    if isinstance(pattern, OpPattern):
+        return 1 + sum(_pattern_value_size(arg) for arg in pattern.args) + sum(
+            _pattern_value_size(value) for value in pattern.kwargs.values()
+        )
+    return 1
+
+
+def _pattern_value_size(value) -> int:
+    if isinstance(value, Pattern):
+        return _pattern_size(value)
+    if isinstance(value, (list, tuple)):
+        return sum(_pattern_value_size(item) for item in value)
+    return 1
+
+
+def _candidate_rule_score(rule: Rule, root_set: set[int]) -> tuple[int, int, int, int]:
+    lhs_size = _pattern_size(rule.lhs)
+    rhs_size = _pattern_size(rule.rhs)
+    return (
+        -len(root_set),
+        lhs_size + rhs_size,
+        max(lhs_size, rhs_size),
+        min(lhs_size, rhs_size),
+    )
+
+
 def learn_from_match(node1: Node, node2: Node, egraph: EGraph, gs: list) -> Rule | None:
     """Learn rules from equivalent nodes to simplify future comparisons."""
 
@@ -598,14 +711,16 @@ def learn_from_match(node1: Node, node2: Node, egraph: EGraph, gs: list) -> Rule
     common = _reachable_eclasses(node1, egraph) & _reachable_eclasses(node2, egraph)
     node1_cover = extract(node1, egraph, common=common)
     node2_cover = extract(node2, egraph, common=common)
+    best_rule = None
+    best_score = None
     try:
-        for i, (n1, n2) in enumerate(
+        for _, (n1, n2) in enumerate(
             islice(staircase_product(node1_cover, node2_cover), _MAX_RULE_EXTRACTION_PAIRS)
         ):
             # find common extraction
             if n1[0] == n2[0]:
                 root_set = n1[0]
-                root_map = {rid: chr(ord("a") + i) for i, rid in enumerate(root_set)}
+                root_map = {rid: chr(ord("a") + i) for i, rid in enumerate(sorted(root_set))}
                 pattern1 = build_pattern(n1[1], egraph, root_map)
                 pattern2 = build_pattern(n2[1], egraph, root_map)
                 try:
@@ -617,9 +732,15 @@ def learn_from_match(node1: Node, node2: Node, egraph: EGraph, gs: list) -> Rule
                     continue
                 if _skip_problematic_rule(rule.lhs, rule.rhs):
                     continue
-                return rule
+                if _rule_needs_attention_first_candidate(rule):
+                    return rule
+                score = _candidate_rule_score(rule, root_set)
+                if best_score is None or score > best_score:
+                    best_rule = rule
+                    best_score = score
     except RecursionError:
         return None
+    return best_rule
 def make_linear_rule(bias: str, weight: str, matrix: str) -> Rule:
     transpose = OpPattern(
         op="torch.transpose",

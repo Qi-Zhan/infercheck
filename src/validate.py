@@ -856,6 +856,14 @@ def _apply_pattern_shape(value: Any, shape: Any):
         return value
     if _is_tensor_shape(shape):
         if isinstance(value, (torch.Tensor, np.ndarray)):
+            target_numel = math.prod(shape)
+            current_numel = int(value.numel()) if isinstance(value, torch.Tensor) else int(value.size)
+            if current_numel != target_numel:
+                # Pattern shape metadata comes from the original extracted node.
+                # After rule abstraction it can become stale even though the
+                # abstract rule is still evaluable. In that case treat the
+                # metadata as a replay hint and keep the actual value layout.
+                return value
             return value.reshape(shape)
         return value
     if (
@@ -870,6 +878,50 @@ def _apply_pattern_shape(value: Any, shape: Any):
         )
     return value
 
+
+def _align_shape_by_subsequence(
+    source_shape: tuple[int, ...],
+    target_shape: tuple[int, ...],
+) -> tuple[int, ...] | None:
+    source_core = tuple(dim for dim in source_shape if dim != 1)
+    reshape: list[int] = []
+    src_idx = 0
+    for dim in target_shape:
+        if src_idx < len(source_core) and source_core[src_idx] == dim:
+            reshape.append(dim)
+            src_idx += 1
+        else:
+            reshape.append(1)
+    if src_idx != len(source_core):
+        return None
+    return tuple(reshape)
+
+
+def _relaxed_mult(lhs: Any, rhs: Any):
+    def _align_like(source: Any, target: Any) -> Any | None:
+        if not isinstance(source, (torch.Tensor, np.ndarray)):
+            return None
+        if not isinstance(target, (torch.Tensor, np.ndarray)):
+            return None
+        reshape = _align_shape_by_subsequence(tuple(source.shape), tuple(target.shape))
+        if reshape is None:
+            return None
+        return source.reshape(reshape)
+
+    try:
+        return lhs * rhs
+    except Exception:
+        pass
+    aligned_rhs = _align_like(rhs, lhs)
+    if aligned_rhs is not None:
+        try:
+            return lhs * aligned_rhs
+        except Exception:
+            pass
+    aligned_lhs = _align_like(lhs, rhs)
+    if aligned_lhs is not None:
+        return aligned_lhs * rhs
+    return lhs * rhs
 
 # ---------------------------------------------------------------------------
 # SMT verification — scalar (z3)
@@ -1033,7 +1085,7 @@ def _eval_tensor_z3(pattern: Pattern, env: dict[str, Any]):
             case "Sub":
                 result = args[0] - args[1]
             case "Mult":
-                result = args[0] * args[1]
+                result = _relaxed_mult(args[0], args[1])
             case "Neg":
                 result = -args[0]
             case "pow" | "torch.pow":
@@ -1098,9 +1150,8 @@ def _eval_tensor_z3(pattern: Pattern, env: dict[str, Any]):
                 idx = _normalize_tensor_index(index)
                 result = container[idx]
             case "split" | "torch.split":
-                split_size = int(_as_scalar(args[1]))
                 axis = int(kwargs.get("dim", args[2] if len(args) > 2 else -1))
-                result = _np_split(args[0], split_size, axis)
+                result = _np_split(args[0], args[1], axis)
             case "chunk" | "torch.chunk":
                 chunks_value = kwargs.get("chunks", args[1] if len(args) > 1 else None)
                 if chunks_value is None:
@@ -1257,10 +1308,31 @@ def _normalize_tensor_index(index: Any) -> Any:
     return index
 
 
-def _np_split(arr: np.ndarray, split_size: int, axis: int):
+def _np_split(arr: np.ndarray, split_spec: Any, axis: int):
     axis = axis if axis >= 0 else axis + arr.ndim
     if axis < 0 or axis >= arr.ndim:
         raise UnsupportedOp("split axis")
+    if isinstance(split_spec, np.ndarray):
+        if split_spec.shape == ():
+            split_spec = split_spec.item()
+        else:
+            split_spec = split_spec.tolist()
+    if isinstance(split_spec, ConstPattern):
+        split_spec = split_spec.value
+    if isinstance(split_spec, (list, tuple)):
+        sizes = []
+        total = 0
+        for item in split_spec:
+            item = _as_scalar(item)
+            if not isinstance(item, int) or item < 0:
+                raise UnsupportedOp("split section size")
+            sizes.append(item)
+            total += item
+        if total != arr.shape[axis]:
+            raise UnsupportedOp("split section sum")
+        offsets = np.cumsum(sizes[:-1]).tolist()
+        return tuple(np.split(arr, offsets, axis=axis))
+    split_size = int(_as_scalar(split_spec))
     if arr.shape[axis] % split_size != 0:
         raise UnsupportedOp("split divisibility")
     sections = arr.shape[axis] // split_size
@@ -1911,7 +1983,10 @@ def _eval_torch_expr(
         }
         args = _reshape_by_metadata(args, pattern.arg_shapes)
         kwargs = _reshape_kwargs_by_metadata(kwargs, pattern.kwarg_shapes)
-        result = run_torch_op(op, args, kwargs, is_method=op in METHOD_STYLE_OPS)
+        if op == "Mult":
+            result = _relaxed_mult(args[0], args[1])
+        else:
+            result = run_torch_op(op, args, kwargs, is_method=op in METHOD_STYLE_OPS)
     else:
         raise UnsupportedOp(f"torch op: {pattern}")
     return _apply_pattern_shape(result, pattern.shape)
