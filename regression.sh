@@ -36,7 +36,7 @@ EOF
 run_main() {
 	if [[ "$SHOW_RULES" -eq 1 ]]; then
 		LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py "$@" 2>&1 | \
-			tee >(rg --line-buffered "# Learned Rules:|Rule [0-9]+ " >&2) >/dev/null
+			tee >(awk '/# Learned Rules:/{flag=1} flag' >&2) >/dev/null
 	else
 		LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py "$@"
 	fi
