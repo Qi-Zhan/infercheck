@@ -91,15 +91,10 @@ Read the final `[STATS] scale ...` blocks for:
 Run:
 
 ```bash
-LOGLEVEL=INFO uv run ./src/main.py \
-  --f_path experiments/parallel/computation_graph.py \
-  --g_path experiments/parallel/computation_graph_rank_0_0.py experiments/parallel/computation_graph_rank_1_0.py \
-  --relations experiments/parallel/relations.json \
-  --config experiments/parallel/config.json \
-  --max_iterations 3
+./regression.sh --parallel --rules
 ```
 
-Inspect the final `# Learned Rules:` section.
+This prints the learned-rule section for the parallel case only.
 
 ## Individual Commands
 

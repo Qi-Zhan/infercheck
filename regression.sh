@@ -9,6 +9,7 @@ RUN_SCALE_ONLY=0
 RUN_OLD_ONLY=0
 RUN_NEW_ONLY=0
 RUN_PARALLEL_ONLY=0
+SHOW_RULES=0
 COLLECT_SCALE_STATS=0
 COLLECT_EXAMPLE_STATS=0
 declare -A SCALE_QWEN_LAYER_SECONDS=()
@@ -27,8 +28,18 @@ Options:
   --old      Run only the reprodcued regression suite.
   --new      Run only the new regression suite.
   --all      Run the examples, scale, parallel, old, and new suites.
+  --rules    Show only learned-rule lines from successful runs.
   -h      Show this help message.
 EOF
+}
+
+run_main() {
+	if [[ "$SHOW_RULES" -eq 1 ]]; then
+		LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py "$@" 2>&1 | \
+			tee >(rg --line-buffered "# Learned Rules:|Rule [0-9]+ " >&2) >/dev/null
+	else
+		LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py "$@"
+	fi
 }
 
 record_scale_case() {
@@ -104,6 +115,10 @@ while [[ $# -gt 0 ]]; do
 			RUN_PARALLEL_ONLY=1
 			shift
 			;;
+		--rules)
+			SHOW_RULES=1
+			shift
+			;;
 		--old)
 			RUN_OLD_ONLY=1
 			shift
@@ -124,6 +139,14 @@ while [[ $# -gt 0 ]]; do
 	esac
 done
 
+if [[ "$SHOW_RULES" -eq 1 ]]; then
+	case "$REGRESSION_LOGLEVEL" in
+		WARNING|ERROR|CRITICAL)
+			REGRESSION_LOGLEVEL="INFO"
+			;;
+	esac
+fi
+
 run_case() {
 	local name="$1"
 	local f_path="$2"
@@ -141,9 +164,9 @@ print(f"{time.time():.6f}")
 PY
 )
 	if [[ -n "$config" ]]; then
-		LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py --f_path "$f_path" --g_path "$g_path" --relations "$relations" --config "$config"
+		run_main --f_path "$f_path" --g_path "$g_path" --relations "$relations" --config "$config"
 	else
-		LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py --f_path "$f_path" --g_path "$g_path" --relations "$relations"
+		run_main --f_path "$f_path" --g_path "$g_path" --relations "$relations"
 	fi
 	ended_at=$(python - <<'PY'
 import time
@@ -174,12 +197,12 @@ run_negative_case() {
 	local config="${5:-}"
 	echo "[RUN] $name"
 	if [[ -n "$config" ]]; then
-		if LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py --f_path "$f_path" --g_path "$g_path" --relations "$relations" --config "$config"; then
+		if run_main --f_path "$f_path" --g_path "$g_path" --relations "$relations" --config "$config"; then
 			echo "[FAIL] $name unexpectedly proved equivalence" >&2
 			exit 1
 		fi
 	else
-		if LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py --f_path "$f_path" --g_path "$g_path" --relations "$relations"; then
+		if run_main --f_path "$f_path" --g_path "$g_path" --relations "$relations"; then
 			echo "[FAIL] $name unexpectedly proved equivalence" >&2
 			exit 1
 		fi
@@ -195,7 +218,7 @@ run_case_multi_g() {
 	shift 4
 	local -a g_paths=("$@")
 	echo "[RUN] $name"
-	LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py \
+	run_main \
 		--f_path "$f_path" \
 		--g_path "${g_paths[@]}" \
 		--relations "$relations" \
@@ -211,7 +234,7 @@ run_negative_case_multi_g() {
 	shift 4
 	local -a g_paths=("$@")
 	echo "[RUN] $name"
-	if LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py \
+	if run_main \
 		--f_path "$f_path" \
 		--g_path "${g_paths[@]}" \
 		--relations "$relations" \
@@ -229,7 +252,7 @@ run_parallel_case() {
 	shift 3
 	local -a g_paths=("$@")
 	echo "[RUN] $name"
-	LOGLEVEL="$REGRESSION_LOGLEVEL" uv run ./src/main.py \
+	run_main \
 		--f_path "experiments/parallel/computation_graph.py" \
 		--g_path "${g_paths[@]}" \
 		--relations "$relations" \
