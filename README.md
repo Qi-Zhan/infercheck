@@ -33,7 +33,7 @@ expected non-equivalence for negative cases.
 - Negative cases: proof fails or precheck fails
 - In `regression.sh`, expected negatives are reported as `[OK]`
 
-### Table 1: Known Bugs
+### Table 1: Known Bugs Detected by Our Approach
 
 Run:
 
@@ -94,7 +94,7 @@ Run:
 ./regression.sh --parallel --rules
 ```
 
-This prints the learned-rule section for the parallel case only.
+This prints the learned rules underlying Figure 4 for the parallel case.
 
 ## Individual Commands
 
