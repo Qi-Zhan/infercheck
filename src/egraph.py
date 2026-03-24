@@ -267,8 +267,10 @@ class EGraph:
             right_remains.difference_update(relation.right)
 
         if len(left_remains) != 0 or len(right_remains) != 0:
-            logger.warning(
-                f"Some input relations could not be applied. Left remains: {left_remains}, Right remains: {right_remains}"
+            logger.debug(
+                "Some input relations could not be applied. Left remains: %s, Right remains: %s",
+                left_remains,
+                right_remains,
             )
 
     def congruence(self, a, b) -> bool:
