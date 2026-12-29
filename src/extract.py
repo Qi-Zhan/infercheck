@@ -1,54 +1,13 @@
 import heapq
-from typing import Generator
+from collections import defaultdict
+from itertools import chain
+
 from egraph import EGraph
 from graph import Node
 from constant_analysis import ConstantAnalyzer
 from utils import graph_index_of
 
-_MAX_EXTRACT_BUDGET = 4000
-
-
-def staircase_product(*iterables):
-    valid_iters = [iter(it) for it in iterables]
-    valid_pools = [[] for _ in valid_iters]
-    n = len(valid_iters)
-
-    if n == 0:
-        return
-
-    def _ensure_available(pool_index: int, item_index: int) -> bool:
-        pool = valid_pools[pool_index]
-        iterator = valid_iters[pool_index]
-        while len(pool) <= item_index:
-            try:
-                pool.append(next(iterator))
-            except StopIteration:
-                return False
-        return True
-
-    start = (0,) * n
-    heap: list[tuple[int, tuple[int, ...]]] = [(0, start)]
-    visited_indices = {start}
-
-    while heap:
-        _, indices = heapq.heappop(heap)
-        result_elements = []
-
-        for i, idx in enumerate(indices):
-            if not _ensure_available(i, idx):
-                break
-            result_elements.append(valid_pools[i][idx])
-        else:
-            yield tuple(result_elements)
-
-            for i in range(n - 1, -1, -1):
-                next_idx = list(indices)
-                next_idx[i] += 1
-                next_indices = tuple(next_idx)
-                if next_indices in visited_indices:
-                    continue
-                visited_indices.add(next_indices)
-                heapq.heappush(heap, (sum(next_indices), next_indices))
+_MAX_PATTERN_OPS = 4000
 
 
 class ExtractNode:
@@ -77,92 +36,219 @@ class ExtractNode:
             return leaves
 
 
-def extract(
-    node,
-    egraph: EGraph,
-    common: set[int] = set(),
-    _path: frozenset[int] = frozenset(),
-    _budget: list[int] | None = None,
-) -> Generator[tuple[set[int], ExtractNode], None, None]:
-    if _budget is None:
-        _budget = [_MAX_EXTRACT_BUDGET]
-    if not isinstance(node, Node):
-        if isinstance(node, (list, tuple)):
-            extracted = [
-                extract(
-                    n,
-                    egraph,
-                    common,
-                    _path,
-                    _budget,
-                )
-                for n in node
-            ]
-            for combination in staircase_product(*extracted):
-                ids_set = set()
-                ids_list = []
-                for ids, ids_list_part in combination:
-                    ids_set.update(ids)
-                    ids_list.append(ids_list_part)
-                yield (ids_set, type(node)(ids_list))
-        else:
-            yield (set(), node)
-        return
-    node_root = egraph.find(node.id)
-    if ConstantAnalyzer.is_constant(node):
-        yield (set(), egraph.uf.data[node_root])
-        return
-    if _budget[0] <= 0:
-        yield ({node_root}, ExtractNode(node.id, "input", node.name, [], {}))
-        return
-    _budget[0] -= 1
-    nodes = egraph.nodes_in_eclass(node_root)
-    if node_root in common:
-        yield ({node_root}, ExtractNode(node.id, "input", node.name, [], {}))
-    # Cycle detection: skip e-classes already on the current extraction path
-    if node_root in _path:
-        return
-    child_path = _path | {node_root}
-    for eclass_node in nodes:
-        if eclass_node.op == "input":
-            continue
-        args_extracted = [
-            extract(
-                arg,
-                egraph,
-                common,
-                child_path,
-                _budget,
-            )
-            for arg in eclass_node.args + list(eclass_node.kwargs.values())
-        ]
+def _children(value):
+    if isinstance(value, Node):
+        if not ConstantAnalyzer.is_constant(value):
+            yield value
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _children(item)
 
-        for args_combination_ in staircase_product(*args_extracted):
-            assert len(args_combination_) == len(eclass_node.args) + len(
-                eclass_node.kwargs
-            )
-            args_ids_set = set()
-            args_combination, kwargs_combination = (
-                args_combination_[: len(eclass_node.args)],
-                args_combination_[len(eclass_node.args) :],
-            )
-            kwargs_dict = {}
-            args_list = []
-            for ids, arg_part in args_combination:
-                args_ids_set.update(ids)
-                args_list.append(arg_part)
-            for ids, kwarg_part in kwargs_combination:
-                args_ids_set.update(ids)
-                key = list(eclass_node.kwargs.keys())[len(kwargs_dict)]
-                kwargs_dict[key] = kwarg_part
-            node = ExtractNode(
-                eclass_node.id,
-                eclass_node.op,
-                eclass_node.name,
-                args_list,
-                kwargs_dict,
-            )
-            yield (args_ids_set, node)
+
+class _Hypergraph:
+    """One immutable snapshot per match. A later merge can change every root."""
+
+    def __init__(self, left: Node, right: Node, eg: EGraph):
+        self.eg = eg
+        self.parents = None
+        self.edges: dict[int, list[Node]] = {}
+        self.tails: dict[int, tuple[int, ...]] = {}
+        self.roots = (eg.find(left.id), eg.find(right.id))
+        self.common = self._reachable(self.roots[0]) & self._reachable(self.roots[1])
+
+    def _reachable(self, root):
+        seen = set()
+        todo = [root]
+        while todo:
+            r = todo.pop()
+            if r in seen:
+                continue
+            seen.add(r)
+            if r not in self.edges:
+                self.edges[r] = []
+                for node in self.eg.nodes_in_eclass(r):
+                    if node.op == "input":
+                        continue
+                    tails = tuple(
+                        self.eg.find(child.id)
+                        for arg in chain(node.args, node.kwargs.values())
+                        for child in _children(arg)
+                    )
+                    if r in tails:  # Cannot occur in a minimum finite derivation.
+                        continue
+                    self.edges[r].append(node)
+                    self.tails[node.id] = tails
+            for node in self.edges[r]:
+                todo.extend(self.tails[node.id])
+        return seen
+
+    def shortest(self, side, banned):
+        """Knuth's algorithm. Each op costs one, constants and cut leaves zero."""
+        root = self.roots[side]
+        pending = {}
+        cost = {}
+        parents = defaultdict(list)
+        queue = []
+        visited = set()
+        todo = [root]
+        while todo:
+            r = todo.pop()
+            if r in visited:
+                continue
+            visited.add(r)
+            if r in self.common and (None, r) not in banned:
+                heapq.heappush(queue, (0, r, -1))
+                continue
+            for node in self.edges[r]:
+                if (side, node.id) in banned:
+                    continue
+                tails = self.tails[node.id]
+                pending[node.id] = len(tails)
+                cost[node.id] = 1
+                if not tails:
+                    heapq.heappush(queue, (1, r, node.id))
+                for child in tails:  # Repeated arguments contribute repeatedly.
+                    parents[child].append((r, node.id))
+                    todo.append(child)
+
+        best = {}
+        while queue:
+            distance, r, edge = heapq.heappop(queue)
+            if r in best:
+                continue
+            best[r] = edge
+            if r == root:
+                return distance, self._trace(root, best)
+            for head, eid in parents[r]:
+                pending[eid] -= 1
+                cost[eid] += distance
+                if not pending[eid]:
+                    heapq.heappush(queue, (cost[eid], head, eid))
+        return None
+
+    def _trace(self, root, best):
+        cut = set()
+        ops = {}
+        todo = [root]
+        while todo:
+            r = todo.pop()
+            if best[r] == -1:
+                cut.add(r)
+            elif r not in ops:
+                ops[r] = best[r]
+                todo.extend(self.tails[best[r]])
+        return cut, ops
+
+    def repairs(self, side, trace, missing):
+        """Necessary deviations along a path from the other root to missing."""
+        # Only a cut on such a path, or an edge introducing a new child
+        # on it, can expose the missing leaf. Ignoring bans here is safe:
+        # it can overestimate reachability but cannot prune a valid path.
+        if self.parents is None:
+            self.parents = defaultdict(set)
+            for r, edges in self.edges.items():
+                for edge in edges:
+                    for child in self.tails[edge.id]:
+                        self.parents[child].add(r)
+        ancestors = {missing}
+        todo = [missing]
+        while todo:
+            for parent in self.parents[todo.pop()]:
+                if parent not in ancestors:
+                    ancestors.add(parent)
+                    todo.append(parent)
+
+        cut, ops = trace
+        for r in sorted(cut & ancestors):
+            yield {(None, r)}
+        for r, eid in ops.items():
+            if r not in ancestors or len(self.edges[r]) == 1:
+                continue
+            # Parallel hyperedges with the same children cannot change
+            # the frontier. Exclude all of them in a single branch.
+            old = set(self.tails[eid])
+            alternatives = {
+                n.id for n in self.edges[r]
+                if any(c in ancestors and c not in old for c in self.tails[n.id])
+            }
+            if alternatives:
+                yield {(side, n.id) for n in self.edges[r] if n.id not in alternatives}
+
+    def materialize(self, value, ops):
+        if isinstance(value, (list, tuple)):
+            return type(value)([self.materialize(v, ops) for v in value])
+        if not isinstance(value, Node):
+            return value
+        r = self.eg.find(value.id)
+        if ConstantAnalyzer.is_constant(value):
+            return self.eg.uf.data[r]
+        if r not in ops:
+            return ExtractNode(value.id, "input", value.name, [], {})
+        node = self.eg.G.id2node[ops[r]]
+        return ExtractNode(
+            node.id, node.op, node.name,
+            self.materialize(node.args, ops),
+            {k: self.materialize(v, ops) for k, v in node.kwargs.items()},
+        )
+
+
+def paired_extractions(left: Node, right: Node, eg: EGraph, limit: int = 4096):
+    """Conflict-directed A* for a minimum-op pair with identical cut leaves.
+
+    A state forbids stops (None, class) globally or operators (side, node)
+    locally. Use one representative per class per side. Refinement only
+    increases the two shortest distances. Charge the left distance increase
+    on each transition, and the right cost on accepting a pair. Then g is
+    the left distance and h the relaxed right distance, a consistent bound.
+    """
+    graph = _Hypergraph(left, right, eg)
+    queue = []
+    seen = set()
+
+    def push(banned):
+        if banned in seen or len(seen) > limit:
+            return
+        seen.add(banned)
+        if len(seen) > limit:
+            return  # Incomplete expansion: do not claim a minimum.
+        lhs = graph.shortest(0, banned)
+        if lhs is None:
+            return
+        rhs = graph.shortest(1, banned)
+        if rhs is None:
+            return
+        g, left_trace = lhs
+        h, right_trace = rhs
+        heapq.heappush(queue, (g + h, len(seen), banned, left_trace, right_trace))
+
+    push(frozenset())
+    while queue and len(seen) <= limit:
+        cost, _, banned, lhs, rhs = heapq.heappop(queue)
+        # Limit the unfolded tree as well as the search. A small DAG with
+        # repeated children can otherwise expand into an exponential tree.
+        if cost > _MAX_PATTERN_OPS:
+            return
+        conflict = lhs[0] ^ rhs[0]
+        if conflict:
+            # Either remove x as a leaf, or expose it on the missing side.
+            x = min(conflict)
+            push(banned | {(None, x)})
+            side = 1 if x in lhs[0] else 0
+            for changes in graph.repairs(side, (lhs, rhs)[side], x):
+                push(banned | changes)
+            continue
+
+        yield (lhs[0], graph.materialize(left, lhs[1]),
+               graph.materialize(right, rhs[1]))
+        # The caller rejected this pattern. A distinct pair must open
+        # a leaf or change a representative on at least one side.
+        for r in sorted(lhs[0]):
+            if graph.edges[r]:
+                push(banned | {(None, r)})
+        for side, (_, ops) in enumerate((lhs, rhs)):
+            for r, eid in ops.items():
+                if len(graph.edges[r]) > 1:
+                    push(banned | {(side, eid)})
 
 
 def extract_max(

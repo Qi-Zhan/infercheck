@@ -4,19 +4,9 @@ from dataclasses import dataclass
 from relation import equal
 from typing import Any
 from egraph import EGraph
-from collections import deque
-from itertools import islice
 import torch
-from extract import (
-    extract,
-    staircase_product,
-    ExtractNode,
-)
+from extract import ExtractNode, paired_extractions
 
-# Full-model equal cases can require several hundred extraction pair attempts
-# before the first shared-root cover shows up. Keep the search bounded, but
-# avoid cutting off moderately deep same-structure matches too early.
-_MAX_RULE_EXTRACTION_PAIRS = 4096
 
 @dataclass
 class Pattern:
@@ -429,33 +419,6 @@ def _skip_problematic_rule(lhs: Pattern, rhs: Pattern) -> bool:
     return False
 
 
-_ATTENTION_OPS = {
-    "torch.ops.vllm.unified_attention_with_output",
-    "torch._C._nn.scaled_dot_product_attention",
-    "torch.nn.functional.scaled_dot_product_attention",
-}
-
-
-def _is_attention_core(pattern: Pattern) -> bool:
-    core = _peel_layout_wrappers(pattern)
-    if not isinstance(core, OpPattern):
-        return False
-    if core.op in _ATTENTION_OPS:
-        return True
-    if not (
-        core.op in {"transpose", "torch.transpose"}
-        and core.args
-        and isinstance(core.args[0], Pattern)
-    ):
-        return False
-    inner = _peel_layout_wrappers(core.args[0])
-    return isinstance(inner, OpPattern) and inner.op in _ATTENTION_OPS
-
-
-def _rule_needs_attention_first_candidate(rule) -> bool:
-    return _is_attention_core(rule.lhs) or _is_attention_core(rule.rhs)
-
-
 class Rule:
     def __init__(
         self,
@@ -638,109 +601,26 @@ class Wudi(Rule):
         return []
 
 
-def _reachable_eclasses(node: Node, egraph: EGraph) -> set[int]:
-    """BFS from *node* collecting all reachable e-class roots (non-constant)."""
-    visited: set[int] = set()
-    queue: deque[Node] = deque()
-    queue.append(node)
-
-    while queue:
-        n = queue.popleft()
-        if not isinstance(n, Node):
-            continue
-        root = egraph.find(n.id)
-        if root in visited:
-            continue
-        if ConstantAnalyzer.is_constant(n):
-            continue
-        visited.add(root)
-        # Traverse all children of every node in this e-class
-        for member_node in egraph.nodes_in_eclass(root):
-            if member_node.op == "input":
-                continue
-            for arg in member_node.args:
-                if isinstance(arg, Node):
-                    queue.append(arg)
-                elif isinstance(arg, (list, tuple)):
-                    for item in arg:
-                        if isinstance(item, Node):
-                            queue.append(item)
-            for v in member_node.kwargs.values():
-                if isinstance(v, Node):
-                    queue.append(v)
-                elif isinstance(v, (list, tuple)):
-                    for item in v:
-                        if isinstance(item, Node):
-                            queue.append(item)
-    return visited
-
-
-def _pattern_size(pattern: Pattern) -> int:
-    if isinstance(pattern, (AtomPattern, ConstPattern, WildcardPattern)):
-        return 1
-    if isinstance(pattern, OpPattern):
-        return 1 + sum(_pattern_value_size(arg) for arg in pattern.args) + sum(
-            _pattern_value_size(value) for value in pattern.kwargs.values()
-        )
-    return 1
-
-
-def _pattern_value_size(value) -> int:
-    if isinstance(value, Pattern):
-        return _pattern_size(value)
-    if isinstance(value, (list, tuple)):
-        return sum(_pattern_value_size(item) for item in value)
-    return 1
-
-
-def _candidate_rule_score(rule: Rule, root_set: set[int]) -> tuple[int, int, int, int]:
-    lhs_size = _pattern_size(rule.lhs)
-    rhs_size = _pattern_size(rule.rhs)
-    return (
-        -len(root_set),
-        lhs_size + rhs_size,
-        max(lhs_size, rhs_size),
-        min(lhs_size, rhs_size),
-    )
-
-
 def learn_from_match(node1: Node, node2: Node, egraph: EGraph, gs: list) -> Rule | None:
-    """Learn rules from equivalent nodes to simplify future comparisons."""
-
+    """Return the smallest admissible pair with the same input e-classes."""
     assert egraph.find(node1.id) != egraph.find(node2.id)
-    common = _reachable_eclasses(node1, egraph) & _reachable_eclasses(node2, egraph)
-    node1_cover = extract(node1, egraph, common=common)
-    node2_cover = extract(node2, egraph, common=common)
-    best_rule = None
-    best_score = None
     try:
-        for _, (n1, n2) in enumerate(
-            islice(staircase_product(node1_cover, node2_cover), _MAX_RULE_EXTRACTION_PAIRS)
-        ):
-            # find common extraction
-            if n1[0] == n2[0]:
-                root_set = n1[0]
-                root_map = {rid: chr(ord("a") + i) for i, rid in enumerate(sorted(root_set))}
-                pattern1 = build_pattern(n1[1], egraph, root_map)
-                pattern2 = build_pattern(n2[1], egraph, root_map)
-                try:
-                    if len(str(pattern1)) < len(str(pattern2)):
-                        rule = Rule(pattern2, pattern1)
-                    else:
-                        rule = Rule(pattern1, pattern2)
-                except ValueError:
-                    continue
-                if _skip_problematic_rule(rule.lhs, rule.rhs):
-                    continue
-                if _rule_needs_attention_first_candidate(rule):
-                    return rule
-                score = _candidate_rule_score(rule, root_set)
-                if best_score is None or score > best_score:
-                    best_rule = rule
-                    best_score = score
+        for cut, left, right in paired_extractions(node1, node2, egraph):
+            root_map = {rid: chr(ord("a") + i) for i, rid in enumerate(sorted(cut))}
+            lhs = build_pattern(left, egraph, root_map)
+            rhs = build_pattern(right, egraph, root_map)
+            try:
+                rule = Rule(rhs, lhs) if len(str(lhs)) < len(str(rhs)) else Rule(lhs, rhs)
+            except ValueError:
+                continue
+            if not _skip_problematic_rule(rule.lhs, rule.rhs):
+                return rule
     except RecursionError:
+        # Conversion of very deep patterns is still recursive. Never merge on failure.
         return None
-    return best_rule
+    return None
+
+
 def make_linear_rule(bias: str, weight: str, matrix: str) -> Rule:
     transpose = OpPattern(
         op="torch.transpose",
