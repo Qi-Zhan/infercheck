@@ -408,10 +408,17 @@ def _is_linear_non_atom_layout_elision_rule(lhs: Pattern, rhs: Pattern) -> bool:
 
 
 def _skip_problematic_rule(lhs: Pattern, rhs: Pattern) -> bool:
-    if isinstance(lhs, AtomPattern) and _is_identity_getitem_pattern(rhs):
-        return True
-    if isinstance(rhs, AtomPattern) and _is_identity_getitem_pattern(lhs):
-        return True
+    for source, target in ((lhs, rhs), (rhs, lhs)):
+        if not _is_identity_getitem_pattern(target):
+            continue
+        # A slice of a bare atom cannot be erased by merely viewing that
+        # atom at another rank. The sample's last dimension may happen to
+        # equal the slice bound, but the rule can be reused at other sizes.
+        if isinstance(source, AtomPattern) or (
+            isinstance(target.args[0], AtomPattern)
+            and isinstance(_peel_layout_wrappers(source), AtomPattern)
+        ):
+            return True
     if _wrapped_non_atom_cores_match(lhs, rhs):
         return True
     if _is_linear_non_atom_layout_elision_rule(lhs, rhs):

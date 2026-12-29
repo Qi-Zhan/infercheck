@@ -151,3 +151,18 @@ def test_exponential_unfolding_stops_without_a_partial_rule(graph):
         left = add("double", left, left)
     right = add("r", x)
     assert not list(paired_extractions(left, right, eg))
+
+
+def test_layout_does_not_justify_dropping_a_bounded_slice():
+    from rule import AtomPattern, ConstPattern, OpPattern, _skip_problematic_rule
+
+    atom = AtomPattern("a")
+    view = OpPattern("view", [atom, ConstPattern((1, 2, -1, 96))], {})
+
+    def sliced(stop):
+        index = (ConstPattern(Ellipsis), ConstPattern(slice(None, stop)))
+        return OpPattern("__getitem__", [atom, index], {})
+
+    assert _skip_problematic_rule(view, sliced(96))
+    assert _skip_problematic_rule(sliced(96), view)
+    assert not _skip_problematic_rule(view, sliced(None))
